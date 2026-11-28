@@ -159,6 +159,15 @@ describe("parseTapNumbers", () => {
       delete partial[missing];
       expect(parseTapNumbers(200, { ok: true, taps: partial })!.detailsKnown, missing).toBe(false);
     }
+    // Lists of the wrong length are not the lists: still not known.
+    for (const wrong of [
+      { byHour: [1, 2, 3] },
+      { byWeekday: new Array(8).fill(0) },
+      { phones: null },
+    ]) {
+      const odd = { ...TAPS, ...DETAILS, ...wrong };
+      expect(parseTapNumbers(200, { ok: true, taps: odd })!.detailsKnown).toBe(false);
+    }
     // Real zeros are known: a brand whose taps carried no details yet.
     const zeros = {
       topRegions: [],
