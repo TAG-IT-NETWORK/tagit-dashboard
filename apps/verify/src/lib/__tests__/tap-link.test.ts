@@ -81,6 +81,25 @@ describe("openTapLink — what it sends", () => {
     expect(JSON.parse(init.body as string)).toEqual({ ...REQUEST, device: null });
   });
 
+  it("sends the reduced details when there are some, and no such key when there are none", async () => {
+    fetchMock.mockImplementation(async () => answer({ outcome: "fresh" }));
+    const context = {
+      region: "FL",
+      city: "Jacksonville",
+      os: "ios" as const,
+      browser: "safari" as const,
+      localHour: 14,
+      localDow: 6,
+    };
+    await openTapLink({ ...REQUEST, context });
+    await openTapLink(REQUEST);
+    const bodies = fetchMock.mock.calls.map((call) =>
+      JSON.parse((call as [string, RequestInit])[1].body as string),
+    );
+    expect(bodies[0]).toEqual({ ...REQUEST, context });
+    expect(bodies[1]).toEqual(REQUEST);
+  });
+
   it("sends the country when there is one, and no such key when there is none", async () => {
     fetchMock.mockImplementation(async () => answer({ outcome: "fresh" }));
     await openTapLink({ ...REQUEST, country: "DE" });

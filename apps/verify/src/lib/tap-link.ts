@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { TapContext } from "./tap-context";
 import { SERVICES_URL } from "./services";
 
 /**
@@ -45,6 +46,8 @@ export interface TapLinkRequest {
   device: string | null;
   /** The shopper's country (see @/lib/tap-country), for the brand's tap numbers. Optional. */
   country?: string | null;
+  /** The coarse context of the tap (see @/lib/tap-context), for the brand's numbers. Optional. */
+  context?: TapContext;
 }
 
 /**
@@ -106,6 +109,7 @@ export async function openTapLink(request: TapLinkRequest): Promise<TapLinkUse> 
         device: request.device,
         // Sent only when known. It decides nothing about the tap.
         ...(request.country ? { country: request.country } : {}),
+        ...(request.context ? { context: request.context } : {}),
       }),
       // A tap's answer is for that tap alone. Never stored, never reused.
       cache: "no-store",

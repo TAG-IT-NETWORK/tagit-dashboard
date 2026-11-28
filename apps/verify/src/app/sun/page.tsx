@@ -16,6 +16,7 @@ import { Suspense } from "react";
 import { Checking } from "@/components/checking";
 import { TapResult } from "@/components/tap-result";
 import { TapVerdict } from "@/components/tap-verdict";
+import { tapContextOf } from "@/lib/tap-context";
 import { tapCountryOf } from "@/lib/tap-country";
 import { tapDeviceOf } from "@/lib/tap-device";
 import { startTapLookups } from "@/lib/tap-lookups";
@@ -49,9 +50,11 @@ export default async function SunVerifyPage({ searchParams }: SunPageProps) {
   const device = tapDeviceOf(requestHeaders);
   // The country only, for the brand's tap numbers (TAP-T18).
   const country = tapCountryOf(requestHeaders);
+  const context = tapContextOf(requestHeaders);
   const run = startTapRun(picc, cmac, startTapLookups, {
     device,
     ...(country ? { country } : {}),
+    ...(context ? { context } : {}),
   });
   const again = `/sun?picc=${encodeURIComponent(picc)}&cmac=${encodeURIComponent(cmac)}`;
 
