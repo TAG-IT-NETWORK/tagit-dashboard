@@ -7,7 +7,7 @@ import { activeProductCount, countWords, tileNumber } from "@/lib/brand-catalog"
 import {
   browserWords,
   busiestHourWords,
-  CITY_MIN_TAPS,
+  CITY_MIN_PHONES,
   countryWords,
   hourWords,
   shareWords,
@@ -178,7 +178,8 @@ export default async function BrandHomePage() {
                 </div>
               </div>
             )}
-            {taps.taps30 > 0 ? <TapDetails taps={taps} /> : null}
+            {/* Only when the answer really carried them: missing is not zero. */}
+            {taps.taps30 > 0 && taps.detailsKnown ? <TapDetails taps={taps} /> : null}
           </>
         )}
       </section>
@@ -204,7 +205,8 @@ export default async function BrandHomePage() {
 /**
  * The finer tap numbers (TAP-T18 follow-up): phones, places and times. All of
  * it is counts. Nothing here can single out a shopper: a city is named only
- * when several taps came from it, and a phone is only ever counted.
+ * when several different phones tapped from it, and a phone is only ever
+ * counted.
  */
 function TapDetails({ taps }: { taps: TapNumbers }) {
   const phoneTotal = taps.phones.ios + taps.phones.android + taps.phones.other;
@@ -319,7 +321,7 @@ function TapDetails({ taps }: { taps: TapNumbers }) {
                 </ol>
               ) : null}
               <p className="mt-3 text-xs text-muted-foreground">
-                A city is listed once {CITY_MIN_TAPS} or more taps came from it.
+                A city is listed once {CITY_MIN_PHONES} or more different phones tapped from it.
               </p>
             </>
           )}

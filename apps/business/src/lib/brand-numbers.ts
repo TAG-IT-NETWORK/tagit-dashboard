@@ -41,8 +41,14 @@ export interface TapNumbers {
   usedLinks30: number;
   topItems: Array<{ item: string; name: string | null; taps: number }>;
   topCountries: Array<{ country: string; taps: number }>;
+  /**
+   * False when the answer carried none of the finer numbers below (an API one
+   * release behind). They then hold zeros and empty lists that mean "not
+   * known", and must not be shown as if they were counts.
+   */
+  detailsKnown: boolean;
   topRegions: Array<{ country: string; region: string; taps: number }>;
-  /** Only cities with enough taps to name; the API leaves the small ones out. */
+  /** Only cities several different phones tapped from; the API leaves the others out. */
   topCities: Array<{ country: string; city: string; taps: number }>;
   phones: { ios: number; android: number; other: number };
   browsers: Array<{ browser: TapBrowser; taps: number }>;
@@ -162,9 +168,10 @@ export function parseTapNumbers(status: number, body: unknown): TapNumbers | nul
       typeof row.city !== "string" ||
       !CITY_RE.test(row.city) ||
       n === null ||
-      // One or two taps from a city is one or two people: never shown, even
-      // if an answer carried it.
-      n < CITY_MIN_TAPS
+      // The API names a city only when several DIFFERENT phones tapped from
+      // it. This is a floor under that rule, not the rule: fewer taps than
+      // that many phones cannot be right, so such a row is never shown.
+      n < CITY_MIN_PHONES
     ) {
       continue;
     }
@@ -204,6 +211,18 @@ export function parseTapNumbers(status: number, body: unknown): TapNumbers | nul
     usedLinks30,
     topItems,
     topCountries,
+    // All of them or none: an answer with only some is treated as having none.
+    detailsKnown:
+      count(taps.distinctPhones7) !== null &&
+      count(taps.distinctPhones30) !== null &&
+      count(taps.returningPhones30) !== null &&
+      count(taps.itemsTappedAgain30) !== null &&
+      Array.isArray(taps.byHour) &&
+      taps.byHour.length === 24 &&
+      Array.isArray(taps.byWeekday) &&
+      taps.byWeekday.length === 7 &&
+      typeof taps.phones === "object" &&
+      taps.phones !== null,
     topRegions,
     topCities,
     phones,
@@ -218,8 +237,8 @@ export function parseTapNumbers(status: number, body: unknown): TapNumbers | nul
   };
 }
 
-/** A city is named only at this many taps (the API holds the same rule). */
-export const CITY_MIN_TAPS = 3;
+/** A city is named only when this many different phones tapped from it (the API's rule). */
+export const CITY_MIN_PHONES = 3;
 
 /** "34%" of a whole; "0%" when there is nothing to divide by. */
 export function shareWords(part: number, whole: number): string {

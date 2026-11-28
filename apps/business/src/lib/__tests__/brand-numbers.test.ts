@@ -5,7 +5,7 @@ import {
   browserWords,
   busiestHourWords,
   canExportSales,
-  CITY_MIN_TAPS,
+  CITY_MIN_PHONES,
   countryWords,
   hourWords,
   parseCustomers,
@@ -50,6 +50,7 @@ afterEach(() => {
 
 /** What the finer numbers read as when an answer carries none. */
 const NO_DETAILS = {
+  detailsKnown: false,
   topRegions: [],
   topCities: [],
   phones: { ios: 0, android: 0, other: 0 },
@@ -142,8 +143,37 @@ describe("parseTapNumbers", () => {
   };
 
   it("reads phones, places, distinct phones and times", () => {
-    expect(parseTapNumbers(200, { ok: true, taps: { ...TAPS, ...DETAILS } })).toMatchObject(
-      DETAILS,
+    expect(parseTapNumbers(200, { ok: true, taps: { ...TAPS, ...DETAILS } })).toMatchObject({
+      ...DETAILS,
+      detailsKnown: true,
+    });
+  });
+
+  it("says the finer numbers are not known when the answer carries none or only some", () => {
+    expect(parseTapNumbers(200, { ok: true, taps: TAPS })!.detailsKnown).toBe(false);
+    const needed = Object.keys(DETAILS).filter(
+      (k) => !["topRegions", "topCities", "browsers"].includes(k),
+    );
+    for (const missing of needed) {
+      const partial: Record<string, unknown> = { ...TAPS, ...DETAILS };
+      delete partial[missing];
+      expect(parseTapNumbers(200, { ok: true, taps: partial })!.detailsKnown, missing).toBe(false);
+    }
+    // Real zeros are known: a brand whose taps carried no details yet.
+    const zeros = {
+      topRegions: [],
+      topCities: [],
+      browsers: [],
+      phones: { ios: 0, android: 0, other: 0 },
+      distinctPhones7: 0,
+      distinctPhones30: 0,
+      returningPhones30: 0,
+      itemsTappedAgain30: 0,
+      byHour: new Array(24).fill(0),
+      byWeekday: new Array(7).fill(0),
+    };
+    expect(parseTapNumbers(200, { ok: true, taps: { ...TAPS, ...zeros } })!.detailsKnown).toBe(
+      true,
     );
   });
 
@@ -151,7 +181,7 @@ describe("parseTapNumbers", () => {
     expect(parseTapNumbers(200, { ok: true, taps: TAPS })).toMatchObject(NO_DETAILS);
   });
 
-  it("never names a city with too few taps, even when an answer carries one", () => {
+  it("never names a city with fewer taps than the phones it needs, even when an answer carries one", () => {
     const parsed = parseTapNumbers(200, {
       ok: true,
       taps: {
@@ -163,7 +193,7 @@ describe("parseTapNumbers", () => {
       },
     })!;
     expect(parsed.topCities).toEqual([{ country: "US", city: "Bigcity", taps: 3 }]);
-    expect(CITY_MIN_TAPS).toBe(3);
+    expect(CITY_MIN_PHONES).toBe(3);
   });
 
   it("drops what it cannot trust in the details", () => {
