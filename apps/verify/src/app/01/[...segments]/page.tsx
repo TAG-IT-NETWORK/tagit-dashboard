@@ -26,6 +26,7 @@ import { TapResult } from "@/components/tap-result";
 import { TapVerdict } from "@/components/tap-verdict";
 import { COPY } from "@/lib/consumer-copy";
 import { parseGs1Path } from "@/lib/gs1";
+import { tapContextOf } from "@/lib/tap-context";
 import { tapCountryOf } from "@/lib/tap-country";
 import { tapDeviceOf } from "@/lib/tap-device";
 import { startTapLookups } from "@/lib/tap-lookups";
@@ -65,9 +66,11 @@ export default async function Gs1ResolverPage({ params, searchParams }: PageProp
   const device = tapDeviceOf(requestHeaders);
   // The country only, for the brand's tap numbers (TAP-T18).
   const country = tapCountryOf(requestHeaders);
+  const context = tapContextOf(requestHeaders);
   const run = startTapRun(picc, cmac, startTapLookups, {
     device,
     ...(country ? { country } : {}),
+    ...(context ? { context } : {}),
   });
   const path = `/01/${segments.map(encodeURIComponent).join("/")}`;
   const query = new URLSearchParams({ picc, cmac }).toString();

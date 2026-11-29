@@ -18,6 +18,7 @@
  * one function every tap route calls, so no route can show a result without
  * it. There is no option to skip it.
  */
+import type { TapContext as TapDetails } from "./tap-context";
 import { verifySunUrl } from "./sdm";
 import { uidToTagHash } from "./contract";
 import { getAsset, getMetadataHash, getTokenByTag } from "./contract.server";
@@ -114,6 +115,8 @@ export interface TapContext extends TapObservers {
   device?: string | null;
   /** The shopper's country (see @/lib/tap-country), or null. Counted, never checked. */
   country?: string | null;
+  /** The coarse details of the tap (see @/lib/tap-context). Counted, never checked. */
+  context?: TapDetails;
 }
 
 /**
@@ -125,7 +128,14 @@ export async function resolveTap(
   cmac?: string,
   context: TapContext = {},
 ): Promise<TapResolution> {
-  const { onTagRead, onTokenId, timer, device = null, country = null } = context;
+  const {
+    onTagRead,
+    onTokenId,
+    timer,
+    device = null,
+    country = null,
+    context: tapContext,
+  } = context;
   if (!picc || !cmac) return { kind: "bad-params" };
 
   const masterKey = getMasterKey();
@@ -164,6 +174,7 @@ export async function resolveTap(
       counter,
       device,
       ...(country ? { country } : {}),
+      ...(tapContext ? { context: tapContext } : {}),
     }),
   );
   // Asset + anchor are independent reads — one round-trip instead of two.

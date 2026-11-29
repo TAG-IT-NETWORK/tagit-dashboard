@@ -41,8 +41,60 @@ export interface TapNumbers {
   usedLinks30: number;
   topItems: Array<{ item: string; name: string | null; taps: number }>;
   topCountries: Array<{ country: string; taps: number }>;
+  /**
+   * False when the answer carried none of the finer numbers below (an API one
+   * release behind). They then hold zeros and empty lists that mean "not
+   * known", and must not be shown as if they were counts.
+   */
+  detailsKnown: boolean;
+  topRegions: Array<{ country: string; region: string; taps: number }>;
+  /** Only cities several different phones tapped from; the API leaves the others out. */
+  topCities: Array<{ country: string; city: string; taps: number }>;
+  phones: { ios: number; android: number; other: number };
+  browsers: Array<{ browser: TapBrowser; taps: number }>;
+  distinctPhones7: number;
+  distinctPhones30: number;
+  returningPhones30: number;
+  itemsTappedAgain30: number;
+  /** 24 numbers, by the shopper's own hour. */
+  byHour: number[];
+  /** 7 numbers, Sunday first. */
+  byWeekday: number[];
   /** True when the brand had more taps than one summary counts. */
   capped: boolean;
+}
+
+export const TAP_BROWSERS = [
+  "safari",
+  "chrome",
+  "samsung",
+  "firefox",
+  "edge",
+  "app",
+  "other",
+] as const;
+export type TapBrowser = (typeof TAP_BROWSERS)[number];
+
+const BROWSER_WORDS: Record<TapBrowser, string> = {
+  safari: "Safari",
+  chrome: "Chrome",
+  samsung: "Samsung Internet",
+  firefox: "Firefox",
+  edge: "Edge",
+  app: "TAG IT app",
+  other: "Other",
+};
+export function browserWords(browser: TapBrowser): string {
+  return BROWSER_WORDS[browser];
+}
+
+const CITY_RE = /^[\p{L}\p{M}][\p{L}\p{M} .'’()\-]{0,59}$/u;
+
+/** A list of exactly `length` counts, or all zeros when the answer has no such list. */
+function counts(value: unknown, length: number): number[] {
+  if (!Array.isArray(value) || value.length !== length) return new Array<number>(length).fill(0);
+  const list = value.map(count);
+  return list.every((n): n is number => n !== null) ? list : new Array<number>(length).fill(0);
 }
 
 /** The brand's tap numbers as tagit-services sends them, or null. */
@@ -86,6 +138,72 @@ export function parseTapNumbers(status: number, body: unknown): TapNumbers | nul
     }
     topCountries.push({ country: row.country, taps: n });
   }
+  const topRegions: TapNumbers["topRegions"] = [];
+  for (const raw of Array.isArray(taps.topRegions) ? taps.topRegions.slice(0, 20) : []) {
+    if (topRegions.length === 5) break;
+    if (typeof raw !== "object" || raw === null) continue;
+    const row = raw as { country?: unknown; region?: unknown; taps?: unknown };
+    const n = count(row.taps);
+    if (
+      typeof row.country !== "string" ||
+      !/^[A-Z]{2}$/.test(row.country) ||
+      typeof row.region !== "string" ||
+      !/^[A-Z0-9]{1,3}$/.test(row.region) ||
+      n === null ||
+      n === 0
+    ) {
+      continue;
+    }
+    topRegions.push({ country: row.country, region: row.region, taps: n });
+  }
+  const topCities: TapNumbers["topCities"] = [];
+  for (const raw of Array.isArray(taps.topCities) ? taps.topCities.slice(0, 20) : []) {
+    if (topCities.length === 5) break;
+    if (typeof raw !== "object" || raw === null) continue;
+    const row = raw as { country?: unknown; city?: unknown; taps?: unknown };
+    const n = count(row.taps);
+    if (
+      typeof row.country !== "string" ||
+      !/^[A-Z]{2}$/.test(row.country) ||
+      typeof row.city !== "string" ||
+      !CITY_RE.test(row.city) ||
+      n === null ||
+      // The API names a city only when several DIFFERENT phones tapped from
+      // it. This is a floor under that rule, not the rule: fewer taps than
+      // that many phones cannot be right, so such a row is never shown.
+      n < CITY_MIN_PHONES
+    ) {
+      continue;
+    }
+    topCities.push({ country: row.country, city: row.city, taps: n });
+  }
+  const rawPhones =
+    typeof taps.phones === "object" && taps.phones !== null
+      ? (taps.phones as Record<string, unknown>)
+      : {};
+  const phones = {
+    ios: count(rawPhones.ios) ?? 0,
+    android: count(rawPhones.android) ?? 0,
+    other: count(rawPhones.other) ?? 0,
+  };
+  const browsers: TapNumbers["browsers"] = [];
+  const seenBrowsers = new Set<string>();
+  for (const raw of Array.isArray(taps.browsers) ? taps.browsers.slice(0, 20) : []) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const row = raw as { browser?: unknown; taps?: unknown };
+    const n = count(row.taps);
+    if (
+      typeof row.browser !== "string" ||
+      !(TAP_BROWSERS as readonly string[]).includes(row.browser) ||
+      seenBrowsers.has(row.browser) ||
+      n === null ||
+      n === 0
+    ) {
+      continue;
+    }
+    seenBrowsers.add(row.browser);
+    browsers.push({ browser: row.browser as TapBrowser, taps: n });
+  }
   return {
     taps7,
     taps30,
@@ -93,8 +211,79 @@ export function parseTapNumbers(status: number, body: unknown): TapNumbers | nul
     usedLinks30,
     topItems,
     topCountries,
+    // All of them or none: an answer with only some is treated as having none.
+    detailsKnown:
+      count(taps.distinctPhones7) !== null &&
+      count(taps.distinctPhones30) !== null &&
+      count(taps.returningPhones30) !== null &&
+      count(taps.itemsTappedAgain30) !== null &&
+      Array.isArray(taps.byHour) &&
+      taps.byHour.length === 24 &&
+      Array.isArray(taps.byWeekday) &&
+      taps.byWeekday.length === 7 &&
+      typeof taps.phones === "object" &&
+      taps.phones !== null,
+    topRegions,
+    topCities,
+    phones,
+    browsers,
+    distinctPhones7: count(taps.distinctPhones7) ?? 0,
+    distinctPhones30: count(taps.distinctPhones30) ?? 0,
+    returningPhones30: count(taps.returningPhones30) ?? 0,
+    itemsTappedAgain30: count(taps.itemsTappedAgain30) ?? 0,
+    byHour: counts(taps.byHour, 24),
+    byWeekday: counts(taps.byWeekday, 7),
     capped: taps.capped === true,
   };
+}
+
+/** A city is named only when this many different phones tapped from it (the API's rule). */
+export const CITY_MIN_PHONES = 3;
+
+/** "34%" of a whole; "0%" when there is nothing to divide by. */
+export function shareWords(part: number, whole: number): string {
+  if (!(whole > 0) || !(part >= 0)) return "0%";
+  return `${Math.round((Math.min(part, whole) / whole) * 100)}%`;
+}
+
+export const WEEKDAY_WORDS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+/** "2 PM" for hour 14. */
+export function hourWords(hour: number): string {
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return "";
+  return `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/**
+ * The busiest stretch of the day in words: "2 PM to 3 PM". Null when no tap
+ * carried an hour.
+ */
+export function busiestHourWords(byHour: number[]): string | null {
+  if (byHour.length !== 24) return null;
+  let best = 0;
+  for (let h = 1; h < 24; h++) if (byHour[h]! > byHour[best]!) best = h;
+  return byHour[best]! > 0 ? `${hourWords(best)} to ${hourWords((best + 1) % 24)}` : null;
+}
+
+// ── customers ────────────────────────────────────────────────────────────────
+
+export interface BrandCustomers {
+  buyers: number;
+  repeatBuyers: number;
+}
+
+/** Buyers and repeat buyers as tagit-services sends them: two counts, or null. */
+export function parseCustomers(status: number, body: unknown): BrandCustomers | null {
+  if (status !== 200 || typeof body !== "object" || body === null) return null;
+  const answer = body as { ok?: unknown; customers?: unknown };
+  if (answer.ok !== true || typeof answer.customers !== "object" || answer.customers === null) {
+    return null;
+  }
+  const raw = answer.customers as Record<string, unknown>;
+  const buyers = count(raw.buyers);
+  const repeatBuyers = count(raw.repeatBuyers);
+  if (buyers === null || repeatBuyers === null || repeatBuyers > buyers) return null;
+  return { buyers, repeatBuyers };
 }
 
 /** "Germany" for "DE". The code itself when the name is not known. */

@@ -1,10 +1,12 @@
 import type { BrandSession } from "@/lib/brand-session";
 import {
   canExportSales,
+  parseCustomers,
   parseSaleTime,
   parseSales,
   parseSalesFile,
   parseTapNumbers,
+  type BrandCustomers,
   type SalesPage,
   type TapNumbers,
 } from "@/lib/brand-numbers";
@@ -489,6 +491,16 @@ export async function getBrandTaps(session: BrandSession): Promise<TapNumbers | 
   try {
     const answer = await brandFetch(session, "/api/v1/admin/insights/taps");
     return parseTapNumbers(answer.status, answer.body);
+  } catch {
+    return null;
+  }
+}
+
+/** How many buyers the signed-in brand has, and how many bought again. Null when not readable. */
+export async function getBrandCustomers(session: BrandSession): Promise<BrandCustomers | null> {
+  try {
+    const answer = await brandFetch(session, "/api/v1/admin/insights/customers");
+    return parseCustomers(answer.status, answer.body);
   } catch {
     return null;
   }

@@ -58,13 +58,19 @@ describe.each([
     expect(JSON.stringify(taps.startTapRun.mock.calls)).not.toContain(id);
   });
 
-  it("hands the check the shopper's country and nothing else about where they are", async () => {
+  it("hands the check the reduced details of the request, and never the address or the browser's signature", async () => {
+    const signature =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
     incoming.headers = new Headers({
       "x-vercel-ip-country": "de",
+      "x-vercel-ip-country-region": "be",
+      "x-vercel-ip-city": "Berlin",
+      "x-vercel-ip-timezone": "Europe/Berlin",
+      "x-vercel-ip-latitude": "52.5200",
+      "x-vercel-ip-longitude": "13.4050",
       "x-forwarded-for": "203.0.113.9",
       "x-real-ip": "203.0.113.9",
-      "x-vercel-ip-city": "Berlin",
-      "x-vercel-ip-latitude": "52.52",
+      "user-agent": signature,
     });
 
     await page();
@@ -72,9 +78,36 @@ describe.each([
     expect(taps.startTapRun).toHaveBeenCalledExactlyOnceWith(PICC, CMAC, startTapLookups, {
       device: null,
       country: "DE",
+      context: {
+        region: "BE",
+        city: "Berlin",
+        os: "ios",
+        browser: "safari",
+        localHour: expect.any(Number),
+        localDow: expect.any(Number),
+      },
     });
     const sent = JSON.stringify(taps.startTapRun.mock.calls);
-    for (const never of ["203.0.113.9", "Berlin", "52.52"]) expect(sent).not.toContain(never);
+    for (const never of [
+      "203.0.113.9",
+      "52.52",
+      "13.40",
+      "Europe/Berlin",
+      "Mozilla",
+      "iPhone OS",
+      "AppleWebKit",
+    ]) {
+      expect(sent).not.toContain(never);
+    }
+  });
+
+  it("sends no details at all when the request carries none", async () => {
+    incoming.headers = new Headers({ "x-vercel-ip-country": "US" });
+    await page();
+    expect(taps.startTapRun).toHaveBeenCalledExactlyOnceWith(PICC, CMAC, startTapLookups, {
+      device: null,
+      country: "US",
+    });
   });
 
   it("hands it no device when the request carries no usable id", async () => {
