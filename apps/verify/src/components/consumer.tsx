@@ -281,6 +281,10 @@ export function ConsumerPage({
       </main>
       <footer className="mx-auto w-full max-w-[480px] px-6 pb-8 pt-2 text-center">
         <p className="text-[13px] leading-[18px] text-muted">{COPY.honestStatus}</p>
+        {/* Plain text, always there: not a drawer, so nobody has to find it. */}
+        <p className="mx-auto mt-2.5 max-w-[42ch] text-[13px] leading-[18px] text-muted">
+          <span className="font-semibold">{COPY.privacy.title}.</span> {COPY.privacy.body}
+        </p>
         <p className="mt-2.5 text-[13px] leading-[18px] text-muted">
           <a
             href="https://www.tagit.network"
