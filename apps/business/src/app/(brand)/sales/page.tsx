@@ -11,7 +11,7 @@ import {
   saleTimeWords,
 } from "@/lib/brand-numbers";
 import { loadBrand } from "@/lib/brand-request";
-import { getBrandSales } from "@/lib/brand-services";
+import { getBrandCustomers, getBrandSales } from "@/lib/brand-services";
 
 export const metadata: Metadata = { title: "Sales · TAG IT Business" };
 
@@ -25,7 +25,11 @@ export default async function SalesPage({
   if (brand === null) redirect(SIGN_IN_PATH);
 
   const older = typeof query.before === "string";
-  const page = await getBrandSales(brand.session, older ? query.before : undefined);
+  const [page, customers] = await Promise.all([
+    getBrandSales(brand.session, older ? query.before : undefined),
+    // Two counts, shown above the newest sales only.
+    older ? Promise.resolve(null) : getBrandCustomers(brand.session),
+  ]);
   const manager = canExportSales(brand.session.role);
 
   return (
@@ -47,6 +51,23 @@ export default async function SalesPage({
           </a>
         ) : null}
       </div>
+
+      {customers !== null && customers.buyers > 0 ? (
+        <dl className="grid grid-cols-2 gap-4 sm:max-w-md">
+          <div className="rounded-xl border p-4">
+            <dt className="text-sm text-muted-foreground">Buyers</dt>
+            <dd className="mt-1 text-2xl font-semibold tabular-nums">
+              {customers.buyers.toLocaleString("en-US")}
+            </dd>
+          </div>
+          <div className="rounded-xl border p-4">
+            <dt className="text-sm text-muted-foreground">Bought again</dt>
+            <dd className="mt-1 text-2xl font-semibold tabular-nums">
+              {customers.repeatBuyers.toLocaleString("en-US")}
+            </dd>
+          </div>
+        </dl>
+      ) : null}
 
       {query.file === "failed" ? (
         <p role="alert" className="rounded-xl border p-4 text-sm">

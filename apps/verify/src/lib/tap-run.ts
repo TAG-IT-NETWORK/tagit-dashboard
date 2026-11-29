@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { TapContext } from "./tap-context";
 import { resolveTap, type TapResolution } from "./resolve";
 import { createTapTimer, type TapTimer } from "./tap-timing";
 
@@ -96,6 +97,8 @@ export function startTapRun<T>(
     device?: string | null;
     /** The shopper's country (see @/lib/tap-country), for the brand's tap numbers. */
     country?: string | null;
+    /** The coarse context of the tap (see @/lib/tap-context). */
+    context?: TapContext;
     now?: () => number;
     wait?: (ms: number) => Promise<void>;
   } = {},
@@ -117,6 +120,7 @@ export function startTapRun<T>(
     timer,
     device: options.device ?? null,
     ...(options.country ? { country: options.country } : {}),
+    ...(options.context ? { context: options.context } : {}),
   });
 
   const confirmed = resolution.then(

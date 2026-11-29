@@ -2,8 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { evaluateAccess, type AccessSession } from "@/lib/access";
 import {
+  browserWords,
+  busiestHourWords,
   canExportSales,
+  CITY_MIN_PHONES,
   countryWords,
+  hourWords,
+  parseCustomers,
+  shareWords,
   parseSaleTime,
   parseSales,
   parseSalesFile,
@@ -15,7 +21,12 @@ import {
   SALES_FILE_HEADER,
   SALES_FILE_MAX_BYTES,
 } from "@/lib/brand-numbers";
-import { getBrandSales, getBrandSalesFile, getBrandTaps } from "@/lib/brand-services";
+import {
+  getBrandCustomers,
+  getBrandSales,
+  getBrandSalesFile,
+  getBrandTaps,
+} from "@/lib/brand-services";
 import { toBrandSession } from "@/lib/brand-session";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
@@ -37,6 +48,20 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+/** What the finer numbers read as when an answer carries none. */
+const NO_DETAILS = {
+  detailsKnown: false,
+  topRegions: [],
+  topCities: [],
+  phones: { ios: 0, android: 0, other: 0 },
+  browsers: [],
+  distinctPhones7: 0,
+  distinctPhones30: 0,
+  returningPhones30: 0,
+  itemsTappedAgain30: 0,
+  byHour: new Array(24).fill(0),
+  byWeekday: new Array(7).fill(0),
+};
 const TAPS = {
   taps7: 3,
   taps30: 5,
@@ -96,8 +121,151 @@ describe("parseTapNumbers", () => {
       usedLinks30: 2,
       topItems: [{ item: "63", name: "Day Cream", taps: 3 }],
       topCountries: [{ country: "DE", taps: 2 }],
+      ...NO_DETAILS,
       capped: false,
     });
+  });
+
+  const DETAILS = {
+    topRegions: [{ country: "US", region: "FL", taps: 4 }],
+    topCities: [{ country: "US", city: "Jacksonville", taps: 3 }],
+    phones: { ios: 3, android: 1, other: 1 },
+    browsers: [
+      { browser: "safari", taps: 3 },
+      { browser: "chrome", taps: 1 },
+    ],
+    distinctPhones7: 2,
+    distinctPhones30: 3,
+    returningPhones30: 1,
+    itemsTappedAgain30: 2,
+    byHour: Array.from({ length: 24 }, (_, h) => (h === 14 ? 3 : 0)),
+    byWeekday: [0, 0, 0, 0, 1, 0, 3],
+  };
+
+  it("reads phones, places, distinct phones and times", () => {
+    expect(parseTapNumbers(200, { ok: true, taps: { ...TAPS, ...DETAILS } })).toMatchObject({
+      ...DETAILS,
+      detailsKnown: true,
+    });
+  });
+
+  it("says the finer numbers are not known when the answer carries none or only some", () => {
+    expect(parseTapNumbers(200, { ok: true, taps: TAPS })!.detailsKnown).toBe(false);
+    const needed = Object.keys(DETAILS).filter(
+      (k) => !["topRegions", "topCities", "browsers"].includes(k),
+    );
+    for (const missing of needed) {
+      const partial: Record<string, unknown> = { ...TAPS, ...DETAILS };
+      delete partial[missing];
+      expect(parseTapNumbers(200, { ok: true, taps: partial })!.detailsKnown, missing).toBe(false);
+    }
+    // Lists of the wrong length are not the lists: still not known.
+    for (const wrong of [
+      { byHour: [1, 2, 3] },
+      { byWeekday: new Array(8).fill(0) },
+      { phones: null },
+    ]) {
+      const odd = { ...TAPS, ...DETAILS, ...wrong };
+      expect(parseTapNumbers(200, { ok: true, taps: odd })!.detailsKnown).toBe(false);
+    }
+    // Real zeros are known: a brand whose taps carried no details yet.
+    const zeros = {
+      topRegions: [],
+      topCities: [],
+      browsers: [],
+      phones: { ios: 0, android: 0, other: 0 },
+      distinctPhones7: 0,
+      distinctPhones30: 0,
+      returningPhones30: 0,
+      itemsTappedAgain30: 0,
+      byHour: new Array(24).fill(0),
+      byWeekday: new Array(7).fill(0),
+    };
+    expect(parseTapNumbers(200, { ok: true, taps: { ...TAPS, ...zeros } })!.detailsKnown).toBe(
+      true,
+    );
+  });
+
+  it("an older answer without them reads as zeros and empty lists", () => {
+    expect(parseTapNumbers(200, { ok: true, taps: TAPS })).toMatchObject(NO_DETAILS);
+  });
+
+  it("never names a city with fewer taps than the phones it needs, even when an answer carries one", () => {
+    const parsed = parseTapNumbers(200, {
+      ok: true,
+      taps: {
+        ...TAPS,
+        topCities: [
+          { country: "US", city: "Tinytown", taps: 2 },
+          { country: "US", city: "Bigcity", taps: 3 },
+        ],
+      },
+    })!;
+    expect(parsed.topCities).toEqual([{ country: "US", city: "Bigcity", taps: 3 }]);
+    expect(CITY_MIN_PHONES).toBe(3);
+  });
+
+  it("drops what it cannot trust in the details", () => {
+    const parsed = parseTapNumbers(200, {
+      ok: true,
+      taps: {
+        ...TAPS,
+        topRegions: [
+          { country: "us", region: "FL", taps: 1 },
+          { country: "US", region: "Florida", taps: 1 },
+          { country: "US", region: "<x", taps: 1 },
+          null,
+        ],
+        topCities: [
+          { country: "US", city: "203.0.113.9", taps: 9 },
+          { country: "US", city: "<b>x</b>", taps: 9 },
+          { country: "US", city: "12 Main St", taps: 9 },
+        ],
+        phones: { ios: -1, android: "4", other: 2, visitor: "abc" },
+        browsers: [
+          { browser: "Mozilla/5.0", taps: 5 },
+          { browser: "constructor", taps: 5 },
+          { browser: "safari", taps: 2 },
+          { browser: "safari", taps: 9 },
+        ],
+        distinctPhones30: "many",
+        byHour: [1, 2, 3],
+        byWeekday: [0, 0, 0, 0, 0, 0, -1],
+        visitors: ["000000000000000000000001"],
+      },
+    })!;
+    expect(parsed.topRegions).toEqual([]);
+    expect(parsed.topCities).toEqual([]);
+    expect(parsed.phones).toEqual({ ios: 0, android: 0, other: 2 });
+    expect(parsed.browsers).toEqual([{ browser: "safari", taps: 2 }]);
+    expect(parsed.distinctPhones30).toBe(0);
+    expect(parsed.byHour).toEqual(new Array(24).fill(0));
+    expect(parsed.byWeekday).toEqual(new Array(7).fill(0));
+    expect(JSON.stringify(parsed)).not.toMatch(/visitor|000000000000000000000001|Mozilla/);
+  });
+
+  it("puts shares, hours and browsers into words", () => {
+    expect(shareWords(3, 5)).toBe("60%");
+    expect(shareWords(1, 3)).toBe("33%");
+    expect(shareWords(0, 0)).toBe("0%");
+    expect(shareWords(9, 5)).toBe("100%");
+    expect([0, 1, 11, 12, 13, 23].map(hourWords)).toEqual([
+      "12 AM",
+      "1 AM",
+      "11 AM",
+      "12 PM",
+      "1 PM",
+      "11 PM",
+    ]);
+    expect(hourWords(24)).toBe("");
+    expect(busiestHourWords(DETAILS.byHour)).toBe("2 PM to 3 PM");
+    expect(busiestHourWords(Array.from({ length: 24 }, (_, h) => (h === 23 ? 1 : 0)))).toBe(
+      "11 PM to 12 AM",
+    );
+    expect(busiestHourWords(new Array(24).fill(0))).toBeNull();
+    expect(busiestHourWords([1, 2])).toBeNull();
+    expect(browserWords("app")).toBe("TAG IT app");
+    expect(browserWords("samsung")).toBe("Samsung Internet");
   });
 
   it.each([
@@ -236,6 +404,41 @@ describe("parseSales", () => {
     expect(saleTimeWords("soon")).toBe("Date not known");
     expect(parseSaleTime("2026-11-27T08:09:10+02:00")).toBe("2026-11-27T08:09:10+02:00");
     expect(parseSaleTime(5)).toBeNull();
+  });
+});
+
+describe("parseCustomers", () => {
+  it("reads two counts and nothing else", () => {
+    expect(
+      parseCustomers(200, {
+        ok: true,
+        customers: { buyers: 12, repeatBuyers: 3, capped: false, wallets: ["0xabc"] },
+      }),
+    ).toEqual({ buyers: 12, repeatBuyers: 3 });
+  });
+
+  it.each([
+    [403, { ok: true, customers: { buyers: 1, repeatBuyers: 0 } }],
+    [200, { ok: false, customers: { buyers: 1, repeatBuyers: 0 } }],
+    [200, { ok: true, customers: { buyers: "1", repeatBuyers: 0 } }],
+    [200, { ok: true, customers: { buyers: 1, repeatBuyers: 2 } }],
+    [200, { ok: true, customers: { buyers: -1, repeatBuyers: 0 } }],
+    [200, { ok: true }],
+    [200, null],
+  ])("gives null for an answer that is not two counts (%#)", (status, body) => {
+    expect(parseCustomers(status, body)).toBeNull();
+  });
+
+  it("is asked for the session's brand and is null on failure", async () => {
+    fetchMock.mockReturnValueOnce(
+      json(200, { ok: true, customers: { buyers: 2, repeatBuyers: 1 } }),
+    );
+    expect(await getBrandCustomers(as("viewer"))).toEqual({ buyers: 2, repeatBuyers: 1 });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://services.test/api/v1/admin/insights/customers");
+    expect(init.headers).toMatchObject({ "x-business-id": "acme" });
+    fetchMock.mockRejectedValueOnce(new Error("down"));
+    expect(await getBrandCustomers(as("viewer"))).toBeNull();
   });
 });
 
