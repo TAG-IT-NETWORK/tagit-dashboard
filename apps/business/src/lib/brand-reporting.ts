@@ -80,7 +80,12 @@ export function reportBody(reason: ReportReason, note: string): ReportBody {
 }
 
 export type ReportResult =
-  | { kind: "done"; takenOffSale: boolean }
+  | {
+      kind: "done";
+      takenOffSale: boolean;
+      /** Reported, but its listing could not be taken off sale. A person at TAG IT must. */
+      stillOnSale: boolean;
+    }
   | { kind: "already" }
   | { kind: "with-customer" }
   | { kind: "not-tagged" }
@@ -114,7 +119,11 @@ export function parseReportAnswer(status: number, body: unknown, itemNumber: str
     if (!isRecord(body) || body.ok !== true || body.tokenId !== itemNumber)
       return { kind: "unknown" };
     if (body.reported === true && body.alreadyReported === false) {
-      return { kind: "done", takenOffSale: body.takenOffSale === true };
+      return {
+        kind: "done",
+        takenOffSale: body.takenOffSale === true,
+        stillOnSale: body.stillOnSale === true,
+      };
     }
     if (body.reported === false && body.alreadyReported === true) return { kind: "already" };
     return { kind: "unknown" };
@@ -129,13 +138,18 @@ export function parseReportAnswer(status: number, body: unknown, itemNumber: str
   if (status === 403 && code === "BRAND_REPORT_OFF") return { kind: "off" };
   if (status === 403 && code === "BRAND_REPORT_MANAGERS_ONLY") return { kind: "not-manager" };
   if (status === 404) return { kind: "gone" };
-  // The registry could not even be read, or reporting is not set up: the API
-  // stopped before it sent anything.
-  if (status === 502 && code === "REGISTRY_UNAVAILABLE") return { kind: "failed" };
+  // The registry could not even be read, or it said a clear no, or reporting
+  // is not set up: the API says nothing was sent.
+  if (status === 502 && (code === "REGISTRY_UNAVAILABLE" || code === "REPORT_FAILED")) {
+    return { kind: "failed" };
+  }
   if (status === 503 && code === "REPORT_NOT_CONFIGURED") return { kind: "off" };
+  // The API was busy with this brand's other reports and did not start this one.
+  if (status === 503 && code === "REPORT_BUSY") return { kind: "failed" };
   // Any other refusal of the request itself (4xx) changed nothing.
   if (status >= 400 && status < 500) return { kind: "failed" };
-  // Everything else: we do not know.
+  // Everything else, REPORT_NOT_CONFIRMED among it (the API's own word for
+  // "the report may have gone through"): we do not know.
   return { kind: "unknown" };
 }
 
@@ -171,9 +185,11 @@ export function reportProblem(
 
 /** The word a finished report leaves in the address bar. */
 export function reportDoneCode(
-  result: { kind: "done"; takenOffSale: boolean } | { kind: "already" },
+  result: { kind: "done"; takenOffSale: boolean; stillOnSale: boolean } | { kind: "already" },
 ): string {
   if (result.kind === "already") return "reported-already";
+  // Said first: it is the one outcome somebody still has to act on.
+  if (result.stillOnSale) return "reported-still-on-sale";
   return result.takenOffSale ? "reported-off-sale" : "reported";
 }
 
@@ -184,6 +200,8 @@ export function reportDoneWords(code: unknown): string | null {
       return "Reported. Anyone who taps this item is now told it was reported.";
     case "reported-off-sale":
       return "Reported, and taken off sale. Anyone who taps this item is now told it was reported.";
+    case "reported-still-on-sale":
+      return "Reported. Anyone who taps this item is now told it was reported. It could not be taken off sale just now: tell TAG IT, so that is done by hand.";
     case "reported-already":
       return "This item was already reported. Nothing was changed.";
     default:

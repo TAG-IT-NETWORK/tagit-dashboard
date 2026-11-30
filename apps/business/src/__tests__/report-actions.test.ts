@@ -56,7 +56,11 @@ const run = (data: FormData) => outcome(reportItem(START, data));
 beforeEach(() => {
   vi.clearAllMocks();
   services.getBrandProduct.mockResolvedValue({ id: "tpl_1", values: { name: "Night Cream" } });
-  services.reportBrandItem.mockResolvedValue({ kind: "done", takenOffSale: false });
+  services.reportBrandItem.mockResolvedValue({
+    kind: "done",
+    takenOffSale: false,
+    stillOnSale: false,
+  });
   signedIn("admin");
 });
 
@@ -142,12 +146,26 @@ describe("what the form must carry", () => {
 });
 
 describe("what comes back", () => {
-  it("says where it ended, in one of three fixed words, and keeps the place in the list", async () => {
-    services.reportBrandItem.mockResolvedValue({ kind: "done", takenOffSale: true });
+  it("says where it ended, in one of four fixed words, and keeps the place in the list", async () => {
+    services.reportBrandItem.mockResolvedValue({
+      kind: "done",
+      takenOffSale: true,
+      stillOnSale: false,
+    });
     expect(await run(form())).toBe("REDIRECT /products/tpl_1/items?done=reported-off-sale");
+    services.reportBrandItem.mockResolvedValue({
+      kind: "done",
+      takenOffSale: false,
+      stillOnSale: true,
+    });
+    expect(await run(form())).toBe("REDIRECT /products/tpl_1/items?done=reported-still-on-sale");
     services.reportBrandItem.mockResolvedValue({ kind: "already" });
     expect(await run(form())).toBe("REDIRECT /products/tpl_1/items?done=reported-already");
-    services.reportBrandItem.mockResolvedValue({ kind: "done", takenOffSale: false });
+    services.reportBrandItem.mockResolvedValue({
+      kind: "done",
+      takenOffSale: false,
+      stillOnSale: false,
+    });
     expect(await run(form({ after: "1048" }))).toBe(
       "REDIRECT /products/tpl_1/items?after=1048&done=reported",
     );

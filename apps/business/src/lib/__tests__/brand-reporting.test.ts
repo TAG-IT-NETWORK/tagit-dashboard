@@ -120,16 +120,20 @@ describe("parseReportAnswer", () => {
   });
 
   it("is done only when the answer names this item and says it was reported", () => {
-    expect(parseReportAnswer(200, done(), "1048")).toEqual({ kind: "done", takenOffSale: false });
+    const plain = { kind: "done", takenOffSale: false, stillOnSale: false };
+    expect(parseReportAnswer(200, done(), "1048")).toEqual(plain);
     expect(parseReportAnswer(200, done({ takenOffSale: true }), "1048")).toEqual({
-      kind: "done",
+      ...plain,
       takenOffSale: true,
     });
-    // "taken off sale" only for a real true
-    expect(parseReportAnswer(200, done({ takenOffSale: "yes" }), "1048")).toEqual({
-      kind: "done",
-      takenOffSale: false,
+    expect(parseReportAnswer(200, done({ stillOnSale: true }), "1048")).toEqual({
+      ...plain,
+      stillOnSale: true,
     });
+    // both only for a real true
+    expect(parseReportAnswer(200, done({ takenOffSale: "yes", stillOnSale: 1 }), "1048")).toEqual(
+      plain,
+    );
     // Anything else under a 200 is an answer we cannot read: the item may be
     // reported or not, so it is never called "failed, nothing changed".
     for (const body of [
@@ -182,6 +186,10 @@ describe("parseReportAnswer", () => {
       [409, "SOMETHING_NEW"],
       [429, "RATE_LIMITED"],
       [502, "REGISTRY_UNAVAILABLE"],
+      // The registry said a clear no before anything was sent.
+      [502, "REPORT_FAILED"],
+      // The API was busy with the brand's other reports and never started this one.
+      [503, "REPORT_BUSY"],
       // a known code under the wrong status is not that refusal, but still a refusal
       [403, "ITEM_NOT_HELD_BY_BRAND"],
       [409, "BRAND_REPORT_LIMIT"],
@@ -195,11 +203,16 @@ describe("parseReportAnswer", () => {
     const read = (status: number, error?: string) =>
       parseReportAnswer(status, error ? { error } : null, "1");
     for (const [status, error] of [
-      // The registry call did not finish cleanly: it may still have gone through.
-      [502, "REPORT_FAILED"],
+      // The API's own word for "the report may have gone through".
+      [502, "REPORT_NOT_CONFIRMED"],
+      // a "nothing was sent" code under another status is not the one we know
+      [500, "REPORT_FAILED"],
       [500, "INTERNAL_ERROR"],
       [502, "BAD_GATEWAY"],
       [503, "SERVICE_UNAVAILABLE"],
+      // "busy" under another status is not the one we know
+      [502, "REPORT_BUSY"],
+      [500, "REPORT_BUSY"],
       [504, "GATEWAY_TIMEOUT"],
       // a "registry unavailable" under another status is not the one we know
       [500, "REGISTRY_UNAVAILABLE"],
@@ -259,10 +272,17 @@ describe("the words", () => {
     expect(reportProblem({ kind: "with-customer" })).toMatch(/owner can report it/);
   });
 
-  it("leave one of three fixed words in the address bar, and read only those back", () => {
-    expect(reportDoneCode({ kind: "done", takenOffSale: false })).toBe("reported");
-    expect(reportDoneCode({ kind: "done", takenOffSale: true })).toBe("reported-off-sale");
+  it("leave one of four fixed words in the address bar, and read only those back", () => {
+    const done = (takenOffSale: boolean, stillOnSale = false) =>
+      ({ kind: "done", takenOffSale, stillOnSale }) as const;
+    expect(reportDoneCode(done(false))).toBe("reported");
+    expect(reportDoneCode(done(true))).toBe("reported-off-sale");
+    expect(reportDoneCode(done(false, true))).toBe("reported-still-on-sale");
     expect(reportDoneCode({ kind: "already" })).toBe("reported-already");
+    // The one outcome somebody still has to act on says what, and who to tell.
+    expect(reportDoneWords("reported-still-on-sale")).toMatch(/^Reported\./);
+    expect(reportDoneWords("reported-still-on-sale")).toMatch(/could not be taken off sale/);
+    expect(reportDoneWords("reported-still-on-sale")).toMatch(/tell TAG IT/);
     expect(reportDoneWords("reported")).toMatch(/^Reported\./);
     expect(reportDoneWords("reported-off-sale")).toMatch(/taken off sale/);
     expect(reportDoneWords("reported-already")).toMatch(/already reported/);
@@ -312,6 +332,7 @@ describe("the call to tagit-services", () => {
     expect(await reportBrandItem(manager, "1048", "stolen", "Miami store")).toEqual({
       kind: "done",
       takenOffSale: true,
+      stillOnSale: false,
     });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://services.test/api/v1/admin/items/1048/report");
