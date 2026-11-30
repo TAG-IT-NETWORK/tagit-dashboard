@@ -218,3 +218,18 @@ describe("verifyThenBind — SUN first, bind last (REQ-S-21)", () => {
     });
   });
 });
+
+describe("how a failed one-item bind is shown", () => {
+  it("red only for a tamper verdict or a refused bind; yellow for a check that could not be done", async () => {
+    const { bindAlertTone, bindAlertLead } = await import("../single");
+    const tamper = { ok: false, stage: "sun", kind: "tamper", message: "x" } as const;
+    const used = { ok: false, stage: "sun", kind: "unreadable", message: "x" } as const;
+    const bind = { ok: false, stage: "bind", message: "x", cmacVerified: true } as const;
+    expect(bindAlertTone(tamper)).toBe("tamper");
+    expect(bindAlertTone(used)).toBe("retry");
+    expect(bindAlertTone(bind)).toBe("tamper");
+    expect(bindAlertLead(tamper)).toBe("Not bound — chip check failed: ");
+    expect(bindAlertLead(used)).toBe("Not bound — the chip could not be checked: ");
+    expect(bindAlertLead(bind)).toBe("Not bound: ");
+  });
+});

@@ -192,3 +192,22 @@ export async function verifyThenBind(input: {
     cmacVerified,
   };
 }
+
+type FailedBind = Extract<SingleBindOutcome, { ok: false }>;
+
+/**
+ * How a failed one-item bind is shown. Red is for the chip itself: a tamper
+ * verdict, or the bind being refused. Yellow is for a check that could not be
+ * done (used tap, unreadable or blank chip, server error): try again.
+ * Nothing was bound in either case.
+ */
+export function bindAlertTone(outcome: FailedBind): "tamper" | "retry" {
+  return outcome.stage === "sun" && outcome.kind !== "tamper" ? "retry" : "tamper";
+}
+
+export function bindAlertLead(outcome: FailedBind): string {
+  if (outcome.stage !== "sun") return "Not bound: ";
+  return bindAlertTone(outcome) === "retry"
+    ? "Not bound — the chip could not be checked: "
+    : "Not bound — chip check failed: ";
+}
