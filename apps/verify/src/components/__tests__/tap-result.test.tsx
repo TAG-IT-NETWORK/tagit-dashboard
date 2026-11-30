@@ -262,7 +262,17 @@ describe("Technical details", () => {
   it("has nothing at all for a failed check or a broken link", () => {
     expect(page("checkFailed")).not.toContain("data-technical");
     expect(page("linkIncomplete")).not.toContain("data-technical");
-    expect(page("linkIncomplete")).not.toContain("<details");
+    // the page itself; the footer's small notice is the only drawer left
+    expect(page("linkIncomplete").split("<footer")[0]).not.toContain("<details");
+  });
+
+  it.each(STATES)("%s: the footer says what a tap record holds, small and closed", (state) => {
+    const footer = page(state).split("<footer")[1]!;
+    const notice = /<details[^>]*\bdata-privacy\b[^>]*>[\s\S]*?<\/details>/.exec(footer)?.[0] ?? "";
+    expect(notice).toMatch(/^<details(?![^>]*\bopen\b)[^>]*><summary/);
+    expect(notice).toContain(COPY.privacy.title);
+    expect(notice).toContain(COPY.privacy.body);
+    expect(COPY.privacy.body).toMatch(/phone type and browser/);
   });
 
   it("holds the tag's ID for a genuine tag with no product, and no record number", () => {

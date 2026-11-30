@@ -457,6 +457,18 @@ export const COPY = {
     "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
   footerBrand: "TAG IT Network",
 
+  /**
+   * On every page a tap opens: what is written down about a tap, in one short
+   * paragraph (TAP-T18). It must stay TRUE to what tagit-services stores
+   * (src/insights: item, time, country, region, city, phone type, browser, a
+   * monthly per-brand code; no IP address, no name; deleted after 12 months).
+   * Change the storage and this text together.
+   */
+  privacy: {
+    title: "What we keep when you tap",
+    body: "Each tap is counted for the brand: which item, when, your country, region and city, your phone type and browser, and a code that tells one phone from another for a month. The record holds no IP address and nothing that names you, and it is deleted after 12 months.",
+  },
+
   /** Copy deck: buying. The sheet lists the ways to pay the server offers (TAP-T13). */
   buy: {
     button: (price: string) => `Buy now · ${price}`,

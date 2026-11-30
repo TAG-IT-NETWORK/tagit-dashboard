@@ -248,7 +248,7 @@ describe("the parts each record state does and does not get", () => {
     }
     expect(drawer).toContain(COPY.technical.viewPublicRecord);
     // a link that is not a number has nothing technical to show
-    expect(page("notANumber")).not.toContain("<details");
+    expect(page("notANumber").split("<footer")[0]).not.toContain("<details");
   });
 
   it("offers Try again only when the record did not load", () => {

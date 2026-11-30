@@ -281,6 +281,16 @@ export function ConsumerPage({
       </main>
       <footer className="mx-auto w-full max-w-[480px] px-6 pb-8 pt-2 text-center">
         <p className="text-[13px] leading-[18px] text-muted">{COPY.honestStatus}</p>
+        {/* Small and closed: one tap opens it, with no script (a plain <details>). */}
+        <details
+          data-privacy
+          className="mx-auto mt-1 max-w-[42ch] text-[12px] leading-[17px] text-muted"
+        >
+          <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center px-2 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+            {COPY.privacy.title}
+          </summary>
+          <p className="pb-2">{COPY.privacy.body}</p>
+        </details>
         <p className="mt-2.5 text-[13px] leading-[18px] text-muted">
           <a
             href="https://www.tagit.network"
