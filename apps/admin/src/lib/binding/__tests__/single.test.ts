@@ -117,6 +117,30 @@ describe("verifyThenBind — SUN first, bind last (REQ-S-21)", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("a tap the server calls already used asks for the chip again, and never binds", async () => {
+    const { post, calls } = fakePost({
+      [VERIFY]: {
+        ok: false,
+        status: 400,
+        body: {
+          error: "VALIDATION_ERROR",
+          message: "Replay detected",
+          details: { reason: "TAP_ALREADY_USED" },
+        },
+      },
+    });
+    const out = await verifyThenBind({
+      tokenId: "59",
+      uid: UID,
+      chip: "NTAG424DNA",
+      readNdef: goodRead,
+      postJson: post,
+    });
+    expect(out).toMatchObject({ ok: false, stage: "sun", kind: "unreadable" });
+    expect(out.ok === false && out.message).toContain("place it again");
+    expect(calls.map((c) => c.path)).toEqual([VERIFY]);
+  });
+
   it("flags a blank chip as programmable and calls nothing upstream", async () => {
     const { post, calls } = fakePost({});
     const out = await verifyThenBind({

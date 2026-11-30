@@ -68,6 +68,7 @@ import {
   type StationState,
   type StationToken,
   SUN_BASE_URL,
+  sunVerifyRefusal,
 } from "@/lib/binding/station";
 
 const AUTO_ADVANCE_MS = 1500;
@@ -267,12 +268,7 @@ export function BindingStation({
           return;
         }
         if (!verifyRes.ok || verifyRes.body?.verified !== true) {
-          dispatch({
-            type: "SUN_FAIL",
-            kind: "tamper",
-            message: upstreamError(verifyRes.body, "SUN verification failed"),
-            at: Date.now(),
-          });
+          dispatch({ type: "SUN_FAIL", ...sunVerifyRefusal(verifyRes), at: Date.now() });
           return;
         }
         // cmacVerified:false = counter-only check (SDM key not provisioned

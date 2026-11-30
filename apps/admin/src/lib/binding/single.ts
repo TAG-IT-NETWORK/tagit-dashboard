@@ -19,7 +19,7 @@
  */
 
 import { CHIP_SPECS } from "@/lib/nfc-bridge-protocol";
-import { sunCheckViaBridge, type SunFailKind } from "@/lib/binding/station";
+import { sunCheckViaBridge, sunVerifyRefusal, type SunFailKind } from "@/lib/binding/station";
 
 /** Token ids are decimal strings — bounded so a pasted blob is rejected early. */
 export const TOKEN_ID_RE = /^[0-9]{1,78}$/;
@@ -173,12 +173,7 @@ export async function verifyThenBind(input: {
     };
   }
   if (!verifyRes.ok || verifyRes.body?.verified !== true) {
-    return {
-      ok: false,
-      stage: "sun",
-      kind: "tamper",
-      message: upstreamError(verifyRes.body, "SUN verification failed"),
-    };
+    return { ok: false, stage: "sun", ...sunVerifyRefusal(verifyRes) };
   }
   const cmacVerified = verifyRes.body?.cmacVerified === true;
 

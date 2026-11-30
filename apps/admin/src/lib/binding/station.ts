@@ -160,6 +160,45 @@ export type SunFailKind =
   /** Chip unverifiable — no NDEF/SUN payload, or the bridge cannot read it. */
   | "unreadable";
 
+/** What the station says when the server answers "this tap was already used". */
+export const USED_TAP_MESSAGE =
+  "This read of the chip was already used. Lift the chip and place it again: every placement makes a new read.";
+
+/**
+ * How to show a check the SERVER did not pass. Binding is blocked in every
+ * case (fail closed); this only picks the words.
+ *
+ *   - a tap that was already used (`details.reason = TAP_ALREADY_USED`) is not
+ *     tampering: the chip is fine, the same read came twice → place it again;
+ *   - a server that could not answer (5xx) says nothing about the chip either;
+ *   - everything else stays a tamper warning: a check that came back "not
+ *     verified", or a request the server refused.
+ */
+export function sunVerifyRefusal(res: { status: number; body: Record<string, unknown> | null }): {
+  kind: SunFailKind;
+  message: string;
+} {
+  const body = res.body;
+  const details = body?.details;
+  const reason =
+    details !== null && typeof details === "object"
+      ? (details as Record<string, unknown>).reason
+      : undefined;
+  if (res.status === 400 && reason === "TAP_ALREADY_USED") {
+    return { kind: "unreadable", message: USED_TAP_MESSAGE };
+  }
+  const code = typeof body?.error === "string" ? body.error : null;
+  const text = typeof body?.message === "string" ? body.message.slice(0, 200) : null;
+  const said = text && code ? `${text} (${code})` : (text ?? code);
+  if (res.status >= 500) {
+    return {
+      kind: "unreadable",
+      message: said ?? `The check could not be finished (${res.status}). Try again.`,
+    };
+  }
+  return { kind: "tamper", message: said ?? "SUN verification failed" };
+}
+
 export type TapEvaluation =
   | { ok: true; sun: SunParams }
   | {

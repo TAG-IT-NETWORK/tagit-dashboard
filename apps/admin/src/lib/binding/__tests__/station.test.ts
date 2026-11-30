@@ -523,3 +523,65 @@ describe("cmacVerified (WB-01)", () => {
     expect(s.cmacVerified).toBeNull();
   });
 });
+
+describe("sunVerifyRefusal — the words for a check the server did not pass", () => {
+  it("a tap that was already used is NOT a tamper warning: place the chip again", async () => {
+    const { sunVerifyRefusal, USED_TAP_MESSAGE } = await import("../station");
+    const out = sunVerifyRefusal({
+      status: 400,
+      body: {
+        error: "VALIDATION_ERROR",
+        message: "Replay detected: counter 3 was already used for this tag (item 65)",
+        details: { reason: "TAP_ALREADY_USED" },
+      },
+    });
+    expect(out).toEqual({ kind: "unreadable", message: USED_TAP_MESSAGE });
+    expect(out.message).not.toMatch(/VALIDATION_ERROR|Replay/);
+  });
+
+  it("the reason counts only on a 400, and only as that exact word", async () => {
+    const { sunVerifyRefusal } = await import("../station");
+    for (const res of [
+      { status: 200, body: { verified: false, details: { reason: "TAP_ALREADY_USED" } } },
+      { status: 400, body: { error: "VALIDATION_ERROR", details: { reason: "tap_already_used" } } },
+      { status: 400, body: { error: "VALIDATION_ERROR", details: "TAP_ALREADY_USED" } },
+      { status: 400, body: { error: "VALIDATION_ERROR", reason: "TAP_ALREADY_USED" } },
+      { status: 404, body: { error: "NOT_FOUND", details: { reason: "TAP_ALREADY_USED" } } },
+    ]) {
+      expect(sunVerifyRefusal(res).kind, JSON.stringify(res)).toBe("tamper");
+    }
+  });
+
+  it("a refused request shows what the server said, with its code", async () => {
+    const { sunVerifyRefusal } = await import("../station");
+    expect(
+      sunVerifyRefusal({
+        status: 400,
+        body: {
+          error: "VALIDATION_ERROR",
+          message: "nfcPayload.uid: uid must be 4 to 10 bytes of hex",
+        },
+      }),
+    ).toEqual({
+      kind: "tamper",
+      message: "nfcPayload.uid: uid must be 4 to 10 bytes of hex (VALIDATION_ERROR)",
+    });
+    expect(sunVerifyRefusal({ status: 200, body: { verified: false } })).toEqual({
+      kind: "tamper",
+      message: "SUN verification failed",
+    });
+    expect(sunVerifyRefusal({ status: 403, body: null }).kind).toBe("tamper");
+  });
+
+  it("a server that could not answer says nothing about the chip", async () => {
+    const { sunVerifyRefusal } = await import("../station");
+    expect(sunVerifyRefusal({ status: 502, body: null })).toEqual({
+      kind: "unreadable",
+      message: "The check could not be finished (502). Try again.",
+    });
+    expect(sunVerifyRefusal({ status: 500, body: { error: "INTERNAL_ERROR" } })).toEqual({
+      kind: "unreadable",
+      message: "INTERNAL_ERROR",
+    });
+  });
+});
