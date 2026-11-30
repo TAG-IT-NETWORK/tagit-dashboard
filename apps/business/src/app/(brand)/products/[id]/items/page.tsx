@@ -21,6 +21,11 @@ import { getBrandProduct, getBrandProductItems } from "@/lib/brand-services";
 
 export const metadata: Metadata = { title: "Items · TAG IT Business" };
 
+// Reporting an item waits for the registry to take the report, which can take
+// longer than the platform's usual limit for a page and its actions. The call
+// itself gives up after 25 seconds (REPORT_TIMEOUT_MS in lib/brand-services).
+export const maxDuration = 30;
+
 const STATE_STYLE: Record<ItemState, string> = {
   "for-sale": "border-emerald-300 bg-emerald-50 text-emerald-900",
   ready: "border-emerald-300 bg-transparent text-emerald-900",

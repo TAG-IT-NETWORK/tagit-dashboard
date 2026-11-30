@@ -91,24 +91,35 @@ export type ReportResult =
   | { kind: "not-manager" }
   | { kind: "not-set-up" }
   | { kind: "gone" }
-  | { kind: "failed" };
+  | { kind: "failed" }
+  | { kind: "unknown" };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** What the API said. Done only when it names this item and says it is reported. */
+/**
+ * What the API said. Done only when it names this item and says it is reported.
+ *
+ * Two different ways of not being done, and the difference matters because a
+ * report cannot be undone from here:
+ *   "failed"   the API refused, or could not start. Nothing was changed.
+ *   "unknown"  we cannot tell. The answer never came, came broken, or the API
+ *              said the registry call did not finish cleanly: the item may or
+ *              may not be reported. The page must never say "nothing was
+ *              changed" for this; it says to look again first.
+ */
 export function parseReportAnswer(status: number, body: unknown, itemNumber: string): ReportResult {
-  if (!isRecord(body)) return { kind: "failed" };
   if (status === 200) {
-    if (body.ok !== true || body.tokenId !== itemNumber) return { kind: "failed" };
+    if (!isRecord(body) || body.ok !== true || body.tokenId !== itemNumber)
+      return { kind: "unknown" };
     if (body.reported === true && body.alreadyReported === false) {
       return { kind: "done", takenOffSale: body.takenOffSale === true };
     }
     if (body.reported === false && body.alreadyReported === true) return { kind: "already" };
-    return { kind: "failed" };
+    return { kind: "unknown" };
   }
-  const code = body.error;
+  const code = isRecord(body) ? body.error : undefined;
   if (status === 409 && code === "ITEM_NOT_HELD_BY_BRAND") return { kind: "with-customer" };
   if (status === 409 && code === "ITEM_NOT_TAGGED") return { kind: "not-tagged" };
   if (status === 409 && code === "ITEM_RETIRED") return { kind: "retired" };
@@ -118,7 +129,14 @@ export function parseReportAnswer(status: number, body: unknown, itemNumber: str
   if (status === 403 && code === "BRAND_REPORT_OFF") return { kind: "off" };
   if (status === 403 && code === "BRAND_REPORT_MANAGERS_ONLY") return { kind: "not-manager" };
   if (status === 404) return { kind: "gone" };
-  return { kind: "failed" };
+  // The registry could not even be read, or reporting is not set up: the API
+  // stopped before it sent anything.
+  if (status === 502 && code === "REGISTRY_UNAVAILABLE") return { kind: "failed" };
+  if (status === 503 && code === "REPORT_NOT_CONFIGURED") return { kind: "off" };
+  // Any other refusal of the request itself (4xx) changed nothing.
+  if (status >= 400 && status < 500) return { kind: "failed" };
+  // Everything else: we do not know.
+  return { kind: "unknown" };
 }
 
 /** Why it did not happen, in plain words. Never the API's own text. */
@@ -146,6 +164,8 @@ export function reportProblem(
       return "This item could not be found among your brand's items. Refresh the page.";
     case "failed":
       return "That could not be done just now. Nothing was changed. Try again in a moment.";
+    case "unknown":
+      return "We could not confirm whether this item was reported. Refresh the page in a minute and look at the item before you try again.";
   }
 }
 

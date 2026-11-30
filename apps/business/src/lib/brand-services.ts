@@ -87,6 +87,8 @@ import { parseBrandProfile, type BrandProfile } from "@/lib/brand-view";
 
 const DEFAULT_SERVICES_URL = "https://api.tagit.network";
 const SERVICES_TIMEOUT_MS = 10_000;
+/** The longest any one call may be given (see BrandCall.timeoutMs). */
+const SERVICES_TIMEOUT_MAX_MS = 30_000;
 
 export class BrandServicesError extends Error {
   constructor(public readonly code: "NOT_CONFIGURED" | "NO_BRAND" | "BAD_PATH") {
@@ -106,6 +108,13 @@ export interface BrandCall {
   file?: Blob;
   /** Read the answer as text, not JSON (the sales file). */
   text?: true;
+  /**
+   * How long to wait for this call, when the usual ten seconds is too short:
+   * a call that waits for the registry to take a change. Capped at thirty
+   * seconds; the page that makes such a call must allow itself that long too
+   * (`maxDuration`).
+   */
+  timeoutMs?: number;
 }
 
 /** The path must be a plain /api/v1/ path: no host, no dot segments, no tricks. */
@@ -119,6 +128,13 @@ export function isServicesPath(path: unknown): path is string {
     }
   }
   return true;
+}
+
+/** The time one call gets: the usual ten seconds, or what it asked for, within the cap. */
+export function callTimeout(asked: number | undefined): number {
+  if (typeof asked !== "number" || !Number.isFinite(asked) || asked <= 0)
+    return SERVICES_TIMEOUT_MS;
+  return Math.min(Math.max(Math.floor(asked), 1_000), SERVICES_TIMEOUT_MAX_MS);
 }
 
 export interface BrandAnswer {
@@ -164,7 +180,7 @@ export async function brandFetch(
     body: payload,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(SERVICES_TIMEOUT_MS),
+    signal: AbortSignal.timeout(callTimeout(call.timeoutMs)),
   });
   if (call.text === true) {
     return { status: res.status, body: await res.text().catch(() => null) };
@@ -430,6 +446,9 @@ export async function setBrandItemSale(
  * checks the person against the brand's team itself. Never throws. The role
  * rule lives in the server action as well.
  */
+/** A report waits for the registry: give it longer than a read. */
+export const REPORT_TIMEOUT_MS = 25_000;
+
 export async function reportBrandItem(
   session: BrandSession,
   itemNumber: string,
@@ -444,10 +463,14 @@ export async function reportBrandItem(
     const answer = await brandFetch(session, `/api/v1/admin/items/${number}/report`, {
       method: "POST",
       body: reportBody(reason, note),
+      // The API waits for the registry to take the report before it answers.
+      timeoutMs: REPORT_TIMEOUT_MS,
     });
     return parseReportAnswer(answer.status, answer.body, number);
   } catch {
-    return { kind: "failed" };
+    // The request went out and no answer came back (cut off, or too slow):
+    // the item may have been reported all the same. Never "nothing changed".
+    return { kind: "unknown" };
   }
 }
 

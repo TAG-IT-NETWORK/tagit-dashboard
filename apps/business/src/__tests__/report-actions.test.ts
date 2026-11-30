@@ -168,6 +168,7 @@ describe("what comes back", () => {
     ["not-set-up", /not fully set up/],
     ["gone", /could not be found/],
     ["failed", /could not be done just now/],
+    ["unknown", /could not confirm whether this item was reported/],
   ])("turns the refusal %s into a sentence and stays on the page", async (kind, words) => {
     services.reportBrandItem.mockResolvedValue({ kind });
     const state = (await run(form())) as { problem: string };
