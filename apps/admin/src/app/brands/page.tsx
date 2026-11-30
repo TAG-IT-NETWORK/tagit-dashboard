@@ -320,14 +320,15 @@ export default function BrandsPage() {
             // The card keeps what is typed in it. When the record itself
             // changes (a save, or an edit made elsewhere), a new key starts
             // the card again from the record, so stale text can never be
-            // saved over fresh data.
+            // saved over fresh data. The card-payments switch is NOT in the
+            // key: it is read straight from the record and saved on its own,
+            // so switching it must not throw away what is typed here.
             key={JSON.stringify([
               brand.id,
               brand.name,
               brand.logoUrl,
               brand.treasuryWallet,
               brand.defaultMintRecipient,
-              brand.cardCheckout,
             ])}
             brand={brand}
             acting={acting === brand.id}
