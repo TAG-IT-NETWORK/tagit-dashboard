@@ -11,6 +11,14 @@ import {
   type TapNumbers,
 } from "@/lib/brand-numbers";
 import {
+  parseReportAnswer,
+  parseReportNote,
+  parseReportReason,
+  reportBody,
+  type ReportReason,
+  type ReportResult,
+} from "@/lib/brand-reporting";
+import {
   parseProducts,
   parseSummary,
   type ItemCounts,
@@ -408,6 +416,36 @@ export async function setBrandItemSale(
       body,
     });
     return parseSaleAnswer(answer.status, answer.body, number, intent);
+  } catch {
+    return { kind: "failed" };
+  }
+}
+
+// ── Reporting an item ────────────────────────────────────────────────────────
+
+/**
+ * Report one of the signed-in brand's items as lost, stolen or damaged. Only
+ * a reason and a note are sent; the API decides whether the item can be
+ * reported at all (the brand's own, and still in the brand's hands) and
+ * checks the person against the brand's team itself. Never throws. The role
+ * rule lives in the server action as well.
+ */
+export async function reportBrandItem(
+  session: BrandSession,
+  itemNumber: string,
+  reason: ReportReason,
+  note: string,
+): Promise<ReportResult> {
+  const number = parseItemNumber(itemNumber);
+  if (number === null || parseReportReason(reason) !== reason || parseReportNote(note) !== note) {
+    return { kind: "failed" };
+  }
+  try {
+    const answer = await brandFetch(session, `/api/v1/admin/items/${number}/report`, {
+      method: "POST",
+      body: reportBody(reason, note),
+    });
+    return parseReportAnswer(answer.status, answer.body, number);
   } catch {
     return { kind: "failed" };
   }

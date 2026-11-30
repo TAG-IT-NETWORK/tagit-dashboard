@@ -86,7 +86,8 @@ const STATE_WORDS: Record<ItemState, string> = {
   ready: "Ready for sale",
   "for-sale": "For sale",
   "with-customer": "With a customer",
-  flagged: "Flagged",
+  // The word shoppers see for the same thing on the tap page.
+  flagged: "Reported",
   retired: "Retired",
   unknown: "Not known",
 };
