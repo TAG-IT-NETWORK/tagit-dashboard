@@ -117,6 +117,30 @@ describe("verifyThenBind — SUN first, bind last (REQ-S-21)", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("a tap the server calls already used asks for the chip again, and never binds", async () => {
+    const { post, calls } = fakePost({
+      [VERIFY]: {
+        ok: false,
+        status: 400,
+        body: {
+          error: "VALIDATION_ERROR",
+          message: "Replay detected",
+          details: { reason: "TAP_ALREADY_USED" },
+        },
+      },
+    });
+    const out = await verifyThenBind({
+      tokenId: "59",
+      uid: UID,
+      chip: "NTAG424DNA",
+      readNdef: goodRead,
+      postJson: post,
+    });
+    expect(out).toMatchObject({ ok: false, stage: "sun", kind: "unreadable" });
+    expect(out.ok === false && out.message).toContain("place it again");
+    expect(calls.map((c) => c.path)).toEqual([VERIFY]);
+  });
+
   it("flags a blank chip as programmable and calls nothing upstream", async () => {
     const { post, calls } = fakePost({});
     const out = await verifyThenBind({
@@ -192,5 +216,20 @@ describe("verifyThenBind — SUN first, bind last (REQ-S-21)", () => {
       message: "MissingCapability",
       cmacVerified: false,
     });
+  });
+});
+
+describe("how a failed one-item bind is shown", () => {
+  it("red only for a tamper verdict or a refused bind; yellow for a check that could not be done", async () => {
+    const { bindAlertTone, bindAlertLead } = await import("../single");
+    const tamper = { ok: false, stage: "sun", kind: "tamper", message: "x" } as const;
+    const used = { ok: false, stage: "sun", kind: "unreadable", message: "x" } as const;
+    const bind = { ok: false, stage: "bind", message: "x", cmacVerified: true } as const;
+    expect(bindAlertTone(tamper)).toBe("tamper");
+    expect(bindAlertTone(used)).toBe("retry");
+    expect(bindAlertTone(bind)).toBe("tamper");
+    expect(bindAlertLead(tamper)).toBe("Not bound — chip check failed: ");
+    expect(bindAlertLead(used)).toBe("Not bound — the chip could not be checked: ");
+    expect(bindAlertLead(bind)).toBe("Not bound: ");
   });
 });

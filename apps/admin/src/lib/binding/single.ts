@@ -19,7 +19,7 @@
  */
 
 import { CHIP_SPECS } from "@/lib/nfc-bridge-protocol";
-import { sunCheckViaBridge, type SunFailKind } from "@/lib/binding/station";
+import { sunCheckViaBridge, sunVerifyRefusal, type SunFailKind } from "@/lib/binding/station";
 
 /** Token ids are decimal strings — bounded so a pasted blob is rejected early. */
 export const TOKEN_ID_RE = /^[0-9]{1,78}$/;
@@ -173,12 +173,7 @@ export async function verifyThenBind(input: {
     };
   }
   if (!verifyRes.ok || verifyRes.body?.verified !== true) {
-    return {
-      ok: false,
-      stage: "sun",
-      kind: "tamper",
-      message: upstreamError(verifyRes.body, "SUN verification failed"),
-    };
+    return { ok: false, stage: "sun", ...sunVerifyRefusal(verifyRes) };
   }
   const cmacVerified = verifyRes.body?.cmacVerified === true;
 
@@ -196,4 +191,23 @@ export async function verifyThenBind(input: {
     txHash: typeof bindRes.body.txHash === "string" ? bindRes.body.txHash : null,
     cmacVerified,
   };
+}
+
+type FailedBind = Extract<SingleBindOutcome, { ok: false }>;
+
+/**
+ * How a failed one-item bind is shown. Red is for the chip itself: a tamper
+ * verdict, or the bind being refused. Yellow is for a check that could not be
+ * done (used tap, unreadable or blank chip, server error): try again.
+ * Nothing was bound in either case.
+ */
+export function bindAlertTone(outcome: FailedBind): "tamper" | "retry" {
+  return outcome.stage === "sun" && outcome.kind !== "tamper" ? "retry" : "tamper";
+}
+
+export function bindAlertLead(outcome: FailedBind): string {
+  if (outcome.stage !== "sun") return "Not bound: ";
+  return bindAlertTone(outcome) === "retry"
+    ? "Not bound — the chip could not be checked: "
+    : "Not bound — chip check failed: ";
 }

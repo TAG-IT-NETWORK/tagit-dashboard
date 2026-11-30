@@ -34,6 +34,8 @@ import {
   verifyThenBind,
   type ProxyResult,
   type SingleAssetInfo,
+  bindAlertLead,
+  bindAlertTone,
   type SingleBindOutcome,
 } from "@/lib/binding/single";
 
@@ -296,11 +298,17 @@ export function SingleAssetBind({ bridge, writable, initialTokenId = null }: Sin
             )}
 
             {outcome && !outcome.ok && (
-              <div className="space-y-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-destructive">
+              <div
+                className={`space-y-2 rounded-md border p-3 ${
+                  bindAlertTone(outcome) === "retry"
+                    ? "border-yellow-500/40 bg-yellow-500/10 text-yellow-500"
+                    : "border-destructive/50 bg-destructive/10 text-destructive"
+                }`}
+              >
                 <p className="flex items-start gap-2">
                   <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    {outcome.stage === "sun" ? "Not bound — chip check failed: " : "Not bound: "}
+                    {bindAlertLead(outcome)}
                     {outcome.message}
                   </span>
                 </p>
