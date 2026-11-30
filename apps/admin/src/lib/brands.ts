@@ -9,6 +9,11 @@ export interface Brand {
   logoUrl: string | null;
   treasuryWallet: string | null;
   defaultMintRecipient: string | null;
+  /**
+   * Card payments (test mode) for the items this brand itself has on sale.
+   * True only when tagit-services says exactly `true`.
+   */
+  cardCheckout: boolean;
 }
 
 const text = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
@@ -29,9 +34,59 @@ export function parseBrands(value: unknown): Brand[] {
       logoUrl: text(row.logoUrl),
       treasuryWallet: text(row.treasuryWallet),
       defaultMintRecipient: text(row.defaultMintRecipient),
+      cardCheckout: row.cardCheckout === true,
     });
   }
   return out;
+}
+
+// ── Card payments per brand ──────────────────────────────────────────────────
+
+export interface CardSwitch {
+  /** What the card says right now. */
+  state: string;
+  /** The button. */
+  action: string;
+  /** What pressing the button will do: true = switch on. */
+  turnOn: boolean;
+  /** Why the button cannot be pressed, or null when it can. */
+  blocked: string | null;
+  /** What the confirm box asks. */
+  confirm: string;
+  /** What the page says after it worked. */
+  done: string;
+}
+
+/**
+ * The words of the card-payments switch on a brand's card (staff only).
+ *
+ * Switching ON needs the wallet that receives the brand's new items: card is
+ * offered only for an item that wallet still holds and has on sale, so with
+ * no wallet on record the switch could never open anything. Switching OFF is
+ * never held back.
+ */
+export function cardSwitch(brand: Brand): CardSwitch {
+  if (brand.cardCheckout) {
+    return {
+      state: "On. Items this brand has on sale offer Card and the crypto wallet.",
+      action: "Turn card payments off",
+      turnOn: false,
+      blocked: null,
+      confirm: `Turn card payments off for ${brand.name}? Its items on sale will offer the crypto wallet only. A payment that was already made is still completed.`,
+      done: `Card payments are now off for ${brand.name}.`,
+    };
+  }
+  return {
+    state: "Off. Items this brand has on sale offer the crypto wallet only.",
+    action: "Turn card payments on",
+    turnOn: true,
+    blocked:
+      brand.defaultMintRecipient === null
+        ? "Save the wallet that receives the brand's new items first. Card is offered only for items that wallet has on sale."
+        : null,
+    confirm: `Turn card payments on for ${brand.name}? Every item the brand itself has on sale will offer Card. Test mode: only test cards work and no real money moves.`,
+    done: `Card payments are now on for ${brand.name}.`,
+  };
 }
 
 export interface UnassignedTemplate {

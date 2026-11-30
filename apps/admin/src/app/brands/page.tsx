@@ -9,6 +9,7 @@ import { Building2, Loader2, Plus, RefreshCw } from "lucide-react";
 import { BrandLogoField } from "@/components/brand-logo-field";
 import {
   brandError,
+  cardSwitch,
   describeAssign,
   isValidBrandId,
   isWalletOrEmpty,
@@ -31,6 +32,10 @@ import {
  *     the top of every page says so until it is stopped.
  *  3. Products that were made with no brand can be given to one. A product
  *     that already has a brand is never moved.
+ *  4. Card payments (test mode) are switched on or off for a brand. While
+ *     on, every item the brand itself has on sale offers Card. tagit-services
+ *     decides what that covers and refuses the change from anyone but a
+ *     platform admin.
  *
  * The services key never reaches the browser; this page talks only to
  * /api/brand-proxy.
@@ -141,10 +146,31 @@ export default function BrandsPage() {
     setError(null);
     setNotice(null);
     const res = await call(`/api/brand-proxy/${encodeURIComponent(brand.id)}`, json("PUT", patch));
+    // Read the list again first (see setCard): a refused save must stay on screen.
+    await load();
     if (res.status !== 200 || res.body.ok !== true)
       setError(brandError(res.body.error, res.status));
     else setNotice([`${brand.name} was saved.`]);
+    setBusy(null);
+  }
+
+  /** Card payments on or off for one brand. Its own request: nothing typed in the card goes with it. */
+  async function setCard(brand: Brand) {
+    const words = cardSwitch(brand);
+    if (words.blocked !== null || !window.confirm(words.confirm)) return;
+    setBusy(`card:${brand.id}`);
+    setError(null);
+    setNotice(null);
+    const res = await call(
+      `/api/brand-proxy/${encodeURIComponent(brand.id)}`,
+      json("PUT", { cardCheckout: words.turnOn }),
+    );
+    // The list is read again FIRST: reading it clears the message line, so a
+    // refusal set before it would never be seen.
     await load();
+    if (res.status !== 200 || res.body.ok !== true)
+      setError(brandError(res.body.error, res.status));
+    else setNotice([words.done]);
     setBusy(null);
   }
 
@@ -180,9 +206,9 @@ export default function BrandsPage() {
       json("POST", { templateIds }),
     );
     const outcome = parseAssignOutcome(res.body);
+    await load();
     if (res.status !== 200 || !outcome) setError(brandError(res.body.error, res.status));
     else setNotice(describeAssign(outcome, brand.name));
-    await load();
     setBusy(null);
     return res.status === 200 && outcome !== null;
   }
@@ -294,7 +320,9 @@ export default function BrandsPage() {
             // The card keeps what is typed in it. When the record itself
             // changes (a save, or an edit made elsewhere), a new key starts
             // the card again from the record, so stale text can never be
-            // saved over fresh data.
+            // saved over fresh data. The card-payments switch is NOT in the
+            // key: it is read straight from the record and saved on its own,
+            // so switching it must not throw away what is typed here.
             key={JSON.stringify([
               brand.id,
               brand.name,
@@ -308,6 +336,7 @@ export default function BrandsPage() {
             busy={busy}
             onSave={(patch) => void save(brand, patch)}
             onAct={(on) => void act(on ? brand.id : null)}
+            onCard={() => void setCard(brand)}
             onGive={(ids) => give(brand, ids)}
           />
         ))
@@ -323,6 +352,7 @@ function BrandCard({
   busy,
   onSave,
   onAct,
+  onCard,
   onGive,
 }: {
   brand: Brand;
@@ -332,6 +362,8 @@ function BrandCard({
   busy: string | null;
   onSave: (patch: Record<string, string | null>) => void;
   onAct: (on: boolean) => void;
+  /** Switch card payments to the other state (asks first). */
+  onCard: () => void;
   /** Resolves true when the products were handed over. */
   onGive: (templateIds: string[]) => Promise<boolean>;
 }) {
@@ -352,6 +384,7 @@ function BrandCard({
     name.trim().length > 0 && isWalletOrEmpty(treasury.trim()) && isWalletOrEmpty(recipient.trim());
   const idle = busy === null && !logoUploading;
   const fieldId = (field: string) => `brand-${brand.id}-${field}`;
+  const card = cardSwitch(brand);
 
   return (
     <Card data-brand={brand.id}>
@@ -407,8 +440,9 @@ function BrandCard({
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          The two wallets are kept on the brand&apos;s record. Sales and new items do not use them
-          yet.
+          A sale of the brand&apos;s item is paid to the first wallet. Every new item the brand
+          makes goes to the second. A brand with no wallet set cannot make items or put them on
+          sale.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -437,6 +471,39 @@ function BrandCard({
             data-act-for={brand.id}
           >
             {acting ? "Stop creating for this brand" : "Create for this brand"}
+          </Button>
+        </div>
+
+        <div className="border-t border-border pt-4 space-y-2" data-card-switch={brand.id}>
+          <h3 className="text-sm font-medium flex flex-wrap items-center gap-2">
+            Card payments
+            <Badge variant={brand.cardCheckout ? "default" : "secondary"} data-card-state>
+              {brand.cardCheckout ? "On" : "Off"}
+            </Badge>
+            <span className="text-xs font-normal text-muted-foreground">Test mode</span>
+          </h3>
+          <p className="text-sm">{card.state}</p>
+          <p className="text-xs text-muted-foreground">
+            This covers items the brand itself has on sale. An item a customer owns and sells again
+            never offers Card. Only test cards work: no real money moves.
+          </p>
+          {card.blocked !== null && (
+            <p className="text-xs text-muted-foreground" data-card-blocked>
+              {card.blocked}
+            </p>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!idle || card.blocked !== null}
+            onClick={onCard}
+            data-card-toggle={brand.id}
+          >
+            {busy === `card:${brand.id}` ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              card.action
+            )}
           </Button>
         </div>
 

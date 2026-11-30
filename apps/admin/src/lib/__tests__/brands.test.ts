@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   brandError,
+  cardSwitch,
   describeAssign,
   isValidBrandId,
   isWalletOrEmpty,
@@ -15,7 +16,7 @@ import {
 /** TAP-T16: what the Brands page reads and says. */
 
 describe("parseBrands", () => {
-  it("keeps the five fields, and turns an empty value into none", () => {
+  it("keeps the fields it knows, and turns an empty value into none", () => {
     expect(
       parseBrands([
         {
@@ -34,13 +35,72 @@ describe("parseBrands", () => {
         logoUrl: null,
         treasuryWallet: "0xabc",
         defaultMintRecipient: null,
+        cardCheckout: false,
       },
     ]);
+  });
+
+  it("reads card payments as on only for a real true", () => {
+    const read = (cardCheckout: unknown) =>
+      parseBrands([{ id: "a", name: "A", cardCheckout }])[0]!.cardCheckout;
+    expect(read(true)).toBe(true);
+    for (const value of [false, undefined, null, "true", "on", 1, {}]) {
+      expect(read(value), String(value)).toBe(false);
+    }
   });
 
   it("drops rows without an id or a name, and anything that is not a list", () => {
     expect(parseBrands([{ id: "a" }, { name: "B" }, null, "x", { id: 5, name: "N" }])).toEqual([]);
     for (const value of [undefined, null, {}, "list", 3]) expect(parseBrands(value)).toEqual([]);
+  });
+});
+
+describe("the card payments switch", () => {
+  const brand = (extra: Record<string, unknown> = {}) =>
+    parseBrands([{ id: "aura", name: "Aura Skin", defaultMintRecipient: "0xabc", ...extra }])[0]!;
+
+  it("offers to switch on while off, and says what is offered today", () => {
+    const words = cardSwitch(brand());
+    expect(words.turnOn).toBe(true);
+    expect(words.blocked).toBeNull();
+    expect(words.state).toMatch(/^Off\./);
+    expect(words.action).toBe("Turn card payments on");
+    expect(words.confirm).toContain("Aura Skin");
+    expect(words.confirm).toMatch(/test cards/i);
+    expect(words.done).toBe("Card payments are now on for Aura Skin.");
+  });
+
+  it("offers to switch off while on", () => {
+    const words = cardSwitch(brand({ cardCheckout: true }));
+    expect(words.turnOn).toBe(false);
+    expect(words.blocked).toBeNull();
+    expect(words.state).toMatch(/^On\./);
+    expect(words.action).toBe("Turn card payments off");
+    expect(words.confirm).toMatch(/already made is still completed/);
+    expect(words.done).toBe("Card payments are now off for Aura Skin.");
+  });
+
+  it("cannot be switched on before the brand's own wallet is on record, and says why", () => {
+    const words = cardSwitch(brand({ defaultMintRecipient: null }));
+    expect(words.turnOn).toBe(true);
+    expect(words.blocked).toMatch(/wallet that receives the brand's new items/);
+  });
+
+  it("can always be switched off, wallet or no wallet", () => {
+    expect(
+      cardSwitch(brand({ cardCheckout: true, defaultMintRecipient: null })).blocked,
+    ).toBeNull();
+  });
+
+  it("never says a technical word", () => {
+    for (const b of [
+      brand(),
+      brand({ cardCheckout: true }),
+      brand({ defaultMintRecipient: null }),
+    ]) {
+      const all = Object.values(cardSwitch(b)).join(" ");
+      expect(all).not.toMatch(/stripe|checkout|mint|token|businessId|cardCheckout|api/i);
+    }
   });
 });
 
