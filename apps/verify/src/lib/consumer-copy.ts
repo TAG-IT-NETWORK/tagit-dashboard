@@ -339,6 +339,16 @@ export const COPY = {
   },
 
   /**
+   * The browser tab's name and what a shared link shows as its preview, for
+   * every route a tap can open (/sun, /01/…, /tag/…). Without it those pages
+   * inherit the site's default description, which names the network.
+   */
+  linkPreview: {
+    title: "Product check | TAG IT Verify",
+    description: "Tap the tag on a product to check it with the brand's record.",
+  },
+
+  /**
    * Another way to get service (RESET-14; PRD-RESET-001 §7: "A failed or
    * missing tap offers another way to get service. A lost tag does not remove
    * return or warranty rights"). Shown whenever the tap gave no answer.

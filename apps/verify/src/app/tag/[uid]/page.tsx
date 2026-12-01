@@ -56,10 +56,7 @@ import { shownTagId } from "@/lib/tap-view";
  */
 
 export const metadata: Metadata = {
-  title: "Product check | TAG IT Verify",
-  // Said in the shopper's words: this is what a shared link shows. Without it
-  // the page would inherit the site's default, which names the network.
-  description: "Tap the tag on a product to check it with the brand's record.",
+  ...COPY.linkPreview,
   robots: { index: false, follow: false },
 };
 
