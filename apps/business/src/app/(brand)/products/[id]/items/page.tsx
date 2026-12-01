@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { ItemReportForm } from "@/components/report-controls";
 import { ItemSaleForm, SellReadyForm } from "@/components/sale-controls";
 import { SIGN_IN_PATH } from "@/lib/access";
 import { countWords } from "@/lib/brand-catalog";
@@ -13,11 +14,17 @@ import {
   type ItemState,
 } from "@/lib/brand-items";
 import { parseProductId } from "@/lib/brand-product-form";
+import { canReportItems, isReportable, reportDoneWords } from "@/lib/brand-reporting";
 import { loadBrand } from "@/lib/brand-request";
 import { bulkWords, canSellItems } from "@/lib/brand-selling";
 import { getBrandProduct, getBrandProductItems } from "@/lib/brand-services";
 
 export const metadata: Metadata = { title: "Items · TAG IT Business" };
+
+// Reporting an item waits for the registry to take the report, which can take
+// longer than the platform's usual limit for a page and its actions. The call
+// itself gives up after 25 seconds (REPORT_TIMEOUT_MS in lib/brand-services).
+export const maxDuration = 30;
 
 const STATE_STYLE: Record<ItemState, string> = {
   "for-sale": "border-emerald-300 bg-emerald-50 text-emerald-900",
@@ -36,6 +43,8 @@ function doneWords(value: unknown): string | null {
   if (value === "list") return "Put on sale.";
   if (value === "reprice") return "Price changed.";
   if (value === "delist") return "Taken off sale.";
+  const reported = reportDoneWords(value);
+  if (reported !== null) return reported;
   const bulk = typeof value === "string" ? /^bulk-(\d{1,3})-(\d{1,3})$/.exec(value) : null;
   return bulk ? bulkWords(Number(bulk[1]), Number(bulk[2])) : null;
 }
@@ -48,12 +57,16 @@ function priceForField(shown: string | null): string {
 function ItemRow({
   item,
   sale,
+  report,
 }: {
   item: BrandItem;
   /** Set for a Manager: what the sale controls need. */
   sale: { productId: string; after: string | null; defaultPrice: string } | null;
+  /** Set for a Manager: what the report control needs. */
+  report: { productId: string; after: string | null } | null;
 }) {
   const sellable = sale !== null && (item.state === "ready" || item.state === "for-sale");
+  const reportable = report !== null && isReportable(item.state);
   return (
     <li className="space-y-3 p-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
@@ -83,13 +96,22 @@ function ItemRow({
           defaultPrice={item.state === "for-sale" ? priceForField(item.price) : sale.defaultPrice}
         />
       ) : null}
+      {reportable ? (
+        <ItemReportForm
+          key={`report:${item.number}:${item.state}`}
+          productId={report.productId}
+          after={report.after}
+          item={item.number}
+        />
+      ) : null}
     </li>
   );
 }
 
 /**
  * The items of one product (TAP-T17). Every role may look. A Manager can also
- * put ready items on sale, change a price and take an item off sale.
+ * put ready items on sale, change a price and take an item off sale, and
+ * report an item that is lost, stolen or damaged while the brand still has it.
  */
 export default async function ProductItemsPage({
   params,
@@ -113,6 +135,7 @@ export default async function ProductItemsPage({
   const sale = manager
     ? { productId: product.id, after, defaultPrice: product.values.price }
     : null;
+  const report = canReportItems(brand.session.role) ? { productId: product.id, after } : null;
   const readyCount = page.items.filter((item) => item.state === "ready").length;
   const done = doneWords(query.done);
 
@@ -174,7 +197,7 @@ export default async function ProductItemsPage({
           </p>
           <ul className="divide-y rounded-xl border">
             {page.items.map((item) => (
-              <ItemRow key={item.number} item={item} sale={sale} />
+              <ItemRow key={item.number} item={item} sale={sale} report={report} />
             ))}
           </ul>
         </>

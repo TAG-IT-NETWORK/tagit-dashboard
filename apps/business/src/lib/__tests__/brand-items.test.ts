@@ -76,7 +76,8 @@ describe("itemState", () => {
     expect(words("ACTIVATED")).toBe("Ready for sale");
     expect(words("ACTIVATED", "$29.99")).toBe("For sale");
     expect(words("CLAIMED")).toBe("With a customer");
-    expect(words("FLAGGED")).toBe("Flagged");
+    // The word shoppers see for it on the tap page.
+    expect(words("FLAGGED")).toBe("Reported");
     expect(words("RECYCLED")).toBe("Retired");
   });
 
