@@ -4,10 +4,13 @@ import {
   COPY,
   RECORD_STATES,
   SUPPORT_EMAIL,
+  TAP_RESULT_KIND,
   TAP_STATES,
   isFailureAfterPayment,
   purchaseFailure,
   supportMailto,
+  tapGaveNoAnswer,
+  type ResultKind,
   type TapStateKey,
 } from "../consumer-copy";
 
@@ -138,6 +141,10 @@ describe("one word per thing", () => {
     ["fake", /\bfakes?\b/i],
     ["USDC", /\bUSDC\b/i],
     ["Sepolia", /\bSepolia\b/i],
+    ["unclonable", /\bunclon(e)?able\b/i],
+    ["tamper-proof", /\btamper[- ]?proof\b/i],
+    ["guaranteed", /\bguarantee(s|d)?\b/i],
+    ["NFT", /\bNFTs?\b/i],
     ["a setting or a key", /\b(env|key|config|SDM|CMAC|PICC|RPC)\b/i],
     ["an address", /0x[0-9a-fA-F]{2,}/],
   ])("never says %s outside Technical details", (_word, pattern) => {
@@ -299,5 +306,76 @@ describe("copy deck: buying", () => {
 
   it("keeps the old crypto wording off the buy flow", () => {
     expect(JSON.stringify(COPY.buy)).not.toMatch(/gasless|sign in to buy|on base/i);
+  });
+});
+
+/**
+ * RESET-14: what a tap comes to, in one of six words. The four that
+ * PRD-RESET-001 names (verified, failed, unknown, stale) and the two more that
+ * SEC-RESET-001 asks for. Written out a second time on purpose, like the
+ * approved words above: moving a state to another group is a decision.
+ */
+describe("the kind of result each tap state is", () => {
+  const KINDS: Record<TapStateKey, ResultKind> = {
+    newForSale: "verified",
+    newNotForSale: "verified",
+    owned: "verified",
+    privateItem: "verified",
+    checkFailed: "failed",
+    ourSide: "unknown",
+    linkIncomplete: "unknown",
+    linkUsed: "stale",
+    reported: "conflicting",
+    retired: "conflicting",
+    notReleased: "notApplicable",
+    noProduct: "notApplicable",
+  };
+
+  it("gives every state exactly one kind", () => {
+    expect(Object.keys(TAP_RESULT_KIND).sort()).toEqual(Object.keys(TAP_STATES).sort());
+    expect(TAP_RESULT_KIND).toEqual(KINDS);
+  });
+
+  it("uses all six kinds", () => {
+    expect([...new Set(Object.values(TAP_RESULT_KIND))].sort()).toEqual([
+      "conflicting",
+      "failed",
+      "notApplicable",
+      "stale",
+      "unknown",
+      "verified",
+    ]);
+  });
+
+  it("calls a state verified exactly when its headline is Authentic", () => {
+    for (const state of Object.keys(TAP_STATES) as TapStateKey[]) {
+      expect(TAP_RESULT_KIND[state] === "verified", state).toBe(
+        TAP_STATES[state].headline === "Authentic",
+      );
+    }
+  });
+
+  it("never calls missing information a failed check", () => {
+    // Only a tag that did not pass is "failed". A check that could not be made,
+    // a used link, a tag with no product: none of those says anything bad
+    // about the item.
+    const failed = (Object.keys(TAP_STATES) as TapStateKey[]).filter(
+      (state) => TAP_RESULT_KIND[state] === "failed",
+    );
+    expect(failed).toEqual(["checkFailed"]);
+    for (const state of [
+      "ourSide",
+      "linkIncomplete",
+      "linkUsed",
+      "noProduct",
+      "notReleased",
+    ] as const) {
+      expect(TAP_STATES[state].tone, state).not.toBe("bad");
+    }
+  });
+
+  it("says a tap gave no answer for failed, unknown and stale, and for nothing else", () => {
+    const noAnswer = (Object.keys(TAP_STATES) as TapStateKey[]).filter(tapGaveNoAnswer).sort();
+    expect(noAnswer).toEqual(["checkFailed", "linkIncomplete", "linkUsed", "ourSide"]);
   });
 });

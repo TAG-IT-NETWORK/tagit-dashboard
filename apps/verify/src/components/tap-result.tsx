@@ -17,7 +17,14 @@
  */
 import type { ReactNode } from "react";
 
-import { COPY, TAP_STATES, supportMailto, type TapStateKey } from "@/lib/consumer-copy";
+import {
+  COPY,
+  TAP_RESULT_KIND,
+  TAP_STATES,
+  supportMailto,
+  tapGaveNoAnswer,
+  type TapStateKey,
+} from "@/lib/consumer-copy";
 import {
   chipsFor,
   hasProductToShow,
@@ -263,6 +270,7 @@ export function TapResult({
   return (
     <ConsumerPage
       timing={timing}
+      result={TAP_RESULT_KIND[state]}
       tone={copy.tone}
       entrance={progress ? "settle" : "appear"}
       pace={progress ? paceOf(progress.tookMs) : undefined}
@@ -406,6 +414,12 @@ export function TapResult({
             )}
             <Note icon="about">{COPY.ourSide.tip}</Note>
           </>
+        )}
+
+        {/* A tap that gave no answer is never the end of the road for a return,
+            warranty help or a repair: the brand's normal way still stands. */}
+        {tapGaveNoAnswer(state) && (
+          <Tip icon="people" title={COPY.otherWay.title} body={COPY.otherWay.body} />
         )}
       </Group>
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { COPY, TAP_STATES, type TapStateKey } from "@/lib/consumer-copy";
+import { COPY, TAP_RESULT_KIND, TAP_STATES, type TapStateKey } from "@/lib/consumer-copy";
 import type { AssetLookup } from "@/lib/services";
 import type { TapResolution } from "@/lib/resolve";
 import { tapPageModel } from "@/lib/tap-page";
@@ -362,6 +362,35 @@ describe("the parts each state does and does not get", () => {
   it("gives the second-hand tip on an owned item, in the approved words", () => {
     expect(has("owned", COPY.status.secondHandBody)).toBe(true);
     expect(has("newForSale", COPY.status.secondHandBody)).toBe(false);
+  });
+
+  // RESET-14: a tap that gave no answer never ends the road for a return,
+  // warranty help or a repair.
+  it("offers another way to get service exactly where the tap gave no answer", () => {
+    const noAnswer: TapStateKey[] = ["checkFailed", "ourSide", "linkIncomplete", "linkUsed"];
+    for (const state of STATES) {
+      const offered = noAnswer.includes(state);
+      expect(has(state, COPY.otherWay.title), state).toBe(offered);
+      expect(has(state, COPY.otherWay.body), state).toBe(offered);
+    }
+  });
+
+  it("says another way to get service once, and never as a link to somewhere we were handed", () => {
+    for (const state of ["checkFailed", "ourSide", "linkIncomplete", "linkUsed"] as const) {
+      const html = body(state);
+      expect(html.split(COPY.otherWay.title), state).toHaveLength(2);
+      // It names no address: the brand's own way is the one the shopper already
+      // knows. The only links on such a page are ours.
+      for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
+        expect(href, state).toMatch(
+          /^(\/|mailto:info@tagit\.network|https:\/\/([a-z]+\.)?tagit\.network)/,
+        );
+      }
+    }
+  });
+
+  it.each(STATES)("%s carries the kind of result it is", (state) => {
+    expect(body(state)).toContain(`data-result="${TAP_RESULT_KIND[state]}"`);
   });
 
   it("offers Try again, to the same tap, only when our side failed", () => {
