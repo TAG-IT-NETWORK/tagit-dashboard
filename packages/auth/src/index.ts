@@ -27,6 +27,9 @@ export {
   usePermissions,
 } from "./hooks";
 
+// Rules
+export { holdsAnyBadge } from "./any-badge";
+
 // Guards
 export {
   RequireCapability,
