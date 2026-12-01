@@ -82,11 +82,7 @@ export interface RequireBadgeProps {
  * - If no badge: shows fallback or null
  * - If has badge: renders children
  */
-export function RequireBadge({
-  badgeId,
-  fallback = null,
-  children,
-}: RequireBadgeProps) {
+export function RequireBadge({ badgeId, fallback = null, children }: RequireBadgeProps) {
   const { address, isConnected } = useAccount();
   const { hasBadge, isLoading } = useBadgeCheck(address, badgeId);
 
@@ -117,10 +113,7 @@ export interface RequireConnectedProps {
 /**
  * Renders children only if a wallet is connected.
  */
-export function RequireConnected({
-  children,
-  fallback = null,
-}: RequireConnectedProps) {
+export function RequireConnected({ children, fallback = null }: RequireConnectedProps) {
   const { isConnected } = useAccount();
 
   if (!isConnected) {
@@ -144,11 +137,7 @@ export interface RequireAnyBadgeProps {
  * Renders children if the user has ANY of the specified badges.
  * Useful for checking multiple badge types at once.
  */
-export function RequireAnyBadge({
-  badgeIds,
-  fallback = null,
-  children,
-}: RequireAnyBadgeProps) {
+export function RequireAnyBadge({ badgeIds, fallback = null, children }: RequireAnyBadgeProps) {
   const { address, isConnected } = useAccount();
 
   // Check the first badge in the list
