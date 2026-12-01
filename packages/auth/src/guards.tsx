@@ -2,7 +2,8 @@
 
 import { type ReactNode } from "react";
 import { useAccount } from "wagmi";
-import { useCapabilityGate, useBadgeCheck, Capabilities } from "@tagit/contracts";
+import { useCapabilityGate, useBadgeCheck, useBadges, Capabilities } from "@tagit/contracts";
+import { holdsAnyBadge } from "./any-badge";
 import { type CapabilityKey } from "./types";
 
 // Simple skeleton component for loading states
@@ -136,14 +137,14 @@ export interface RequireAnyBadgeProps {
 /**
  * Renders children if the user has ANY of the specified badges.
  * Useful for checking multiple badge types at once.
+ *
+ * Every badge the wallet holds is read once and compared with the whole list.
+ * Anything short of a clear yes shows the fallback: an empty list, a read that
+ * failed, or a wallet that holds none of them.
  */
 export function RequireAnyBadge({ badgeIds, fallback = null, children }: RequireAnyBadgeProps) {
   const { address, isConnected } = useAccount();
-
-  // Check the first badge in the list
-  // Note: For proper multi-badge checking, we'd need to use useBadges hook
-  const firstBadgeId = badgeIds[0] ?? 0;
-  const { hasBadge, isLoading } = useBadgeCheck(address, firstBadgeId);
+  const { badgeIds: held, isLoading, error } = useBadges(address);
 
   if (!isConnected) {
     return <ConnectWalletPrompt />;
@@ -153,7 +154,7 @@ export function RequireAnyBadge({ badgeIds, fallback = null, children }: Require
     return <Skeleton className="h-8 w-32" />;
   }
 
-  if (!hasBadge) {
+  if (error || !holdsAnyBadge(held, badgeIds)) {
     return <>{fallback}</>;
   }
 
