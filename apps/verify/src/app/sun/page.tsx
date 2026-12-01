@@ -10,12 +10,14 @@
  * <TapVerdict>. New chips should be personalized with the GS1 carrier; see
  * DPP-001.
  */
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 
 import { Checking } from "@/components/checking";
 import { TapResult } from "@/components/tap-result";
 import { TapVerdict } from "@/components/tap-verdict";
+import { COPY } from "@/lib/consumer-copy";
 import { tapContextOf } from "@/lib/tap-context";
 import { tapCountryOf } from "@/lib/tap-country";
 import { tapDeviceOf } from "@/lib/tap-device";
@@ -24,6 +26,9 @@ import { startTapRun } from "@/lib/tap-run";
 import { createTapTimer, logTap } from "@/lib/tap-timing";
 
 export const dynamic = "force-dynamic"; // always re-verify; never cache
+
+/** The tab name and link preview in the shopper's words, not the site default. */
+export const metadata: Metadata = { ...COPY.linkPreview };
 
 interface SunPageProps {
   searchParams: Promise<{ picc?: string; cmac?: string }>;

@@ -36,7 +36,7 @@
  */
 import type { ReactNode } from "react";
 
-import { COPY, type Tone } from "@/lib/consumer-copy";
+import { COPY, type ResultKind, type Tone } from "@/lib/consumer-copy";
 import type { TechLink, TechRow } from "@/lib/tap-page";
 
 import { DARK_BUTTON, NEEDS_SCRIPT, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./shared";
@@ -246,12 +246,15 @@ export function ConsumerPage({
   children,
   timing,
   tone = "neutral",
+  result,
   entrance,
   pace,
 }: {
   children: ReactNode;
   timing?: string;
   tone?: Tone;
+  /** What the tap came to (see ResultKind). Absent on pages that are not a tap result. */
+  result?: ResultKind;
   entrance?: Entrance;
   /** After a tap: how fast the checking frame wraps up (see paceOf in ./checking). */
   pace?: "full" | "brisk";
@@ -260,6 +263,7 @@ export function ConsumerPage({
     <div
       className={`${styles.page} flex min-h-screen flex-col overflow-x-clip bg-white text-ink`}
       data-tone={tone}
+      data-result={result}
     >
       <div className={styles.wash} aria-hidden="true" />
       {/* With scripts off, the parts that only work with scripts are left out

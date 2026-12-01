@@ -56,7 +56,7 @@ import { shownTagId } from "@/lib/tap-view";
  */
 
 export const metadata: Metadata = {
-  title: "Product check | TAG IT Verify",
+  ...COPY.linkPreview,
   robots: { index: false, follow: false },
 };
 

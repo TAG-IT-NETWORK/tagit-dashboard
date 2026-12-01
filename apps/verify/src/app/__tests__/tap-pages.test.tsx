@@ -9,8 +9,10 @@ vi.mock("next/headers", () => ({ headers: async () => incoming.headers }));
 const taps = vi.hoisted(() => ({ startTapRun: vi.fn() }));
 vi.mock("@/lib/tap-run", () => taps);
 
-import Gs1ResolverPage from "@/app/01/[...segments]/page";
-import SunVerifyPage from "@/app/sun/page";
+import Gs1ResolverPage, { metadata as gs1Metadata } from "@/app/01/[...segments]/page";
+import SunVerifyPage, { metadata as sunMetadata } from "@/app/sun/page";
+import { metadata as tagMetadata } from "@/app/tag/[uid]/page";
+import { COPY } from "@/lib/consumer-copy";
 import { startTapLookups } from "@/lib/tap-lookups";
 import { TAP_DEVICE_HEADER, newTapDeviceId } from "@/lib/tap-device-cookie";
 
@@ -128,5 +130,27 @@ describe.each([
     await page({});
 
     expect(taps.startTapRun).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * RESET-14: a shared tap link, and the browser tab, speak the shopper's words
+ * on every route a tap can open. The two routes written into tags (/sun and
+ * /01/…) are siblings of /tag/…, so each sets it for itself: left out, a page
+ * inherits the site's default description, which names the network.
+ */
+describe("what a tap route calls itself", () => {
+  it.each([
+    ["/sun", sunMetadata],
+    ["/01/…", gs1Metadata],
+    ["/tag/…", tagMetadata],
+  ])("%s uses the shopper's title and description", (_route, metadata) => {
+    expect(metadata.title).toBe(COPY.linkPreview.title);
+    expect(metadata.description).toBe(COPY.linkPreview.description);
+  });
+
+  it("says nothing about a network, a chain or a tag's technology", () => {
+    const words = `${COPY.linkPreview.title} ${COPY.linkPreview.description}`;
+    expect(words).not.toMatch(/\b(on-?chain|blockchain|Base|Sepolia|NFC|token|NFT|lifecycle)\b/i);
   });
 });

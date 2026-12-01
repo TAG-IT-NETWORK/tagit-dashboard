@@ -98,6 +98,55 @@ export const TAP_STATES: Record<TapStateKey, StateCopy> = {
 };
 
 /**
+ * What a tap result comes to, in one of six words (SEC-RESET-001 §3, "return
+ * distinct states"; PRD-RESET-001 §5 names the first four). The twelve states
+ * above keep their own words. This groups them, so that code which must treat
+ * "no answer" differently from "a bad answer" asks one question in one place.
+ *
+ *   verified       the tag passed and the record is in good standing
+ *   failed         the tag did not pass the check
+ *   unknown        no check could be made: our side failed, or the link has parts missing
+ *   stale          the answer is an old one: the link was already used
+ *   conflicting    the tag passed, but the record says the item should not be in use
+ *   notApplicable  the tag is real, but there is no released product to speak of
+ *
+ * Missing information is never "failed": a check that could not be made is
+ * "unknown", and a tag with no product is "notApplicable".
+ */
+export type ResultKind =
+  | "verified"
+  | "failed"
+  | "unknown"
+  | "stale"
+  | "conflicting"
+  | "notApplicable";
+
+export const TAP_RESULT_KIND: Record<TapStateKey, ResultKind> = {
+  newForSale: "verified",
+  newNotForSale: "verified",
+  owned: "verified",
+  privateItem: "verified",
+  checkFailed: "failed",
+  ourSide: "unknown",
+  linkIncomplete: "unknown",
+  linkUsed: "stale",
+  reported: "conflicting",
+  retired: "conflicting",
+  notReleased: "notApplicable",
+  noProduct: "notApplicable",
+};
+
+/**
+ * True when the tap left the shopper without an answer about the item: the
+ * tag did not pass, no check could be made, or the check is an old one. Those
+ * are the screens that offer another way to get service.
+ */
+export function tapGaveNoAnswer(state: TapStateKey): boolean {
+  const kind = TAP_RESULT_KIND[state];
+  return kind === "failed" || kind === "unknown" || kind === "stale";
+}
+
+/**
  * The record page (/asset/…) is opened from a link, not from a tap, so it can
  * say what the brand's record says — never that the product in someone's hand
  * was checked. These lines replace the tap lines there.
@@ -287,6 +336,26 @@ export const COPY = {
 
   ourSide: {
     tip: "If it keeps happening, wait a minute and tap the tag again.",
+  },
+
+  /**
+   * The browser tab's name and what a shared link shows as its preview, for
+   * every route a tap can open (/sun, /01/…, /tag/…). Without it those pages
+   * inherit the site's default description, which names the network.
+   */
+  linkPreview: {
+    title: "Product check | TAG IT Verify",
+    description: "Tap the tag on a product to check it with the brand's record.",
+  },
+
+  /**
+   * Another way to get service (RESET-14; PRD-RESET-001 §7: "A failed or
+   * missing tap offers another way to get service. A lost tag does not remove
+   * return or warranty rights"). Shown whenever the tap gave no answer.
+   */
+  otherWay: {
+    title: "Need a return, warranty help or a repair?",
+    body: "You can still ask the brand directly, the way you normally would. A tag we couldn't check doesn't change your rights with the brand.",
   },
 
   about: {

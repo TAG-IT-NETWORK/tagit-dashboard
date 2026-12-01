@@ -17,6 +17,7 @@
  *
  * Server component — the SDM master key + RPC stay on the Vercel Node runtime.
  */
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 
@@ -33,6 +34,9 @@ import { startTapLookups } from "@/lib/tap-lookups";
 import { startTapRun } from "@/lib/tap-run";
 
 export const dynamic = "force-dynamic"; // always re-verify; never cache
+
+/** The tab name and link preview in the shopper's words, not the site default. */
+export const metadata: Metadata = { ...COPY.linkPreview };
 
 interface PageProps {
   params: Promise<{ segments: string[] }>;
