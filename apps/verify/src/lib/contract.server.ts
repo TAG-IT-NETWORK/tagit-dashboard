@@ -154,12 +154,18 @@ export async function getTokenByTag(tagHash: `0x${string}`) {
   });
 }
 
-export async function getTagByToken(tokenId: bigint) {
+/**
+ * The tag bound to an item: its tag hash, or 32 zero bytes when no tag is
+ * bound. `blockNumber` pins the read, as on `getAsset`, so the public item
+ * answer can read the record and the binding at the same block.
+ */
+export async function getTagByToken(tokenId: bigint, blockNumber?: bigint) {
   return getPublicClient().readContract({
     address: CONTRACT_ADDRESS,
     abi: TAGITCoreABI,
     functionName: "getTagByToken",
     args: [tokenId],
+    ...(blockNumber === undefined ? {} : { blockNumber }),
   });
 }
 

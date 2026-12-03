@@ -137,11 +137,25 @@ export const SERVER_INSTRUCTIONS = [
   "passed, in distribution), 4 CLAIMED (consumer-owned), 5 FLAGGED (lost/stolen/recall",
   "investigation), 6 RECYCLED (end of life).",
   "",
+  "A verdict has two parts, from two sources. `record_status` comes from the registry and",
+  "anyone can re-derive it: verified (released for sale or owned: states 3 and 4), failed",
+  "(flagged or retired: 5 and 6) or unknown (not released yet: 1 and 2). `chip_bound` (is a",
+  "tag bound to the item) comes from the registry too. `physical_verification` comes from",
+  "TAG IT's own tap log, which is not on the chain: verified when a new tap link of the",
+  "item's tag was first opened in the last 24 hours, stale when that was longer ago, unknown",
+  "when no tag is bound, no tap is on record, or the tap log could not be read. For an item",
+  "with `chip_bound: false` it is always unknown. Every verdict carries `issued_at` and",
+  "`expires_at`: after `expires_at`, fetch a new one and treat the old one as stale.",
+  "",
   "THREE LIMITS THAT CHANGE WHAT THE ANSWERS MEAN:",
-  "1. `authentic: true` is a claim about lifecycle state ONLY. It is NOT evidence that anyone",
-  "   physically held the product. Physical presence requires an NFC tap that produces an",
-  "   NTAG 424 DNA SUN cryptogram; no software can manufacture one, and this server has no",
-  "   tool that can substitute for it. Never report a verdict from here as proof of presence.",
+  "1. `authentic: true` is a claim about the registry's record ONLY (released or owned, with",
+  "   a tag bound). It is NOT evidence that anyone physically held the product.",
+  "   `physical_verification` reports a PAST tap of the tag: the tag may have been read",
+  "   earlier than its link was opened, and it does not show that the tag is still on the",
+  "   item, that anyone holds the item now, or anything about the product itself. Presence",
+  "   now requires an NFC tap that produces an NTAG 424 DNA SUN cryptogram; no software can",
+  "   manufacture one, and this server has no tool that can substitute for it. Never report",
+  "   a verdict from here as proof of presence.",
   "2. The data is Base Sepolia TESTNET, from a contract that has NOT been externally audited.",
   "   Say so before it is used in any decision that moves money or goods.",
   "3. Product metadata (name, brand, description, image) is written off-chain by whoever",
@@ -186,7 +200,11 @@ function ok(id: JsonRpcId, result: unknown): Outcome {
 function fail(id: JsonRpcId, code: number, message: string, data?: unknown): Outcome {
   return {
     kind: "respond",
-    body: { jsonrpc: "2.0", id, error: data === undefined ? { code, message } : { code, message, data } },
+    body: {
+      jsonrpc: "2.0",
+      id,
+      error: data === undefined ? { code, message } : { code, message, data },
+    },
   };
 }
 
@@ -212,7 +230,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * against an older server instead of failing the handshake outright.
  */
 function negotiate(requested: unknown): string {
-  if (typeof requested === "string" && (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)) {
+  if (
+    typeof requested === "string" &&
+    (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
+  ) {
     return requested;
   }
   return LATEST_PROTOCOL_VERSION;
@@ -289,7 +310,10 @@ async function handleToolsCall(id: JsonRpcId, params: Record<string, unknown>): 
  */
 export async function handleMessage(message: unknown): Promise<Outcome> {
   if (!isPlainObject(message)) {
-    return { kind: "respond", body: protocolError(INVALID_REQUEST, "message must be a JSON object") };
+    return {
+      kind: "respond",
+      body: protocolError(INVALID_REQUEST, "message must be a JSON object"),
+    };
   }
   if (message.jsonrpc !== "2.0") {
     return { kind: "respond", body: protocolError(INVALID_REQUEST, 'jsonrpc must be "2.0"') };
@@ -331,7 +355,11 @@ export async function handleMessage(message: unknown): Promise<Outcome> {
       // Not advertised in `capabilities`, so a spec-compliant client will not
       // ask. Some hosts probe anyway; -32601 is the correct answer and is
       // cheaper than the empty list that would imply we support the capability.
-      return fail(id, METHOD_NOT_FOUND, `${method} is not supported: this server exposes tools only`);
+      return fail(
+        id,
+        METHOD_NOT_FOUND,
+        `${method} is not supported: this server exposes tools only`,
+      );
     default:
       return fail(id, METHOD_NOT_FOUND, `unknown method: ${method}`);
   }

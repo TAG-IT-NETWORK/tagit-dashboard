@@ -99,7 +99,7 @@ describe("GET /api/verify — the app's check", () => {
     });
   });
 
-  it("keeps every field the app already reads, and adds exactly one", async () => {
+  it("keeps every field the app already reads, plus tapLink and the two halves of the verdict", async () => {
     const body = await (await callVerify()).json();
     expect(Object.keys(body).sort()).toEqual(
       [
@@ -107,6 +107,8 @@ describe("GET /api/verify — the app's check", () => {
         "bound",
         "chain",
         "metadataHash",
+        "physicalVerification",
+        "recordStatus",
         "tapCounter",
         "tapLink",
         "uid",
@@ -138,6 +140,9 @@ describe("GET /api/verify — the app's check", () => {
       reason: USED,
       tapLink: "used",
       chain: { id: 84532, name: "Base Sepolia" },
+      // A real tag and an old link: nothing is said about the item.
+      recordStatus: "unknown",
+      physicalVerification: "stale",
     });
     expect(body).not.toHaveProperty("asset");
     expect(JSON.stringify(body)).not.toContain(OWNER);
@@ -314,6 +319,147 @@ describe("GET /api/dpp — the machine-readable passport", () => {
  * `owner_commitment`, so a caller who holds a candidate address can still
  * check it, and nobody is handed an address they did not already have.
  */
+describe("GET /api/verify — verified only for a released or owned item (RESET-19, finding F3)", () => {
+  const STATUS = ["verified", "failed", "unknown", "stale"];
+
+  it.each([
+    ["MINTED", 1, "unknown"],
+    ["BOUND", 2, "unknown"],
+    ["FLAGGED", 5, "failed"],
+    ["RECYCLED", 6, "failed"],
+  ] as const)(
+    "a real tap of an item that is %s: not verified, the state still given",
+    async (_name, state, recordStatus) => {
+      chain.getAsset.mockResolvedValue({ ...ASSET, state });
+
+      const res = await callVerify();
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.verified).toBe(false);
+      expect(body.recordStatus).toBe(recordStatus);
+      // The tap itself was good: the tag's code passed and the link is fresh.
+      expect(body.physicalVerification).toBe("verified");
+      expect(body.tapLink).toBe("fresh");
+      expect(body.bound).toBe(true);
+      expect(body.asset).toMatchObject({ tokenId: "58", stateCode: state });
+    },
+  );
+
+  it.each([
+    ["ACTIVATED", 3],
+    ["CLAIMED", 4],
+  ] as const)("a real tap of an item that is %s: verified, both halves", async (_name, state) => {
+    chain.getAsset.mockResolvedValue({ ...ASSET, state });
+
+    const body = await (await callVerify()).json();
+
+    expect(body.verified).toBe(true);
+    expect(body.recordStatus).toBe("verified");
+    expect(body.physicalVerification).toBe("verified");
+    expect(body.asset).toMatchObject({ stateCode: state });
+  });
+
+  it("the same phone again: still both halves, for a released item", async () => {
+    store.openTapLink.mockResolvedValue({ kind: "again", secondsAgo: 30 });
+
+    const body = await (await callVerify()).json();
+
+    expect(body).toMatchObject({
+      verified: true,
+      tapLink: "again",
+      recordStatus: "verified",
+      physicalVerification: "verified",
+    });
+  });
+
+  it("a tag whose code is wrong: the physical half failed, nothing about a record", async () => {
+    const res = await callVerify("?picc=00112233445566778899AABBCCDDEEFF&cmac=0011223344556677");
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.verified).toBe(false);
+    expect(body.physicalVerification).toBe("failed");
+    expect(body.recordStatus).toBe("unknown");
+    expect(body).not.toHaveProperty("asset");
+  });
+
+  it("a real tag that belongs to no item: nothing to verify", async () => {
+    chain.getTokenByTag.mockResolvedValue(0n);
+
+    const body = await (await callVerify()).json();
+
+    expect(body).toMatchObject({
+      verified: false,
+      bound: false,
+      recordStatus: "unknown",
+      physicalVerification: "unknown",
+    });
+  });
+
+  it("the registry cannot be read: 502, nothing known", async () => {
+    chain.getAsset.mockRejectedValue(new Error("rpc down"));
+
+    const res = await callVerify();
+    const body = await res.json();
+
+    expect(res.status).toBe(502);
+    expect(body).toMatchObject({
+      verified: false,
+      recordStatus: "unknown",
+      physicalVerification: "unknown",
+    });
+  });
+
+  it("the one-time store does not answer: 503, nothing known", async () => {
+    store.openTapLink.mockResolvedValue({ kind: "unavailable" });
+
+    const res = await callVerify();
+    const body = await res.json();
+
+    expect(res.status).toBe(503);
+    expect(body).toMatchObject({
+      verified: false,
+      recordStatus: "unknown",
+      physicalVerification: "unknown",
+    });
+  });
+
+  it("verified is true exactly when both halves are verified, over every outcome and state", async () => {
+    const links = [
+      { kind: "fresh" },
+      { kind: "again", secondsAgo: 9 },
+      { kind: "used" },
+      { kind: "unavailable" },
+    ];
+    let asked = 0;
+    let passes = 0;
+    for (const link of links) {
+      for (let state = 0; state <= 7; state++) {
+        store.openTapLink.mockResolvedValue(link);
+        chain.getAsset.mockResolvedValue({ ...ASSET, state });
+
+        const body = await (await callVerify()).json();
+        asked += 1;
+
+        expect(typeof body.verified).toBe("boolean");
+        expect(STATUS).toContain(body.recordStatus);
+        expect(STATUS).toContain(body.physicalVerification);
+        const both = body.recordStatus === "verified" && body.physicalVerification === "verified";
+        expect(body.verified).toBe(both);
+        if (body.verified) {
+          passes += 1;
+          expect([3, 4]).toContain(body.asset.stateCode);
+          expect(["fresh", "again"]).toContain(body.tapLink);
+        }
+      }
+    }
+    expect(asked).toBe(32);
+    // fresh and again, for ACTIVATED and CLAIMED: four ways to pass, no more.
+    expect(passes).toBe(4);
+  });
+});
+
 describe("the owner on the tap routes: a hash, never an address", () => {
   /** The documented formula, worked out here without the code under test. */
   const hashOf = (tokenId: bigint, owner: string) =>

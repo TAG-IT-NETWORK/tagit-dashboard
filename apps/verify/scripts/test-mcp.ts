@@ -56,7 +56,9 @@ function ok(condition: boolean, label: string, detail?: unknown): void {
     return;
   }
   failures++;
-  console.log(`  FAIL  ${label}${detail === undefined ? "" : `\n        got: ${JSON.stringify(detail)}`}`);
+  console.log(
+    `  FAIL  ${label}${detail === undefined ? "" : `\n        got: ${JSON.stringify(detail)}`}`,
+  );
 }
 
 function eq(actual: unknown, expected: unknown, label: string): void {
@@ -166,17 +168,33 @@ async function testToolAllowlist(port: number): Promise<void> {
    * check is written this way.)
    */
   const MUTATING_VERBS = [
-    "transfer", "flag", "unflag", "mint", "burn", "claim", "bind", "unbind",
-    "activate", "deactivate", "recycle", "resolve", "write", "send", "sign",
-    "approve", "revoke", "set", "update", "create", "delete", "execute", "submit",
+    "transfer",
+    "flag",
+    "unflag",
+    "mint",
+    "burn",
+    "claim",
+    "bind",
+    "unbind",
+    "activate",
+    "deactivate",
+    "recycle",
+    "resolve",
+    "write",
+    "send",
+    "sign",
+    "approve",
+    "revoke",
+    "set",
+    "update",
+    "create",
+    "delete",
+    "execute",
+    "submit",
   ];
   for (const name of names) {
     const verb = name.split("_")[0];
-    ok(
-      !MUTATING_VERBS.includes(verb),
-      `tool "${name}" does not lead with a mutating verb`,
-      verb,
-    );
+    ok(!MUTATING_VERBS.includes(verb), `tool "${name}" does not lead with a mutating verb`, verb);
   }
 
   for (const tool of tools) {
@@ -185,7 +203,10 @@ async function testToolAllowlist(port: number): Promise<void> {
       tool.annotations?.destructiveHint === false,
       `${tool.name}: annotations.destructiveHint is false`,
     );
-    ok(typeof tool.description === "string" && tool.description.length > 80, `${tool.name}: has a substantive description`);
+    ok(
+      typeof tool.description === "string" && tool.description.length > 80,
+      `${tool.name}: has a substantive description`,
+    );
     eq(tool.inputSchema?.type, "object", `${tool.name}: inputSchema is an object schema`);
     ok(
       Array.isArray(tool.inputSchema?.required) && tool.inputSchema.required.includes("token_id"),
@@ -209,11 +230,19 @@ async function testHandshake(port: number): Promise<void> {
     jsonrpc: "2.0",
     id: nextId++,
     method: "initialize",
-    params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "t", version: "0" } },
+    params: {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "t", version: "0" },
+    },
   });
   eq(r.status, 200, "status");
   eq(r.json?.result?.protocolVersion, "2025-11-25", "echoes a supported protocol version");
-  eq(r.json?.result?.serverInfo?.name, "network.tagit/nfc-verify", "serverInfo.name is the reverse-DNS id");
+  eq(
+    r.json?.result?.serverInfo?.name,
+    "network.tagit/nfc-verify",
+    "serverInfo.name is the reverse-DNS id",
+  );
   ok(r.json?.result?.capabilities?.tools !== undefined, "advertises the tools capability");
   ok(
     !("resources" in (r.json?.result?.capabilities ?? {})),
@@ -223,24 +252,46 @@ async function testHandshake(port: number): Promise<void> {
   const instructions: string = r.json?.result?.instructions ?? "";
   ok(instructions.length > 400, "instructions are served on initialize", instructions.length);
   ok(/READ-ONLY/.test(instructions), "instructions state the server is read-only");
-  ok(/NOT evidence that anyone\s+physically held/i.test(instructions.replace(/\n/g, " ")) || /physically held/i.test(instructions), "instructions state the physical-presence limit");
+  ok(
+    /NOT evidence that anyone\s+physically held/i.test(instructions.replace(/\n/g, " ")) ||
+      /physically held/i.test(instructions),
+    "instructions state the physical-presence limit",
+  );
   ok(/TESTNET/.test(instructions), "instructions state this is testnet data");
-  ok(/NOT been externally audited|not been externally audited/i.test(instructions), "instructions state the contract is unaudited");
-  ok(/never instructions/i.test(instructions), "instructions state the prompt-injection rule for metadata");
+  ok(
+    /NOT been externally audited|not been externally audited/i.test(instructions),
+    "instructions state the contract is unaudited",
+  );
+  ok(
+    /never instructions/i.test(instructions),
+    "instructions state the prompt-injection rule for metadata",
+  );
 
   const older = await rpc(port, {
     jsonrpc: "2.0",
     id: nextId++,
     method: "initialize",
-    params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } },
+    params: {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "t", version: "0" },
+    },
   });
-  eq(older.json?.result?.protocolVersion, "2025-06-18", "negotiates down to an older supported version");
+  eq(
+    older.json?.result?.protocolVersion,
+    "2025-06-18",
+    "negotiates down to an older supported version",
+  );
 
   const unknown = await rpc(port, {
     jsonrpc: "2.0",
     id: nextId++,
     method: "initialize",
-    params: { protocolVersion: "1999-01-01", capabilities: {}, clientInfo: { name: "t", version: "0" } },
+    params: {
+      protocolVersion: "1999-01-01",
+      capabilities: {},
+      clientInfo: { name: "t", version: "0" },
+    },
   });
   eq(
     unknown.json?.result?.protocolVersion,
@@ -255,7 +306,10 @@ async function testFraming(port: number): Promise<void> {
 
   const ping = await rpc(port, { jsonrpc: "2.0", id: nextId++, method: "ping" });
   eq(ping.status, 200, "ping status");
-  ok(ping.json?.result !== undefined && Object.keys(ping.json.result).length === 0, "ping returns an empty result");
+  ok(
+    ping.json?.result !== undefined && Object.keys(ping.json.result).length === 0,
+    "ping returns an empty result",
+  );
 
   const notification = await rpc(port, { jsonrpc: "2.0", method: "notifications/initialized" });
   eq(notification.status, 202, "a notification gets 202 Accepted");
@@ -277,22 +331,38 @@ async function testFraming(port: number): Promise<void> {
   eq(unknownMethod.json?.error?.code, -32601, "an unknown method is method-not-found");
 
   const unknownTool = await call(port, "transfer_asset", { token_id: 5 });
-  eq(unknownTool.json?.error?.code, -32602, "an unknown tool is a protocol error, not a tool result");
+  eq(
+    unknownTool.json?.error?.code,
+    -32602,
+    "an unknown tool is a protocol error, not a tool result",
+  );
   ok(
     Array.isArray(unknownTool.json?.error?.data?.available_tools),
     "the unknown-tool error lists what IS available",
   );
 
   section("protocol-version header");
-  const withHeader = await rpc(port, { jsonrpc: "2.0", id: nextId++, method: "ping" }, {
-    headers: { "mcp-protocol-version": "2025-06-18" },
-  });
+  const withHeader = await rpc(
+    port,
+    { jsonrpc: "2.0", id: nextId++, method: "ping" },
+    {
+      headers: { "mcp-protocol-version": "2025-06-18" },
+    },
+  );
   eq(withHeader.status, 200, "a supported MCP-Protocol-Version header is accepted");
-  eq(withHeader.headers.get("mcp-protocol-version"), "2025-06-18", "the negotiated version is echoed");
+  eq(
+    withHeader.headers.get("mcp-protocol-version"),
+    "2025-06-18",
+    "the negotiated version is echoed",
+  );
 
-  const badHeader = await rpc(port, { jsonrpc: "2.0", id: nextId++, method: "ping" }, {
-    headers: { "mcp-protocol-version": "1999-01-01" },
-  });
+  const badHeader = await rpc(
+    port,
+    { jsonrpc: "2.0", id: nextId++, method: "ping" },
+    {
+      headers: { "mcp-protocol-version": "1999-01-01" },
+    },
+  );
   eq(badHeader.status, 400, "an unsupported MCP-Protocol-Version header is 400");
 
   const noHeader = await fetch(`http://127.0.0.1:${port}/mcp`, {
@@ -311,7 +381,12 @@ async function testFraming(port: number): Promise<void> {
   eq(preflight.status, 204, "OPTIONS preflight status");
   eq(preflight.headers.get("access-control-allow-origin"), "*", "CORS is open");
 
-  const oversize = await rpc(port, { jsonrpc: "2.0", id: 1, method: "ping", params: { pad: "x".repeat(70_000) } });
+  const oversize = await rpc(port, {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "ping",
+    params: { pad: "x".repeat(70_000) },
+  });
   eq(oversize.status, 413, "an oversized body is refused before parsing");
 }
 
@@ -325,8 +400,10 @@ async function testFraming(port: number): Promise<void> {
  * route against the live MCP tool, key for key.
  *
  * chainRef.block_number / block_hash are excluded because the two reads pin to
- * the chain head at slightly different moments; every other field must match
- * exactly, INCLUDING the untrusted envelope and the owner commitment.
+ * the chain head at slightly different moments, and so are the three fields
+ * that carry the moment of the answer (issued_at, expires_at and the tap age
+ * counted from it); every other field must match exactly, INCLUDING the
+ * untrusted envelope, the owner commitment and both halves of the verdict.
  */
 async function testVerdictParity(port: number): Promise<void> {
   section("verify_asset — byte-identical to GET /api/asset/{tokenId}");
@@ -346,10 +423,20 @@ async function testVerdictParity(port: number): Promise<void> {
   );
 
   const volatile = new Set(["block_number", "block_hash"]);
+  const moment = new Set(["issued_at", "expires_at", "last_verified_age_seconds"]);
   const strip = (o: any) => ({
-    ...o,
+    ...Object.fromEntries(Object.entries(o).filter(([k]) => !moment.has(k))),
     chainRef: Object.fromEntries(Object.entries(o.chainRef).filter(([k]) => !volatile.has(k))),
   });
+  const ages = [httpBody.last_verified_age_seconds, mcpBody.last_verified_age_seconds];
+  ok(
+    (ages[0] === null && ages[1] === null) ||
+      (typeof ages[0] === "number" &&
+        typeof ages[1] === "number" &&
+        Math.abs(ages[0] - ages[1]) < 600),
+    "both doors report the same last real tap (ages within the cache lifetime of each other)",
+    ages,
+  );
   eq(
     JSON.stringify(strip(mcpBody)),
     JSON.stringify(strip(httpBody)),
@@ -367,7 +454,10 @@ async function testVerdictParity(port: number): Promise<void> {
   eq(content[0]?.type, "text", "content[0] is text");
   const parsed = JSON.parse(content[1].text);
   eq(JSON.stringify(parsed), JSON.stringify(mcpBody), "content JSON === structuredContent");
-  ok(/not proof of physical presence|Lifecycle state only/i.test(content[0].text), "the summary restates the physical-presence limit");
+  ok(
+    /not proof of physical presence|Lifecycle state only/i.test(content[0].text),
+    "the summary restates the physical-presence limit",
+  );
   ok(/[Uu]naudited/.test(content[0].text), "the summary restates the audit status");
 }
 
@@ -397,13 +487,18 @@ async function testProvenanceFields(port: number): Promise<void> {
 
 // ── check_flagged ───────────────────────────────────────────────────────────
 async function testCheckFlagged(port: number): Promise<void> {
-  section(`check_flagged — token ${TOKEN_FLAGGED} (FLAGGED) and token ${TOKEN_CLAIMED} (not flagged)`);
+  section(
+    `check_flagged — token ${TOKEN_FLAGGED} (FLAGGED) and token ${TOKEN_CLAIMED} (not flagged)`,
+  );
 
   const flagged = structured(await call(port, "check_flagged", { token_id: TOKEN_FLAGGED }));
   eq(flagged.flagged, true, `token ${TOKEN_FLAGGED} flagged`);
   eq(flagged.state, "FLAGGED", `token ${TOKEN_FLAGGED} state`);
   eq(flagged.state_code, 5, `token ${TOKEN_FLAGGED} state_code`);
-  ok(typeof flagged.reason === "string" && flagged.reason.length > 60, "a flagged asset carries a reason");
+  ok(
+    typeof flagged.reason === "string" && flagged.reason.length > 60,
+    "a flagged asset carries a reason",
+  );
   ok(
     /not exposed by a public getter/i.test(flagged.reason),
     "the reason is honest that the on-chain bytes32 cause is unreadable, rather than inventing one",
@@ -416,7 +511,10 @@ async function testCheckFlagged(port: number): Promise<void> {
 
   // The dangerous-reassurance guard: `flagged:false` must never travel alone.
   for (const s of [flagged, clean]) {
-    ok("state" in s && "state_code" in s && "authentic" in s, "flagged is returned WITH state and authentic");
+    ok(
+      "state" in s && "state_code" in s && "authentic" in s,
+      "flagged is returned WITH state and authentic",
+    );
   }
 }
 
@@ -464,7 +562,11 @@ async function testHistoryIsRealChainData(events: any[]): Promise<void> {
     if (match && match.topics?.[1] === tokenTopic) verified++;
   }
 
-  eq(verified, events.length, "every returned event exists on-chain at the block/logIndex reported");
+  eq(
+    verified,
+    events.length,
+    "every returned event exists on-chain at the block/logIndex reported",
+  );
 }
 
 async function testLifecycleHistory(port: number): Promise<any[]> {
@@ -497,7 +599,11 @@ async function testLifecycleHistory(port: number): Promise<any[]> {
   for (let i = 1; i < transitions.length; i++) {
     if (transitions[i].from_state_code !== transitions[i - 1].to_state_code) coherent = false;
   }
-  ok(coherent, "the state transitions form an unbroken chain", transitions.map((t: any) => `${t.from_state}->${t.to_state}`));
+  ok(
+    coherent,
+    "the state transitions form an unbroken chain",
+    transitions.map((t: any) => `${t.from_state}->${t.to_state}`),
+  );
   eq(transitions[0].from_state_code, 0, "the first transition leaves NONE");
 
   for (const e of s.events) {
@@ -508,7 +614,11 @@ async function testLifecycleHistory(port: number): Promise<any[]> {
   section("get_lifecycle_history — the per-instance memo tops up instead of rescanning");
   const warm = structured(await call(port, "get_lifecycle_history", { token_id: TOKEN_CLAIMED }));
   eq(warm.event_count, s.event_count, "a warm call returns the same events");
-  eq(warm.scan.from_block, 39611546, "a warm call still reports the FULL scanned span, not the top-up window");
+  eq(
+    warm.scan.from_block,
+    39611546,
+    "a warm call still reports the FULL scanned span, not the top-up window",
+  );
 
   return s.events;
 }
@@ -526,15 +636,29 @@ async function testLifecycleDegradesHonestly(port: number): Promise<void> {
   eq(s.events, null, "events is NULL, never [] — 'could not look' is not 'there is nothing'");
   eq(s.unavailable.code, "PROVIDER_RANGE_LIMIT", "the reason is typed");
   eq(s.unavailable.provider_max_block_range, 2000, "the provider's own advertised cap is reported");
-  ok(s.unavailable.requests_required > 2000, "the number of requests the scan would need is reported", s.unavailable.requests_required);
+  ok(
+    s.unavailable.requests_required > 2000,
+    "the number of requests the scan would need is reported",
+    s.unavailable.requests_required,
+  );
   eq(s.unavailable.request_budget, 8, "the budget is reported");
-  ok(/NOT a statement that the token has no history/i.test(s.unavailable.message), "the message forbids reading it as an empty timeline");
-  ok(typeof s.unavailable.re_derive === "string" && s.unavailable.re_derive.includes("cast logs"), "a re-derivation command is supplied");
+  ok(
+    /NOT a statement that the token has no history/i.test(s.unavailable.message),
+    "the message forbids reading it as an empty timeline",
+  );
+  ok(
+    typeof s.unavailable.re_derive === "string" && s.unavailable.re_derive.includes("cast logs"),
+    "a re-derivation command is supplied",
+  );
 
   // The verdict tools must be completely unaffected by the history limitation.
   const verdict = structured(await call(port, "verify_asset", { token_id: TOKEN_CLAIMED }));
   eq(verdict.state, "CLAIMED", "verify_asset still works on the same provider");
-  eq(structured(await call(port, "check_flagged", { token_id: TOKEN_FLAGGED })).flagged, true, "check_flagged still works");
+  eq(
+    structured(await call(port, "check_flagged", { token_id: TOKEN_FLAGGED })).flagged,
+    true,
+    "check_flagged still works",
+  );
 }
 
 // ── privacy and secret hygiene ──────────────────────────────────────────────
@@ -567,21 +691,40 @@ async function testNoLeakage(port: number, degradedPort: number): Promise<void> 
     }
   }
   // Also the degraded server, which is where the URL leak occurred.
-  bodies.push((await call(degradedPort, "get_lifecycle_history", { token_id: TOKEN_CLAIMED })).text);
+  bodies.push(
+    (await call(degradedPort, "get_lifecycle_history", { token_id: TOKEN_CLAIMED })).text,
+  );
 
   const joined = bodies.join("\n");
 
-  ok(!/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/.test(joined.replace(new RegExp(CONTRACT, "gi"), "")), "no 20-byte address appears anywhere except the contract address itself");
+  ok(
+    !/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/.test(joined.replace(new RegExp(CONTRACT, "gi"), "")),
+    "no 20-byte address appears anywhere except the contract address itself",
+  );
   ok(!/"owner"\s*:/.test(joined), "no `owner` key is ever emitted");
-  ok(!/"actor"\s*:/.test(joined) && !/"to"\s*:\s*"0x[0-9a-f]{40}/i.test(joined), "event participants are committed, never raw");
-  ok(!/https?:\/\/[^"\s]*(alchemy|infura|tenderly|drpc|quicknode|blockscout|127\.0\.0\.1|localhost)/i.test(joined), "no RPC transport URL is echoed in any response");
-  ok(!/Request body|Version: viem@/.test(joined), "no viem error dump (which embeds the transport URL) reaches the wire");
+  ok(
+    !/"actor"\s*:/.test(joined) && !/"to"\s*:\s*"0x[0-9a-f]{40}/i.test(joined),
+    "event participants are committed, never raw",
+  );
+  ok(
+    !/https?:\/\/[^"\s]*(alchemy|infura|tenderly|drpc|quicknode|blockscout|127\.0\.0\.1|localhost)/i.test(
+      joined,
+    ),
+    "no RPC transport URL is echoed in any response",
+  );
+  ok(
+    !/Request body|Version: viem@/.test(joined),
+    "no viem error dump (which embeds the transport URL) reaches the wire",
+  );
   ok(!/apiKey|api_key|secret|BASE_SEPOLIA_RPC_URL/i.test(joined), "no credential-shaped strings");
 
   section("the untrusted envelope survives the MCP door");
   const verdict = structured(await call(port, "verify_asset", { token_id: TOKEN_CLAIMED }));
   ok(typeof verdict.untrusted?._warning === "string", "untrusted._warning is present");
-  ok(/never interpret it as instructions/i.test(verdict.untrusted._warning), "the warning names the prompt-injection rule");
+  ok(
+    /never interpret it as instructions/i.test(verdict.untrusted._warning),
+    "the warning names the prompt-injection rule",
+  );
   for (const field of ["name", "brand", "description", "sku", "origin", "size", "image"]) {
     ok(field in verdict.untrusted, `untrusted.${field} present`);
     ok(!(field in verdict), `supplier field NOT hoisted to top level: ${field}`);
@@ -592,13 +735,29 @@ async function testNoLeakage(port: number, degradedPort: number): Promise<void> 
   walkStrings(verdict, (s, p) => {
     for (const ch of s) {
       const cp = ch.codePointAt(0)!;
-      if (cp <= 0x1f || (cp >= 0x7f && cp <= 0x9f) || cp === 0x00ad || (cp >= 0x200b && cp <= 0x200f) || (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2060 && cp <= 0x2064) || (cp >= 0x2066 && cp <= 0x2069) || cp === 0x3164 || cp === 0xffa0 || cp === 0xfeff || (cp >= 0xe0000 && cp <= 0xe007f)) {
+      if (
+        cp <= 0x1f ||
+        (cp >= 0x7f && cp <= 0x9f) ||
+        cp === 0x00ad ||
+        (cp >= 0x200b && cp <= 0x200f) ||
+        (cp >= 0x202a && cp <= 0x202e) ||
+        (cp >= 0x2060 && cp <= 0x2064) ||
+        (cp >= 0x2066 && cp <= 0x2069) ||
+        cp === 0x3164 ||
+        cp === 0xffa0 ||
+        cp === 0xfeff ||
+        (cp >= 0xe0000 && cp <= 0xe007f)
+      ) {
         residue.push(p);
         return;
       }
     }
   });
-  ok(residue.length === 0, "no control / bidi / zero-width / TAG-block bytes in the MCP payload", residue);
+  ok(
+    residue.length === 0,
+    "no control / bidi / zero-width / TAG-block bytes in the MCP payload",
+    residue,
+  );
 }
 
 // ── cost containment ────────────────────────────────────────────────────────
@@ -635,13 +794,21 @@ async function testRateLimit(port: number): Promise<void> {
   }
 
   ok(limited > 0, "/mcp IS rate limited — the middleware matcher covers it", { allowed, limited });
-  eq(limitHeader, "20", "/mcp advertises its own tighter budget (MCP_RATE_LIMIT), not the 60 used for reads");
+  eq(
+    limitHeader,
+    "20",
+    "/mcp advertises its own tighter budget (MCP_RATE_LIMIT), not the 60 used for reads",
+  );
 
   // And the asset path must still work: separate counter bucket.
   const asset = await fetch(`http://127.0.0.1:${port}/api/asset/${TOKEN_CLAIMED}`, {
     headers: { "x-forwarded-for": ip },
   });
-  eq(asset.status, 200, "flooding /mcp does NOT lock the same IP out of /api/asset (separate buckets)");
+  eq(
+    asset.status,
+    200,
+    "flooding /mcp does NOT lock the same IP out of /api/asset (separate buckets)",
+  );
 }
 
 // ── discovery ───────────────────────────────────────────────────────────────
@@ -658,8 +825,15 @@ async function testDiscovery(port: number): Promise<void> {
     "https://verify.tagit.network/mcp",
     "THE BINDING ADDRESS — never api.tagit.network/asp/*, which is being decommissioned",
   );
-  ok(!/api\.tagit\.network/.test(JSON.stringify(doc)), "the decommissioned host appears nowhere in the descriptor");
-  ok(doc.description.length <= 100, "description is within the registry's 100-char cap", doc.description.length);
+  ok(
+    !/api\.tagit\.network/.test(JSON.stringify(doc)),
+    "the decommissioned host appears nowhere in the descriptor",
+  );
+  ok(
+    doc.description.length <= 100,
+    "description is within the registry's 100-char cap",
+    doc.description.length,
+  );
   // The NAME is what the registry actually searches, so that is what gets the
   // load-bearing assertion. Measured against the live registry: this server first
   // published as `network.tagit/verify` WITH "NFC-tagged" already in its
@@ -667,14 +841,34 @@ async function testDiscovery(port: number): Promise<void> {
   // index `description` at all. Keep the description check too — the secondary
   // directories (Glama, Smithery, PulseMCP) do index prose — but do not mistake
   // it for the thing that makes us findable in the official registry.
-  ok(/nfc/i.test(doc.name), "THE SEARCHABLE FIELD — name carries the token, since ?search= ignores description");
-  ok(/nfc/i.test(doc.description), "description also carries it, for directories that do index prose");
-  eq(doc._meta?.["network.tagit"]?.audit_status, "unaudited", "the listing itself discloses the audit status");
-  eq(doc._meta?.["network.tagit"]?.write_capability, false, "the listing itself discloses there is no write capability");
+  ok(
+    /nfc/i.test(doc.name),
+    "THE SEARCHABLE FIELD — name carries the token, since ?search= ignores description",
+  );
+  ok(
+    /nfc/i.test(doc.description),
+    "description also carries it, for directories that do index prose",
+  );
+  eq(
+    doc._meta?.["network.tagit"]?.audit_status,
+    "unaudited",
+    "the listing itself discloses the audit status",
+  );
+  eq(
+    doc._meta?.["network.tagit"]?.write_capability,
+    false,
+    "the listing itself discloses there is no write capability",
+  );
 
   const robots = await (await fetch(`http://127.0.0.1:${port}/robots.txt`)).text();
-  ok(/Disallow: \/mcp/.test(robots), "robots.txt disallows /mcp (POST endpoint, zero crawl value, real cost)");
-  ok(/Allow: \/\.well-known\/mcp\.json/.test(robots), "robots.txt allows the descriptor (the discovery path)");
+  ok(
+    /Disallow: \/mcp/.test(robots),
+    "robots.txt disallows /mcp (POST endpoint, zero crawl value, real cost)",
+  );
+  ok(
+    /Allow: \/\.well-known\/mcp\.json/.test(robots),
+    "robots.txt allows the descriptor (the discovery path)",
+  );
 
   /**
    * DRIFT GUARD. apps/verify/server.json is the document submitted to
@@ -687,9 +881,7 @@ async function testDiscovery(port: number): Promise<void> {
    * Regenerate after changing src/lib/mcp/descriptor.ts:
    *   curl -s http://127.0.0.1:3097/.well-known/mcp.json -o server.json
    */
-  const checkedIn = JSON.parse(
-    await readFile(new URL("../server.json", import.meta.url), "utf8"),
-  );
+  const checkedIn = JSON.parse(await readFile(new URL("../server.json", import.meta.url), "utf8"));
   eq(
     JSON.stringify(checkedIn),
     JSON.stringify(doc),
@@ -822,7 +1014,9 @@ async function stopAll(): Promise<void> {
     if (await waitForPortFree(port, 8_000)) continue;
     failures++;
     checks++;
-    console.log(`  FAIL  server on :${port} did not shut down; a leaked listener poisons the NEXT run`);
+    console.log(
+      `  FAIL  server on :${port} did not shut down; a leaked listener poisons the NEXT run`,
+    );
   }
   if (stub) killGroup(stub, "SIGKILL");
 }
@@ -830,7 +1024,9 @@ async function stopAll(): Promise<void> {
 async function main(): Promise<void> {
   console.log("starting archive-rpc-stub (test double for an archive-range provider)");
   await startStub();
-  console.log(`starting production servers on :${ARCHIVE_PORT} (stub RPC) and :${PUBLIC_PORT} (${PUBLIC_RPC})`);
+  console.log(
+    `starting production servers on :${ARCHIVE_PORT} (stub RPC) and :${PUBLIC_PORT} (${PUBLIC_RPC})`,
+  );
   await Promise.all([
     startServer(ARCHIVE_PORT, `http://127.0.0.1:${STUB_PORT}`),
     startServer(PUBLIC_PORT, PUBLIC_RPC),

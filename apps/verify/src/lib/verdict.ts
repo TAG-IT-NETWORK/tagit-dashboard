@@ -21,7 +21,10 @@ import "server-only";
  * The invariant is asserted, not assumed: scripts/test-mcp.ts fetches
  * /api/asset/5 and calls verify_asset(5) against the same server and compares
  * the two bodies key-for-key, ignoring only `chainRef.block_number` /
- * `block_hash` (which legitimately advance between two reads of the chain head).
+ * `block_hash` (which legitimately advance between two reads of the chain head)
+ * and the three fields that carry the moment of the answer (`issued_at`,
+ * `expires_at`, `last_verified_age_seconds`). src/lib/__tests__/verdict.test.ts
+ * holds the clock still and compares the two bodies whole.
  *
  * ONE RESOLVER BELOW THIS ONE. The chain read is still `getAsset()` from
  * @/lib/contract.server — the same function the SSR page, the SUN tap routes and
@@ -32,17 +35,73 @@ import "server-only";
  * registry listing are generated from these exact field names. `API_VERSION` is
  * the field to bump when that stops being true; do not silently rename or drop a
  * key.
+ *
+ * TWO READS BESIDE THE RECORD (RESET-19). The answer also says whether a tag is
+ * bound to the item (one more registry read, at the same pinned block, through
+ * @/lib/contract.server) and how long ago a new tap link of that tag was last
+ * opened (one read of a time from the API server, @/lib/last-tap). They feed
+ * the second half of the verdict. See lib/verdict-status.ts.
+ *
+ * WHERE EACH PART COMES FROM. The record, `chip_bound` and `chainRef` come from
+ * the registry and can be re-derived by anyone at the pinned block. The tap
+ * time comes from TAG IT's own tap log. It is not on the chain and cannot be
+ * re-derived; say so wherever it is described.
  */
 import { encodeAbiParameters, keccak256, parseAbiParameters } from "viem";
+import { CHAIN_READ_TTL_SECONDS } from "./cache";
 import { CONTRACT_ADDRESS } from "./contract";
-import { getAsset, getPublicClient } from "./contract.server";
+import { getAsset, getPublicClient, getTagByToken } from "./contract.server";
 import { CHAIN_ID, loadProduct } from "./dpp";
+import { fetchLastTap, type LastTap } from "./last-tap";
 import { isAuthenticState } from "./resolve";
 import { STATES } from "./states";
 import { MAX_DESCRIPTION, sanitizeUntrustedText, sanitizeUntrustedUrl } from "./sanitize";
+import { physicalStatusOf, recordStatusOf, type VerdictStatus } from "./verdict-status";
 
-/** Bump when a field is renamed, removed, or changes meaning. */
-export const API_VERSION = "1";
+/**
+ * Bump when a field is renamed, removed, or changes meaning.
+ *
+ * "2" (RESET-19): `authentic` changed meaning. It was true for MINTED..CLAIMED;
+ * it is now true only for a released or owned item (ACTIVATED, CLAIMED). No key
+ * was renamed or removed; six were added.
+ */
+export const API_VERSION = "2";
+
+/**
+ * How long one answer may be served by a shared cache: fresh for a minute, then
+ * for up to five more while the cache fetches a new one. The route's
+ * cache-control is written from the numbers `buildVerdict` returns beside the
+ * body, and `expires_at` in the body is their sum, so the header and the body
+ * cannot say different things.
+ */
+export const VERDICT_FRESH_SECONDS = CHAIN_READ_TTL_SECONDS;
+export const VERDICT_STALE_SECONDS = CHAIN_READ_TTL_SECONDS * 5;
+export const VERDICT_LIFETIME_SECONDS = VERDICT_FRESH_SECONDS + VERDICT_STALE_SECONDS;
+
+/**
+ * The lifetime of an answer whose tap time could not be read. Such an answer
+ * says "unknown" for the physical half although a tap may well be on record,
+ * so it must not sit in a cache for six minutes: five seconds, and no time
+ * after that. Not zero: with no cache at all, every request would reach the
+ * registry and the API server exactly while the API server is struggling.
+ */
+export const VERDICT_DEGRADED_SECONDS = 5;
+
+/**
+ * The tap time is given in whole minutes (as seconds, in steps of 60), not to
+ * the second. The answer is public and keyless: nobody needs to learn the exact
+ * second somebody held a phone to an item.
+ */
+export const TAP_AGE_STEP_SECONDS = 60;
+
+/**
+ * Two clocks are never exactly alike. A tap time up to this far in the future
+ * is read as "just now"; one further ahead is not a time we can use.
+ */
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+/** The registry's answer for "no tag bound": 32 zero bytes. */
+const NO_TAG = /^0x0{64}$/;
 
 /** CAIP-ish network label. Kept alongside chainRef.chain_id so a human reader
  *  and a machine reader get the same answer in their preferred form. */
@@ -109,22 +168,52 @@ export interface ChainRef {
 export interface PublicVerdict {
   version: string;
   token_id: string;
+  /** True only for a released or owned item that has a tag bound. Says nothing about a tap. */
   authentic: boolean;
+  /** What the registry's record says: verified | failed | unknown. */
+  record_status: VerdictStatus;
+  /**
+   * Whether a new tap link of the item's tag was opened lately, from TAG IT's
+   * own tap log (not the registry): verified | stale | unknown.
+   */
+  physical_verification: VerdictStatus;
+  /** Is a tag bound to this item in the registry, at the pinned block. */
+  chip_bound: boolean;
+  /**
+   * Seconds, in steps of 60, between the moment the newest tap link of the
+   * item's tag was first opened and `issued_at`. null: no tag bound, no such
+   * tap on record, or the tap log could not be read. A time only: never who
+   * tapped, on what, or where. The tag may have been read earlier than the
+   * link was opened: a tag has no clock.
+   */
+  last_verified_age_seconds: number | null;
   state: string;
   state_code: number;
   flagged: boolean;
   owner_commitment: `0x${string}` | null;
   chainRef: ChainRef;
+  /** When this answer was made (ISO 8601, UTC). */
+  issued_at: string;
+  /** After this moment, fetch a new answer; treat this one as stale. */
+  expires_at: string;
   untrusted: Record<string, unknown>;
   network: string;
   audit_status: string;
   production_ready: boolean;
 }
 
+/** How long a shared cache may serve one answer. The route writes its header from this. */
+export interface VerdictCache {
+  freshSeconds: number;
+  staleSeconds: number;
+}
+
 export type VerdictResult =
   | {
       ok: true;
       body: PublicVerdict;
+      /** The cache life this answer was given; `expires_at` is issued_at plus both. */
+      cache: VerdictCache;
       /** Exposed so a caller that needs a second read (get_lifecycle_history's
        *  `toBlock`) can pin to the SAME height instead of racing the head with
        *  its own getBlock. */
@@ -280,10 +369,15 @@ export async function untrustedEnvelope(tokenId: bigint): Promise<Record<string,
  * A chainRef whose values cannot reproduce the verdict would be worse than no
  * chainRef at all, because it would look like a proof.
  */
-async function readAt(
-  tokenId: bigint,
-): Promise<
-  { ok: true; pinned: PinnedBlock; asset: Awaited<ReturnType<typeof getAsset>> } | { ok: false }
+async function readAt(tokenId: bigint): Promise<
+  | {
+      ok: true;
+      pinned: PinnedBlock;
+      asset: Awaited<ReturnType<typeof getAsset>>;
+      /** The tag bound to the item, read at the SAME block as the record; null when none is. */
+      tagHash: `0x${string}` | null;
+    }
+  | { ok: false }
 > {
   try {
     const block = await getPublicClient().getBlock({ blockTag: "latest" });
@@ -291,8 +385,21 @@ async function readAt(
     // We asked for `latest`, so null here means the node answered with something
     // we cannot pin to — refuse rather than emit an unusable chainRef.
     if (block.number === null || block.hash === null) return { ok: false };
-    const asset = await getAsset(tokenId, block.number);
-    return { ok: true, pinned: { number: block.number, hash: block.hash }, asset };
+    // Both reads at the pinned height, so `chip_bound` reproduces from the same
+    // chainRef as the record:
+    //   cast call <contract> "getTagByToken(uint256)(bytes32)" <token_id> --block <block_number>
+    const [asset, tag] = await Promise.all([
+      getAsset(tokenId, block.number),
+      getTagByToken(tokenId, block.number),
+    ]);
+    // Anything that is not a 32-byte value is not an answer: refuse, do not guess.
+    if (typeof tag !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(tag)) return { ok: false };
+    return {
+      ok: true,
+      pinned: { number: block.number, hash: block.hash },
+      asset,
+      tagHash: NO_TAG.test(tag) ? null : (tag.toLowerCase() as `0x${string}`),
+    };
   } catch {
     // Includes the pinned height being unavailable on a lagging node behind a
     // load balancer. We say "try again" rather than inventing a verdict.
@@ -301,15 +408,28 @@ async function readAt(
 }
 
 /**
- * THE verdict builder. Both public doors call this and neither adds a field.
- *
- * An `authentic: true` here is a claim about lifecycle state ONLY. It is not
- * evidence that anyone held the product. Physical presence requires a tap
- * (/api/verify, gated on an NTAG 424 DNA SUN cryptogram that no software can
- * manufacture); there is no remote substitute, by construction, and no MCP tool
- * will ever be one.
+ * The registry's record of one item, pinned to a block: everything the
+ * verdict takes from the chain, and nothing else. No product text, no tap
+ * log. `check_flagged` and `get_lifecycle_history` need only this, so they
+ * call it directly and make no request to the API server.
  */
-export async function buildVerdict(rawTokenId: unknown): Promise<VerdictResult> {
+export type RecordResult =
+  | {
+      ok: true;
+      tokenId: bigint;
+      pinned: PinnedBlock;
+      asset: Awaited<ReturnType<typeof getAsset>>;
+      /** The tag the registry has bound to the item, or null. Not published: only whether there is one. */
+      tagHash: `0x${string}` | null;
+      chipBound: boolean;
+      /** Released or owned, AND a tag is bound. See `authentic` below. */
+      authentic: boolean;
+      state: string;
+      chainRef: ChainRef;
+    }
+  | { ok: false; status: number; code: VerdictErrorCode; message: string };
+
+export async function readRecord(rawTokenId: unknown): Promise<RecordResult> {
   const tokenId = parseTokenId(rawTokenId);
   if (tokenId === null) {
     return {
@@ -342,29 +462,118 @@ export async function buildVerdict(rawTokenId: unknown): Promise<VerdictResult> 
     };
   }
 
+  const chipBound = read.tagHash !== null;
   return {
     ok: true,
+    tokenId,
     pinned: read.pinned,
+    asset: read.asset,
+    tagHash: read.tagHash,
+    chipBound,
+    // Released for sale or owned (ACTIVATED, CLAIMED), shared with the tap
+    // path via isAuthenticState so the two can never disagree about which
+    // states count, AND a tag bound. The registry binds a tag before it lets
+    // an item be released, so today the second half is always true when the
+    // first is. It is asked anyway: an item with no tag must never read as
+    // authentic here, whatever a later contract allows (default deny).
+    authentic: isAuthenticState(read.asset.state) && chipBound,
+    state: STATES[read.asset.state]?.label ?? "UNKNOWN",
+    chainRef: {
+      chain_id: CHAIN_ID,
+      contract: CONTRACT_ADDRESS,
+      token_id: tokenId.toString(),
+      block_number: Number(read.pinned.number),
+      block_hash: read.pinned.hash,
+    },
+  };
+}
+
+/** What a test may replace: the clock. */
+export interface VerdictDeps {
+  now?: () => Date;
+}
+
+/**
+ * The tap time as the answer gives it: seconds in steps of a minute, or null.
+ * `readable` is false when the tap log gave no usable answer: that is not the
+ * same as "no tap", and the answer is then given a short cache life.
+ */
+function tapAge(lastTap: LastTap, now: Date): { seconds: number | null; readable: boolean } {
+  if (lastTap.kind === "unavailable") return { seconds: null, readable: false };
+  if (lastTap.kind === "never") return { seconds: null, readable: true };
+  const aheadMs = lastTap.at.getTime() - now.getTime();
+  // A time well in the future is not a time: treat the read as failed rather
+  // than report "tapped just now".
+  if (aheadMs > MAX_CLOCK_SKEW_MS) return { seconds: null, readable: false };
+  const seconds = Math.max(0, Math.floor(-aheadMs / 1000));
+  return { seconds: seconds - (seconds % TAP_AGE_STEP_SECONDS), readable: true };
+}
+
+/**
+ * THE verdict builder. Both public doors call this and neither adds a field.
+ *
+ * An `authentic: true` here is a claim about the registry's record ONLY: the
+ * item is released for sale or owned, and a tag is bound to it. It is not
+ * evidence that anyone held the product. `physical_verification` reports that
+ * a new tap link of the item's tag was opened, and how long ago, from TAG IT's
+ * own tap log; it is a report of a past tap, not a tap, and the tag may have
+ * been read earlier than its link was opened. Physical presence NOW requires a
+ * tap (/api/verify, gated on an NTAG 424 DNA SUN cryptogram that no software
+ * can manufacture); there is no remote substitute, by construction, and no MCP
+ * tool will ever be one.
+ */
+export async function buildVerdict(
+  rawTokenId: unknown,
+  deps: VerdictDeps = {},
+): Promise<VerdictResult> {
+  const record = await readRecord(rawTokenId);
+  if (!record.ok) return record;
+  const { tokenId } = record;
+
+  // The product record and the tap time, side by side. The tap log is only
+  // asked about when a tag is bound, and it is asked about THAT tag: an item
+  // without a tag cannot have been tapped. Neither read can fail the verdict.
+  const [untrusted, lastTap] = await Promise.all([
+    untrustedEnvelope(tokenId),
+    record.tagHash !== null
+      ? fetchLastTap(tokenId.toString(), record.tagHash)
+      : Promise.resolve<LastTap>({ kind: "never" }),
+  ]);
+
+  const now = (deps.now ?? (() => new Date()))();
+  const tap = tapAge(lastTap, now);
+  // An answer that could not read the tap log is not kept: see VERDICT_DEGRADED_SECONDS.
+  const cache: VerdictCache = tap.readable
+    ? { freshSeconds: VERDICT_FRESH_SECONDS, staleSeconds: VERDICT_STALE_SECONDS }
+    : { freshSeconds: VERDICT_DEGRADED_SECONDS, staleSeconds: 0 };
+
+  return {
+    ok: true,
+    pinned: record.pinned,
+    cache,
     body: {
       version: API_VERSION,
       token_id: tokenId.toString(),
-      // Lifecycle states 1-4 (MINTED..CLAIMED). Shared with the tap path via
-      // isAuthenticState so the two can never disagree about what counts.
-      authentic: isAuthenticState(read.asset.state),
-      state: STATES[read.asset.state]?.label ?? "UNKNOWN",
-      state_code: read.asset.state,
+      authentic: record.authentic,
+      record_status: recordStatusOf(record.asset.state),
+      physical_verification: physicalStatusOf({
+        chipBound: record.chipBound,
+        lastTapAgeSeconds: tap.seconds,
+      }),
+      chip_bound: record.chipBound,
+      last_verified_age_seconds: record.chipBound ? tap.seconds : null,
+      state: record.state,
+      state_code: record.asset.state,
       // The FSM state, not the contract's separate `flags` byte (reserved and
       // unused today). FLAGGED means an open lost/stolen/recall investigation.
-      flagged: read.asset.state === STATE_FLAGGED,
-      owner_commitment: addressCommitment(tokenId, read.asset.owner),
-      chainRef: {
-        chain_id: CHAIN_ID,
-        contract: CONTRACT_ADDRESS,
-        token_id: tokenId.toString(),
-        block_number: Number(read.pinned.number),
-        block_hash: read.pinned.hash,
-      },
-      untrusted: await untrustedEnvelope(tokenId),
+      flagged: record.asset.state === STATE_FLAGGED,
+      owner_commitment: addressCommitment(tokenId, record.asset.owner),
+      chainRef: record.chainRef,
+      issued_at: now.toISOString(),
+      expires_at: new Date(
+        now.getTime() + (cache.freshSeconds + cache.staleSeconds) * 1000,
+      ).toISOString(),
+      untrusted,
       network: NETWORK,
       audit_status: AUDIT_STATUS,
       production_ready: PRODUCTION_READY,
