@@ -24,6 +24,7 @@ import { uidToTagHash } from "./contract";
 import { getAsset, getMetadataHash, getTokenByTag } from "./contract.server";
 import { openTapLink, type TapLinkUse } from "./tap-link";
 import type { TapSpan, TapTimer } from "./tap-timing";
+import { isReleasedState } from "./verdict-status";
 
 export interface AssetState {
   owner: string;
@@ -211,7 +212,15 @@ export function formatUid(uidHex: string): string {
   return (uidHex.match(/.{1,2}/g) ?? []).join(":");
 }
 
-/** A product is considered authentic in lifecycle states MINTED..CLAIMED (1–4). */
+/**
+ * A product counts as authentic only when it is released for sale or owned
+ * (ACTIVATED, CLAIMED): the states the tap page shows as verified.
+ *
+ * Until RESET-19 this was MINTED..CLAIMED (1–4), so an item that was only
+ * minted or bound read `authentic` / `verified` on the JSON routes while the
+ * page said "Not released" (SEC-RESET-002 finding F3). One rule now, kept in
+ * lib/verdict-status.ts; this name stays for the callers that already use it.
+ */
 export function isAuthenticState(state: number): boolean {
-  return state >= 1 && state <= 4;
+  return isReleasedState(state);
 }

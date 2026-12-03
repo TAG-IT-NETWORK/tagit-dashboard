@@ -202,7 +202,24 @@ const TOP_LEVEL_FIELDS = [
   "network",
   "audit_status",
   "production_ready",
+  // RESET-19: the two halves of the verdict, the tag, the last real tap, and
+  // when the answer was made and expires.
+  "record_status",
+  "physical_verification",
+  "chip_bound",
+  "last_verified_age_seconds",
+  "issued_at",
+  "expires_at",
 ];
+
+const VERDICT_WORDS = ["verified", "failed", "unknown", "stale"];
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+/** The physical half must follow from the two facts beside it. */
+function expectedPhysical(chipBound: boolean, age: number | null): string {
+  if (!chipBound || age === null) return "unknown";
+  return age <= 86_400 ? "verified" : "stale";
+}
 
 const SUPPLIER_FIELDS = ["name", "brand", "description", "sku", "origin", "size", "image"];
 
@@ -229,11 +246,50 @@ async function testHappyPath(): Promise<void> {
     Object.keys(r.json),
   );
 
-  eq(r.json.version, "1", "version");
+  eq(r.json.version, "2", "version (2 since `authentic` means released or owned)");
   eq(r.json.token_id, "50", "token_id is a string");
   eq(r.json.state, "CLAIMED", "state name");
   eq(r.json.state_code, 4, "state_code");
   eq(r.json.authentic, true, "authentic");
+
+  section("GET /api/asset/50 — the two halves of the verdict (RESET-19)");
+  eq(r.json.record_status, "verified", "record_status for an owned item");
+  eq(r.json.chip_bound, true, "chip_bound: an owned item has a tag");
+  ok(
+    VERDICT_WORDS.includes(r.json.physical_verification),
+    "physical_verification is one of the four words",
+    r.json.physical_verification,
+  );
+  const age = r.json.last_verified_age_seconds;
+  ok(
+    age === null || (Number.isInteger(age) && age >= 0 && age % 60 === 0),
+    "last_verified_age_seconds is null or seconds in steps of a minute",
+    age,
+  );
+  eq(
+    r.json.physical_verification,
+    expectedPhysical(r.json.chip_bound, age),
+    "physical_verification follows from chip_bound and the age",
+  );
+  ok(ISO_TIME.test(r.json.issued_at ?? ""), "issued_at is an ISO time", r.json.issued_at);
+  ok(ISO_TIME.test(r.json.expires_at ?? ""), "expires_at is an ISO time", r.json.expires_at);
+  const lifetimeMs = Date.parse(r.json.expires_at) - Date.parse(r.json.issued_at);
+  ok(
+    lifetimeMs === 360_000 || (lifetimeMs === 5_000 && age === null),
+    "expires six minutes after it was issued (five seconds only when the tap log could not be read)",
+    lifetimeMs,
+  );
+  const cacheControl = r.headers.get("cache-control") ?? "";
+  ok(
+    lifetimeMs === 360_000
+      ? /s-maxage=60, stale-while-revalidate=300/.test(cacheControl)
+      : cacheControl === "public, s-maxage=5",
+    "the cache header allows exactly the lifetime the body states",
+    cacheControl,
+  );
+  for (const word of ["device", "country", "region", "city", "location", "visitor"]) {
+    ok(!r.text.toLowerCase().includes(`"${word}`), `no key about ${word}`);
+  }
   eq(r.json.flagged, false, "flagged");
   eq(r.json.network, "base-sepolia", "network");
   eq(r.json.audit_status, "unaudited", "audit_status");
@@ -302,8 +358,8 @@ async function testHappyPath(): Promise<void> {
     r.headers.get("content-type"),
   );
   ok(
-    /s-maxage=60/.test(r.headers.get("cache-control") ?? ""),
-    "verdict is shared-cacheable for 60s",
+    /s-maxage=(60|5)\b/.test(r.headers.get("cache-control") ?? ""),
+    "verdict is shared-cacheable (60s, or 5s when the tap log could not be read)",
     r.headers.get("cache-control"),
   );
 }
@@ -314,13 +370,19 @@ async function testOtherStates(): Promise<void> {
   eq(minted.status, 200, "token 18 status");
   eq(minted.json.state, "MINTED", "token 18 state");
   eq(minted.json.state_code, 1, "token 18 state_code");
-  eq(minted.json.authentic, true, "token 18 authentic (MINTED is in 1..4)");
+  eq(minted.json.authentic, false, "token 18 authentic=false (MINTED is not released)");
+  eq(minted.json.record_status, "unknown", "token 18 record_status");
+  eq(minted.json.chip_bound, false, "token 18 has no tag bound");
+  eq(minted.json.physical_verification, "unknown", "token 18 is not a physically verified item");
+  eq(minted.json.last_verified_age_seconds, null, "token 18 has no tap age");
 
   const recycled = await get("/api/asset/1");
   eq(recycled.status, 200, "token 1 status");
   eq(recycled.json.state, "RECYCLED", "token 1 state");
   eq(recycled.json.state_code, 6, "token 1 state_code");
-  eq(recycled.json.authentic, false, "token 1 authentic=false (RECYCLED is outside 1..4)");
+  eq(recycled.json.authentic, false, "token 1 authentic=false (RECYCLED is not released)");
+  eq(recycled.json.record_status, "failed", "token 1 record_status");
+  eq(recycled.json.chip_bound, true, "token 1 keeps its tag in the registry");
   eq(recycled.json.flagged, false, "token 1 flagged=false");
 
   section("token id normalisation");
@@ -334,7 +396,7 @@ async function testTypedErrors(): Promise<void> {
   const missing = await get("/api/asset/999999999");
   eq(missing.status, 404, "unknown token status");
   eq(missing.json?.error?.code, "ASSET_NOT_FOUND", "unknown token code");
-  eq(missing.json?.version, "1", "errors carry version");
+  eq(missing.json?.version, "2", "errors carry version");
   ok(typeof missing.json?.error?.message === "string", "error has a message");
   ok(
     (missing.headers.get("content-type") ?? "").startsWith("application/json"),

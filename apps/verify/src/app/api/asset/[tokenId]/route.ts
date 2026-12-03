@@ -22,9 +22,13 @@
  *     security and costs us every automated consumer. So: no key, no wallet, no
  *     signup, no payment, CORS-open, cacheable. That is THIS route.
  *
- * An `authentic: true` here is a claim about lifecycle state ONLY. It is not
- * evidence that anyone held the product. A caller that needs physical presence
- * must go through a tap; there is no remote substitute, by construction.
+ * An `authentic: true` here is a claim about lifecycle state ONLY: the item is
+ * released for sale or owned. It is not evidence that anyone held the product.
+ * Since RESET-19 the answer is in two parts, `record_status` and
+ * `physical_verification`, with `chip_bound` and the age of the last real tap
+ * beside them: a report of a past tap, never a tap. A caller that needs
+ * physical presence now must go through a tap; there is no remote substitute,
+ * by construction.
  *
  * WHERE THE BODY COMES FROM — AND WHY NOT FROM HERE
  * ────────────────────────────────────────────────
@@ -57,8 +61,8 @@
  * counterfeit, and it has a TestFlight build imminent. The typed-error scheme
  * below applies to this route only.
  */
-import { CHAIN_READ_TTL_SECONDS, neverCacheControl } from "@/lib/cache";
-import { API_VERSION, buildVerdict, type VerdictErrorCode } from "@/lib/verdict";
+import { neverCacheControl } from "@/lib/cache";
+import { API_VERSION, buildVerdict, type VerdictCache, type VerdictErrorCode } from "@/lib/verdict";
 
 /**
  * Rendered per request. The shared-cache TTL is asserted by the explicit
@@ -82,8 +86,16 @@ const CORS_HEADERS = {
 
 /** 60s of staleness on a human-paced lifecycle transition is invisible, and it
  *  collapses a crawl/agent burst on one token into a single RPC read per TTL.
- *  See src/lib/cache.ts for why this is safe here and forbidden on tap routes. */
-const VERDICT_CACHE_CONTROL = `public, s-maxage=${CHAIN_READ_TTL_SECONDS}, stale-while-revalidate=${CHAIN_READ_TTL_SECONDS * 5}`;
+ *  See src/lib/cache.ts for why this is safe here and forbidden on tap routes.
+ *
+ *  The numbers come from the verdict itself (lib/verdict.ts), where the body's
+ *  `expires_at` is worked out from the same pair, so the header and the body
+ *  always agree. An answer whose tap time could not be read comes back with a
+ *  life of a few seconds and no stale window: it must not be kept. */
+function verdictCacheControl(cache: VerdictCache): string {
+  const stale = cache.staleSeconds > 0 ? `, stale-while-revalidate=${cache.staleSeconds}` : "";
+  return `public, s-maxage=${cache.freshSeconds}${stale}`;
+}
 
 function jsonResponse(body: unknown, status: number, cacheControl: string): Response {
   return new Response(JSON.stringify(body), {
@@ -118,7 +130,7 @@ export async function GET(
 ): Promise<Response> {
   const verdict = await buildVerdict((await params).tokenId);
   if (!verdict.ok) return errorResponse(verdict.status, verdict.code, verdict.message);
-  return jsonResponse(verdict.body, 200, VERDICT_CACHE_CONTROL);
+  return jsonResponse(verdict.body, 200, verdictCacheControl(verdict.cache));
 }
 
 /** Preflight for browser callers. Same open policy as the GET. */

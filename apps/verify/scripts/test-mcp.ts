@@ -400,8 +400,10 @@ async function testFraming(port: number): Promise<void> {
  * route against the live MCP tool, key for key.
  *
  * chainRef.block_number / block_hash are excluded because the two reads pin to
- * the chain head at slightly different moments; every other field must match
- * exactly, INCLUDING the untrusted envelope and the owner commitment.
+ * the chain head at slightly different moments, and so are the three fields
+ * that carry the moment of the answer (issued_at, expires_at and the tap age
+ * counted from it); every other field must match exactly, INCLUDING the
+ * untrusted envelope, the owner commitment and both halves of the verdict.
  */
 async function testVerdictParity(port: number): Promise<void> {
   section("verify_asset — byte-identical to GET /api/asset/{tokenId}");
@@ -421,10 +423,20 @@ async function testVerdictParity(port: number): Promise<void> {
   );
 
   const volatile = new Set(["block_number", "block_hash"]);
+  const moment = new Set(["issued_at", "expires_at", "last_verified_age_seconds"]);
   const strip = (o: any) => ({
-    ...o,
+    ...Object.fromEntries(Object.entries(o).filter(([k]) => !moment.has(k))),
     chainRef: Object.fromEntries(Object.entries(o.chainRef).filter(([k]) => !volatile.has(k))),
   });
+  const ages = [httpBody.last_verified_age_seconds, mcpBody.last_verified_age_seconds];
+  ok(
+    (ages[0] === null && ages[1] === null) ||
+      (typeof ages[0] === "number" &&
+        typeof ages[1] === "number" &&
+        Math.abs(ages[0] - ages[1]) < 600),
+    "both doors report the same last real tap (ages within the cache lifetime of each other)",
+    ages,
+  );
   eq(
     JSON.stringify(strip(mcpBody)),
     JSON.stringify(strip(httpBody)),

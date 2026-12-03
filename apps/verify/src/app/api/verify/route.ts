@@ -24,6 +24,28 @@
  * opened. A used link is never `verified`, so a build of the app that does not
  * know the field still shows it as not verified, with `reason` as the text.
  *
+ * `verified` (RESET-19, SEC-RESET-002 finding F3) is true only for a tap that
+ * passed AND an item that is released for sale or owned (ACTIVATED, CLAIMED),
+ * which is what the tap page shows as verified. Before, an item that was only
+ * minted or bound answered `verified: true` here while the page said "Not
+ * released". Every answer except the two that never reach a tag (bad params,
+ * not configured) also carries the two halves of the verdict, each one of
+ * verified | failed | unknown | stale (lib/verdict-status.ts):
+ *
+ *   recordStatus           what the registry says about the item's record
+ *   physicalVerification   what this tap showed about the tag
+ *
+ *                       recordStatus   physicalVerification
+ *   resolved            by the state   verified  (the tag's code passed, the link is the newest)
+ *   link used           unknown        stale     (a real tag, an old link)
+ *   counterfeit         unknown        failed    (the tag's code is wrong)
+ *   authentic-unbound   unknown        unknown   (a real tag, but no item to say anything about)
+ *   lookup failed       unknown        unknown
+ *   link unchecked      unknown        unknown
+ *
+ * The app does not need them: it words its screen from the state. They are for
+ * a program that wants the same two words the public item answer gives.
+ *
  * Product fields come only from the item's own record: `picc` and `cmac` are
  * the only query parameters this route reads.
  *
@@ -41,8 +63,16 @@ import { tapContextOf } from "@/lib/tap-context";
 import { tapCountryOf } from "@/lib/tap-country";
 import { tapDeviceOf } from "@/lib/tap-device";
 import { createTapTimer, logTap } from "@/lib/tap-timing";
+import { recordStatusOf, type VerdictStatus } from "@/lib/verdict-status";
 
 export const dynamic = "force-dynamic";
+
+/** The two halves of the verdict, as this route names them. */
+function halves(recordStatus: VerdictStatus, physicalVerification: VerdictStatus) {
+  return { recordStatus, physicalVerification };
+}
+/** Nothing can be said about the item or the tag. */
+const NOTHING_KNOWN = halves("unknown", "unknown");
 
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 
@@ -90,7 +120,8 @@ export async function GET(req: Request) {
         503,
       );
     case "counterfeit":
-      return reply({ verified: false, reason: res.reason, chain });
+      // The tag's code is wrong: the physical check failed. No item was found.
+      return reply({ verified: false, reason: res.reason, chain, ...halves("unknown", "failed") });
     case "authentic-unbound":
       return reply({
         verified: false,
@@ -99,10 +130,19 @@ export async function GET(req: Request) {
         tapCounter: res.counter,
         reason: "Chip authentic but not yet bound on-chain",
         chain,
+        // A real tag, but there is no item to verify.
+        ...NOTHING_KNOWN,
       });
     case "lookup-failed":
       return reply(
-        { verified: false, error: res.reason, uid: res.uid, tapCounter: res.counter, chain },
+        {
+          verified: false,
+          error: res.reason,
+          uid: res.uid,
+          tapCounter: res.counter,
+          chain,
+          ...NOTHING_KNOWN,
+        },
         502,
       );
     case "link-used":
@@ -115,6 +155,8 @@ export async function GET(req: Request) {
         reason: `${TAP_STATES.linkUsed.headline}. ${TAP_STATES.linkUsed.line}.`,
         tapLink: "used",
         chain,
+        // A real tag and an old link: nothing is said about the item.
+        ...halves("unknown", "stale"),
       });
     case "link-unchecked":
       // The one-time store did not answer: nothing may be said about the product.
@@ -125,6 +167,7 @@ export async function GET(req: Request) {
           uid: res.uid,
           tapCounter: res.counter,
           chain,
+          ...NOTHING_KNOWN,
         },
         503,
       );
@@ -157,6 +200,9 @@ export async function GET(req: Request) {
         metadataHash: res.metadataHash,
         chain,
         tapLink: res.link.kind,
+        // The tag's code passed and this link is the tag's newest: the
+        // physical half is verified. The record half is the item's state.
+        ...halves(recordStatusOf(res.asset.state), "verified"),
       });
     }
     default: {
