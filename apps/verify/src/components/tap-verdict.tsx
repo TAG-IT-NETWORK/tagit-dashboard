@@ -75,6 +75,7 @@ export async function TapVerdict({
   route,
   retryHref,
   tap,
+  serviceNotice = false,
   extra,
 }: {
   run: TapRun<TapLookups>;
@@ -84,6 +85,8 @@ export async function TapVerdict({
   retryHref: string;
   /** The tap link this page was opened with: what an after-sale button posts back. */
   tap?: { picc: string; cmac: string; path: string };
+  /** The shopper was sent back here because a button could not be followed. */
+  serviceNotice?: boolean;
   /**
    * Route-specific technical rows and links (the GS1 route adds its own). The
    * links are built once the record number is known; it is null when the tap
@@ -142,6 +145,7 @@ export async function TapVerdict({
       missingDetails={model.missingDetails}
       repeat={model.repeat}
       retryHref={retryHref}
+      serviceNotice={serviceNotice}
       progress={model.progress}
       timing={timer.header()}
       slots={

@@ -59,7 +59,10 @@ describe("the after-sale buttons", () => {
       const opening = /^<form\b[^>]*>/.exec(form)![0];
       expect(opening).toContain('method="post"');
       expect(opening).toContain('action="/api/after-sale"');
-      expect(opening).toContain('rel="noopener noreferrer"');
+      // No rel="noreferrer": with it a browser posts `Origin: null`, and this
+      // server could not tell its own page from a stranger's.
+      expect(opening).not.toContain("noreferrer");
+      expect(opening).not.toMatch(/\brel=/);
       const fields = [
         ...form.matchAll(/<input type="hidden" name="([a-z]+)" value="([^"]*)"/g),
       ].map((m) => [m[1], m[2]]);

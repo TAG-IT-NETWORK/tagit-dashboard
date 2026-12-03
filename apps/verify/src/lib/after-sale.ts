@@ -2,6 +2,10 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
+import { uidToTagHash } from "./contract";
+import { getAsset, getTokenByTag } from "./contract.server";
+import { getMasterKey } from "./resolve";
+import { verifySunUrl } from "./sdm";
 import { isTapDeviceId, tapDeviceCookieName } from "./tap-device-cookie";
 
 /**
@@ -28,8 +32,13 @@ const SERVICES_URL = process.env.SERVICES_URL || "https://api.tagit.network";
 export const OFFER_TIMEOUT_MS = 2_500;
 export const HANDOFF_TIMEOUT_MS = 8_000;
 
-/** A press every few seconds is a person. More is not. */
-export const AFTER_SALE_RATE_LIMIT = 20;
+/**
+ * A press every few seconds is a person; more is not. Counted per network
+ * address, and a shop's Wi-Fi is one address for everybody in it, so the
+ * number is generous. What really bounds this route is that every press needs
+ * a live tap opened by the same phone.
+ */
+export const AFTER_SALE_RATE_LIMIT = 60;
 export const AFTER_SALE_RATE_WINDOW_SECONDS = 600;
 
 export const SERVICE_ACTIONS = ["return", "warranty", "repair"] as const;
@@ -180,26 +189,34 @@ export async function openHandoff(request: HandoffRequest): Promise<HandoffAnswe
 }
 
 /**
- * Did this POST come from one of our own pages? The browser says so in
- * `Origin`; a form posted from another site names that site there. With no
- * `Origin` at all, only a browser's own word that the request is same-origin
- * counts. Anything else is no.
+ * Did this POST come from one of our own pages?
+ *
+ * The browser says where a form was posted from in `Origin`: scheme and host.
+ * A form on another site names that site there. But a browser that has been
+ * told to send no referrer writes the word `null` instead (a privacy setting,
+ * an extension, a `noreferrer` form), and some send no `Origin` at all. For
+ * those, the browser's own `Sec-Fetch-Site: same-origin` is the only thing
+ * that counts: a page cannot set that header, and another site's post never
+ * carries it. Anything else is no.
  */
 export function fromOwnPage(headers: Pick<Headers, "get">, requestUrl: string): boolean {
-  let own: string;
+  let ownHost: string;
+  let ownScheme: string;
   try {
-    own = (headers.get("x-forwarded-host") ?? headers.get("host") ?? new URL(requestUrl).host)
+    const url = new URL(requestUrl);
+    ownHost = (headers.get("x-forwarded-host") ?? headers.get("host") ?? url.host)
       .trim()
       .toLowerCase();
+    ownScheme = `${(headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "")).trim().toLowerCase()}:`;
   } catch {
     return false;
   }
-  if (own === "") return false;
+  if (ownHost === "") return false;
   const origin = headers.get("origin");
-  if (origin !== null) {
+  if (origin !== null && origin.trim().toLowerCase() !== "null") {
     try {
       const from = new URL(origin);
-      return from.protocol !== "null" && from.host.toLowerCase() === own;
+      return from.protocol === ownScheme && from.host.toLowerCase() === ownHost;
     } catch {
       return false;
     }
@@ -240,6 +257,46 @@ export function isTapValue(value: unknown): value is string {
   return typeof value === "string" && TAP_VALUE.test(value);
 }
 
+export interface CheckedTap {
+  tagHash: string;
+  tokenId: string;
+  counter: number;
+}
+
+/**
+ * Check the tap again before a hand-off: the tag's code, the item the tag
+ * belongs to, and that the item is one the tap page shows as verified
+ * (released or owned). Null for anything else, and for any read that fails.
+ *
+ * It does NOT open the one-time link again. Opening it is what a tap page
+ * does; a press of a button is not a tap, and must not be counted as one or
+ * be able to stand in for one. Whether this is still the newest tap of its
+ * tag, opened by this phone in the last ten minutes, is asked of the link
+ * store by the API server (`openHandoff`), which reads it and writes nothing:
+ * a link that no tap page ever opened is refused there.
+ */
+export async function recheckTap(picc: string, cmac: string): Promise<CheckedTap | null> {
+  try {
+    const key = getMasterKey();
+    if (!key) return null;
+    const read = verifySunUrl(picc, cmac, key);
+    if (!read.valid) return null;
+    const tagHash = uidToTagHash(read.uid);
+    const tokenId = (await getTokenByTag(tagHash)) as bigint;
+    if (tokenId <= 0n) return null;
+    const asset = await getAsset(tokenId);
+    // Released (3) or owned (4): the states the tap page shows as verified.
+    if (asset.state !== 3 && asset.state !== 4) return null;
+    return { tagHash, tokenId: tokenId.toString(), counter: read.counter };
+  } catch {
+    return null;
+  }
+}
+
+/** What a tap page is told when a button could not be followed just now. */
+export const SERVICE_NOTICE_PARAM = "service";
+export const SERVICE_NOTICE_LATER = "later";
+
 /** A product-code tap page: /01/ and path segments of plain characters. */
 const PRODUCT_CODE_PATH = /^\/01\/[A-Za-z0-9%._~-]+(?:\/[A-Za-z0-9%._~-]+)*$/;
 
@@ -251,9 +308,17 @@ const PRODUCT_CODE_PATH = /^\/01\/[A-Za-z0-9%._~-]+(?:\/[A-Za-z0-9%._~-]+)*$/;
  * one of the two, or that would leave this host, falls back to `/sun`, which
  * shows the same tap.
  */
-export function tapPageFor(from: unknown, picc: string, cmac: string, requestUrl: string): string {
+export function tapPageFor(
+  from: unknown,
+  picc: string,
+  cmac: string,
+  requestUrl: string,
+  options: { notice?: boolean } = {},
+): string {
   const own = new URL(requestUrl);
-  const query = `?picc=${encodeURIComponent(picc)}&cmac=${encodeURIComponent(cmac)}`;
+  const query =
+    `?picc=${encodeURIComponent(picc)}&cmac=${encodeURIComponent(cmac)}` +
+    (options.notice ? `&${SERVICE_NOTICE_PARAM}=${SERVICE_NOTICE_LATER}` : "");
   const plain = new URL(`/sun${query}`, own.origin).toString();
   if (typeof from !== "string" || from.length > 300 || !PRODUCT_CODE_PATH.test(from)) return plain;
   let back: URL;

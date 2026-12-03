@@ -14,6 +14,10 @@ import { ActionButton } from "./consumer";
  * holds no address: the page never learns where a button leads until this
  * server has checked the tap again.
  *
+ * The form has NO `rel="noreferrer"`: with it a browser posts `Origin: null`,
+ * and this server could not tell its own page from a stranger's. No referrer
+ * reaches the brand anyway: the redirect that follows says `no-referrer`.
+ *
  * A button shows only for an action the brand has an address for. With none,
  * this renders nothing at all.
  */
@@ -35,13 +39,7 @@ export async function AfterSaleButtons({
   return (
     <div className="flex flex-col gap-2" data-after-sale="">
       {shown.map((action) => (
-        <form
-          key={action}
-          method="post"
-          action="/api/after-sale"
-          rel="noopener noreferrer"
-          data-action={action}
-        >
+        <form key={action} method="post" action="/api/after-sale" data-action={action}>
           <input type="hidden" name="action" value={action} />
           <input type="hidden" name="picc" value={picc} />
           <input type="hidden" name="cmac" value={cmac} />

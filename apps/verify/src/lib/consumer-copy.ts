@@ -362,6 +362,8 @@ export const COPY = {
       shop: "Shop again",
     },
     opens: "These open the brand's own site.",
+    /** A button was pressed and could not be followed. The tap itself is fine. */
+    later: "That didn't open just now. Try again in a moment, or ask the brand directly.",
     direct: "For a return, warranty help or a repair you can always ask the brand directly.",
   },
 

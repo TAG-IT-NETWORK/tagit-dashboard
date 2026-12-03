@@ -17,6 +17,7 @@ import { Suspense } from "react";
 import { Checking } from "@/components/checking";
 import { TapResult } from "@/components/tap-result";
 import { TapVerdict } from "@/components/tap-verdict";
+import { SERVICE_NOTICE_LATER } from "@/lib/after-sale";
 import { COPY } from "@/lib/consumer-copy";
 import { tapContextOf } from "@/lib/tap-context";
 import { tapCountryOf } from "@/lib/tap-country";
@@ -31,11 +32,11 @@ export const dynamic = "force-dynamic"; // always re-verify; never cache
 export const metadata: Metadata = { ...COPY.linkPreview };
 
 interface SunPageProps {
-  searchParams: Promise<{ picc?: string; cmac?: string }>;
+  searchParams: Promise<{ picc?: string; cmac?: string; service?: string }>;
 }
 
 export default async function SunVerifyPage({ searchParams }: SunPageProps) {
-  const { picc, cmac } = await searchParams;
+  const { picc, cmac, service } = await searchParams;
 
   // No tap in the address: there is nothing to check, so no checking frame.
   if (!picc || !cmac) {
@@ -67,7 +68,13 @@ export default async function SunVerifyPage({ searchParams }: SunPageProps) {
     <Suspense
       fallback={<Checking tagRead={run.tagRead} secondTick={run.secondTick} retryHref={again} />}
     >
-      <TapVerdict run={run} route="/sun" retryHref={again} tap={{ picc, cmac, path: "/sun" }} />
+      <TapVerdict
+        run={run}
+        route="/sun"
+        retryHref={again}
+        tap={{ picc, cmac, path: "/sun" }}
+        serviceNotice={service === SERVICE_NOTICE_LATER}
+      />
     </Suspense>
   );
 }

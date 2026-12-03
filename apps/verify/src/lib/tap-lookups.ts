@@ -23,8 +23,8 @@ export interface TapLookups {
   product: Promise<AssetLookup>;
   ratings: Promise<RatingsView | null>;
   /**
-   * What the item's brand offers after a sale (RESET-13, RESET-20). Started
-   * beside the product read and never rejects: any doubt is "nothing".
+   * What the item's brand offers after a sale (RESET-13, RESET-20). Asked
+   * for last, after ratings, and never rejects: any doubt is "nothing".
    */
   afterSale: Promise<Offered>;
 }
@@ -52,8 +52,11 @@ export function startTapLookups(
   const product = timer.time("product", () => sources.fetchAsset(tokenId));
   const loadRatings = () => sources.fetchRatings(tokenId);
   const ratings = product.then(loadRatings, loadRatings).catch(() => null);
-  const afterSale = (
-    sources.fetchOffered ? sources.fetchOffered(tokenId) : Promise.resolve(NOTHING_OFFERED)
-  ).catch(() => NOTHING_OFFERED);
+  // Last in the line, after ratings, for the reason at the top of this file:
+  // a request sent beside another can land on a cold copy of the services
+  // function, and the one that waits must never be the record.
+  const loadOffered = () =>
+    sources.fetchOffered ? sources.fetchOffered(tokenId) : Promise.resolve(NOTHING_OFFERED);
+  const afterSale = ratings.then(loadOffered, loadOffered).catch(() => NOTHING_OFFERED);
   return { product, ratings, afterSale };
 }

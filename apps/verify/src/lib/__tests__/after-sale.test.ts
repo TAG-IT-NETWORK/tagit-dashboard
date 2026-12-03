@@ -187,14 +187,14 @@ describe("handing a shopper over", () => {
 });
 
 describe("a post from one of our own pages", () => {
-  it("is one whose Origin is this host", () => {
+  it("is one whose Origin is this host, over the same scheme", () => {
     expect(fromOwnPage(headers({ origin: "https://verify.tagit.network" }), OWN)).toBe(true);
   });
 
   it.each([
     ["another site", { origin: "https://evil.example" }],
     ["a lookalike host", { origin: "https://verify.tagit.network.evil.example" }],
-    ["a sandboxed page", { origin: "null" }],
+    ["this host over plain http", { origin: "http://verify.tagit.network" }],
     ["an Origin that is not an address", { origin: "verify.tagit.network" }],
     [
       "another site that claims to be same-origin",
@@ -203,6 +203,9 @@ describe("a post from one of our own pages", () => {
     ["no Origin and a cross-site mark", { "sec-fetch-site": "cross-site" }],
     ["no Origin and a same-site mark", { "sec-fetch-site": "same-site" }],
     ["no Origin and no mark at all", {}],
+    ["the word null and a cross-site mark", { origin: "null", "sec-fetch-site": "cross-site" }],
+    ["the word null and a same-site mark", { origin: "null", "sec-fetch-site": "same-site" }],
+    ["the word null and no mark at all", { origin: "null" }],
   ])("is not one from %s", (_what, init) => {
     expect(fromOwnPage(headers(init as Record<string, string>), OWN)).toBe(false);
   });
@@ -211,10 +214,20 @@ describe("a post from one of our own pages", () => {
     expect(fromOwnPage(headers({ "sec-fetch-site": "same-origin" }), OWN)).toBe(true);
   });
 
-  it("judges against the host the shopper used, behind a proxy too", () => {
+  it("the word null, which a browser sends when told to send no referrer, counts as no Origin", () => {
+    expect(fromOwnPage(headers({ origin: "null", "sec-fetch-site": "same-origin" }), OWN)).toBe(
+      true,
+    );
+    expect(fromOwnPage(headers({ origin: "NULL", "sec-fetch-site": "same-origin" }), OWN)).toBe(
+      true,
+    );
+  });
+
+  it("judges against the host and scheme the shopper used, behind a proxy too", () => {
     const init = {
       origin: "https://verify.tagit.network",
       "x-forwarded-host": "verify.tagit.network",
+      "x-forwarded-proto": "https",
     };
     expect(fromOwnPage(headers(init), "http://10.0.0.5:3000/api/after-sale")).toBe(true);
     expect(fromOwnPage(headers({ origin: "https://10.0.0.5:3000" }), OWN)).toBe(false);
@@ -286,6 +299,13 @@ describe("the tap page a shopper is sent back to", () => {
     "/01/" + "a".repeat(400),
   ])("is the plain tap page for a path that is not what it seems: %j", (from) => {
     expect(back(from)).toBe(SUN);
+  });
+
+  it("can carry the word that tells the page a button did not open, and nothing else", () => {
+    expect(tapPageFor("/sun", PICC, CMAC, OWN, { notice: true })).toBe(`${SUN}&service=later`);
+    expect(tapPageFor("/01/1/21/2", PICC, CMAC, OWN, { notice: true })).toBe(
+      `https://verify.tagit.network/01/1/21/2?picc=${PICC}&cmac=${CMAC}&service=later`,
+    );
   });
 
   it("is on this host even when the request reached us under another name", () => {

@@ -109,6 +109,8 @@ export interface TapResultProps {
   repeat?: { minutesAgo: number };
   /** This same tap again, for "Try again". */
   retryHref?: string;
+  /** A button of the after-sale section was pressed and could not be followed: say so there. */
+  serviceNotice?: boolean;
   /** When set, the checking frame resolves over the page (see <CheckingResolved>). */
   progress?: CheckProgress;
   /** The tap's step durations, for the page's data-tap-timing attribute. */
@@ -264,6 +266,7 @@ export function TapResult({
   missingDetails,
   repeat,
   retryHref,
+  serviceNotice = false,
   progress,
   timing,
   slots = {},
@@ -426,9 +429,16 @@ export function TapResult({
             and always the plain way. Only where the check passed. */}
         {TAP_RESULT_KIND[state] === "verified" && (
           <Section title={COPY.afterSale.title}>
+            {serviceNotice && <Note icon="alert">{COPY.afterSale.later}</Note>}
             {slots.service}
             <Note icon="about">{COPY.afterSale.direct}</Note>
           </Section>
+        )}
+
+        {/* The plain way to the brand is never taken away: said on a reported
+            or retired item too, where no button is offered. */}
+        {TAP_RESULT_KIND[state] === "conflicting" && (
+          <Note icon="about">{COPY.afterSale.direct}</Note>
         )}
 
         {/* A tap that gave no answer is never the end of the road for a return,

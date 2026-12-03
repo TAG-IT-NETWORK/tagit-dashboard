@@ -7,10 +7,9 @@ import {
   isAfterSaleAction,
   isTapValue,
   openHandoff,
+  recheckTap,
   tapPageFor,
 } from "@/lib/after-sale";
-import { uidToTagHash } from "@/lib/contract";
-import { resolveTap } from "@/lib/resolve";
 
 /**
  * POST /api/after-sale — a shopper pressed "Start a return", "Check
@@ -25,19 +24,25 @@ import { resolveTap } from "@/lib/resolve";
  * In order, and it stops at the first no:
  *   1. The POST must come from one of our own pages (`fromOwnPage`), so that
  *      another site cannot start a hand-off for the shopper.
- *   2. The tap is checked AGAIN, exactly as the tap page checked it: the
- *      tag's code, the item it belongs to, and the one-time link store, which
- *      passes only the newest tap of that tag, opened by this phone, at most
- *      ten minutes ago. The phone is the cookie the tap page set (same-site,
- *      so it is not sent with a post from another site).
- *   3. The item must be one the tap page calls verified: released or owned.
- *   4. The API server stores the record and answers with the brand's saved
- *      address. This server looks at it once more (`safeBrandUrl`).
+ *   2. The tag's code is checked AGAIN (`recheckTap`), with the item it
+ *      belongs to, which must be one the tap page calls verified: released or
+ *      owned. The one-time link is NOT opened again here: a press is not a
+ *      tap.
+ *   3. The API server is asked to hand the shopper over. It asks the one-time
+ *      link store, reading only, whether this is still the newest tap of that
+ *      tag, opened by this phone at most ten minutes ago, and only then
+ *      stores the record and answers with the brand's saved address. The
+ *      phone is the cookie the tap page set (same-site, so it is not sent
+ *      with a post from another site). A link no tap page ever opened is
+ *      refused there.
+ *   4. This server looks at the address once more (`safeBrandUrl`).
  *   5. 303 to that address, with `Referrer-Policy: no-referrer`.
  *
- * Any no after step 1 sends the shopper back to their own tap page, which
- * then says what is true now ("This check has expired", most often). No
- * reason is given here and no address is shown.
+ * Any no after step 1 sends the shopper back to their own tap page. A tap
+ * that is over shows as such there ("This check has expired"). When the
+ * button could not be followed for another reason (the brand has no such
+ * address any more, our side failed, too many presses), the page is told to
+ * say so in a line. No address is ever shown.
  *
  * There is no GET: nothing is created by loading a page, so link previews
  * and crawlers cannot create or use up anything.
@@ -47,9 +52,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const NEVER_CACHED = { "cache-control": "no-store", "referrer-policy": "no-referrer" } as const;
-
-/** Released (3) or owned (4): the states the tap page shows as verified. */
-const isVerifiedState = (state: number): boolean => state === 3 || state === 4;
 
 function refuse(status: number, extra: Record<string, string> = {}): Response {
   return new Response(null, { status, headers: { ...NEVER_CACHED, ...extra } });
@@ -62,13 +64,6 @@ function seeOther(location: string): Response {
 export async function POST(req: Request): Promise<Response> {
   if (!fromOwnPage(req.headers, req.url)) return refuse(403);
 
-  const decision = await createRateLimitStore().hit(
-    clientKey(req.headers, "after-sale"),
-    AFTER_SALE_RATE_LIMIT,
-    AFTER_SALE_RATE_WINDOW_SECONDS,
-  );
-  if (!decision.allowed) return refuse(429, { "retry-after": String(decision.resetSeconds) });
-
   const form = await req.formData().catch(() => null);
   const action = form?.get("action");
   const picc = form?.get("picc");
@@ -77,23 +72,26 @@ export async function POST(req: Request): Promise<Response> {
 
   // Their own tap page, on this host: where every "no" below ends up. The
   // form says which tap page it was on; see tapPageFor for how little of that
-  // is believed.
-  const back = tapPageFor(form?.get("from"), picc, cmac, req.url);
+  // is believed. `later` adds a word for the page to say that the button did
+  // not open; a tap that is simply over needs none, the page says so itself.
+  const from = form?.get("from");
+  const back = tapPageFor(from, picc, cmac, req.url);
+  const later = tapPageFor(from, picc, cmac, req.url, { notice: true });
+
+  const decision = await createRateLimitStore().hit(
+    clientKey(req.headers, "after-sale"),
+    AFTER_SALE_RATE_LIMIT,
+    AFTER_SALE_RATE_WINDOW_SECONDS,
+  );
+  if (!decision.allowed) return seeOther(later);
 
   const device = deviceFromCookie(req.headers, req.url);
   if (device === null) return seeOther(back);
 
-  const tap = await resolveTap(picc, cmac, { device }).catch(() => null);
-  if (!tap || tap.kind !== "resolved" || !isVerifiedState(tap.asset.state)) return seeOther(back);
+  const tap = await recheckTap(picc, cmac);
+  if (tap === null) return seeOther(back);
 
-  const answer = await openHandoff({
-    tagHash: uidToTagHash(tap.uid),
-    tokenId: tap.tokenId.toString(),
-    counter: tap.counter,
-    device,
-    action,
-  });
-  if (answer.kind !== "go") return seeOther(back);
-
-  return seeOther(answer.url);
+  const answer = await openHandoff({ ...tap, device, action });
+  if (answer.kind === "go") return seeOther(answer.url);
+  return seeOther(answer.kind === "tap-again" ? back : later);
 }

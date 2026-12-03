@@ -3,13 +3,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * POST /api/after-sale (RESET-13, RESET-20), per SEC-RESET-002 v0.3 section 3.
- * The tests the review names: a valid tap passes; an edited code, over ten
- * minutes, another phone or a newer tap, and a post from another site fail; an
- * address passed in the request is ignored; no referrer is sent.
+ *
+ * What this server decides is tested here against its real code: who may
+ * post, the tag's code, the item's state, what is sent to the API server and
+ * where the shopper ends up. The tag check's own parts (the code, the
+ * registry) are stand-ins. Whether a tap is still the newest one, opened by
+ * the same phone in the last ten minutes, is decided by the API server and
+ * tested there, against the real link store and a real database; here it is
+ * the API server's answer.
  */
 
-const taps = vi.hoisted(() => ({ resolveTap: vi.fn() }));
-vi.mock("@/lib/resolve", () => taps);
+const tag = vi.hoisted(() => ({ verifySunUrl: vi.fn() }));
+vi.mock("@/lib/sdm", () => tag);
+
+const registry = vi.hoisted(() => ({ getTokenByTag: vi.fn(), getAsset: vi.fn() }));
+vi.mock("@/lib/contract.server", () => registry);
+
+const keys = vi.hoisted(() => ({ getMasterKey: vi.fn() }));
+vi.mock("@/lib/resolve", () => keys);
 
 const limiter = vi.hoisted(() => ({ hit: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({
@@ -29,17 +40,8 @@ const PICC = "00112233445566778899AABBCCDDEEFF";
 const CMAC = "0011223344556677";
 const UID = "04727B8AFF1890";
 const BACK = `${HOST}/sun?picc=${PICC}&cmac=${CMAC}`;
+const LATER = `${BACK}&service=later`;
 const BRAND_PAGE = `https://help.aura.example/returns?tagit_ref=${"ab".repeat(16)}`;
-
-const resolved = (state = 4, link: unknown = { kind: "again", secondsAgo: 40 }) => ({
-  kind: "resolved",
-  uid: UID,
-  counter: 7,
-  tokenId: 65n,
-  asset: { owner: "0x0", timestamp: 0n, state, flags: 0n, reserved: 0n },
-  metadataHash: null,
-  link,
-});
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -63,7 +65,10 @@ function press(
 }
 
 beforeEach(() => {
-  taps.resolveTap.mockReset().mockResolvedValue(resolved());
+  keys.getMasterKey.mockReset().mockReturnValue(Buffer.alloc(16, 1));
+  tag.verifySunUrl.mockReset().mockReturnValue({ valid: true, uid: UID, counter: 7 });
+  registry.getTokenByTag.mockReset().mockResolvedValue(65n);
+  registry.getAsset.mockReset().mockResolvedValue({ state: 4 });
   limiter.hit.mockReset().mockResolvedValue({ allowed: true, resetSeconds: 0 });
   fetchMock = vi.fn(async () => new Response(JSON.stringify({ url: BRAND_PAGE }), { status: 200 }));
   vi.stubGlobal("fetch", fetchMock);
@@ -81,15 +86,14 @@ const sentToApi = () =>
   JSON.parse(fetchMock.mock.calls[0]![1].body as string) as Record<string, unknown>;
 
 describe("a valid tap", () => {
-  it("passes: the tap is checked again, and the shopper is sent to the brand's saved address", async () => {
+  it("passes: the tag's code is checked again, and the shopper is sent to the brand's saved address", async () => {
     const res = await press();
 
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe(BRAND_PAGE);
 
-    // The tap was checked again with the tap link and the phone from the cookie.
-    expect(taps.resolveTap).toHaveBeenCalledWith(PICC, CMAC, { device: DEVICE });
-    // What the API server is told comes from that check, not from the form.
+    expect(tag.verifySunUrl).toHaveBeenCalledWith(PICC, CMAC, expect.anything());
+    // What the API server is told comes from that check and the cookie, not from the form.
     expect(sentToApi()).toEqual({
       tagHash: uidToTagHash(UID),
       tokenId: "65",
@@ -97,6 +101,12 @@ describe("a valid tap", () => {
       device: DEVICE,
       action: "return",
     });
+  });
+
+  it("is one request to the API server, and it does not open the one-time link again", async () => {
+    await press();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/api\/v1\/after-sale\/open$/);
   });
 
   it("sends no referrer and is never cached", async () => {
@@ -113,8 +123,13 @@ describe("a valid tap", () => {
   });
 
   it("passes for a released item as for an owned one", async () => {
-    taps.resolveTap.mockResolvedValue(resolved(3, { kind: "fresh" }));
+    registry.getAsset.mockResolvedValue({ state: 3 });
     expect((await press()).headers.get("location")).toBe(BRAND_PAGE);
+  });
+
+  it("passes when the browser sends no referrer, on its own word that the post is same-origin", async () => {
+    const res = await press({}, { origin: "null", "sec-fetch-site": "same-origin" });
+    expect(res.headers.get("location")).toBe(BRAND_PAGE);
   });
 });
 
@@ -139,8 +154,8 @@ describe("an address passed in the request", () => {
   });
 });
 
-describe("what fails, and where it ends", () => {
-  const back = async (res: Response) => {
+describe("what fails at this server, and where it ends", () => {
+  const backWithoutAsking = async (res: Response) => {
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe(BACK);
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
@@ -148,50 +163,60 @@ describe("what fails, and where it ends", () => {
   };
 
   it("an edited code: back to the tap page, and the API server is not asked", async () => {
-    taps.resolveTap.mockResolvedValue({ kind: "counterfeit", reason: "CMAC mismatch" });
-    await back(await press());
+    tag.verifySunUrl.mockReturnValue({ valid: false, reason: "CMAC mismatch" });
+    await backWithoutAsking(await press());
   });
 
-  it("over ten minutes, another phone, or a newer tap: the link store says used", async () => {
-    taps.resolveTap.mockResolvedValue({ kind: "link-used", uid: UID, counter: 7 });
-    await back(await press());
-  });
-
-  it.each<[string, unknown]>([
-    ["the link store did not answer", { kind: "link-unchecked", uid: UID, counter: 7 }],
-    ["the tag has no item", { kind: "authentic-unbound", uid: UID, counter: 7 }],
+  it.each<[string, () => void]>([
+    ["a tag that belongs to no item", () => registry.getTokenByTag.mockResolvedValue(0n)],
+    ["an item that is only registered", () => registry.getAsset.mockResolvedValue({ state: 1 })],
+    ["an item that is not released yet", () => registry.getAsset.mockResolvedValue({ state: 2 })],
+    ["a reported item", () => registry.getAsset.mockResolvedValue({ state: 5 })],
+    ["a retired item", () => registry.getAsset.mockResolvedValue({ state: 6 })],
     [
-      "the registry could not be read",
-      { kind: "lookup-failed", uid: UID, counter: 7, reason: "x" },
+      "the registry not answering about the tag",
+      () => registry.getTokenByTag.mockRejectedValue(new Error("rpc")),
     ],
-    ["this server has no tag key", { kind: "not-configured" }],
-    ["an item that is not released yet", resolved(2)],
-    ["an item that is only registered", resolved(1)],
-    ["a reported item", resolved(5)],
-    ["a retired item", resolved(6)],
-  ])("%s: back to the tap page", async (_why, resolution) => {
-    taps.resolveTap.mockResolvedValue(resolution);
-    await back(await press());
+    [
+      "the registry not answering about the item",
+      () => registry.getAsset.mockRejectedValue(new Error("rpc")),
+    ],
+    ["this server having no tag key", () => keys.getMasterKey.mockReturnValue(null)],
+    [
+      "the tag check itself throwing",
+      () =>
+        tag.verifySunUrl.mockImplementation(() => {
+          throw new Error("boom");
+        }),
+    ],
+  ])("%s: back to the tap page, and the API server is not asked", async (_why, arrange) => {
+    arrange();
+    await backWithoutAsking(await press());
   });
 
-  it("the check itself failing: back to the tap page", async () => {
-    taps.resolveTap.mockRejectedValue(new Error("boom"));
-    await back(await press());
-  });
-
-  it("no phone cookie: back to the tap page, and the tap is not even checked", async () => {
-    await back(await press({}, { cookie: "" }));
-    expect(taps.resolveTap).not.toHaveBeenCalled();
+  it("no phone cookie: back to the tap page, and the tag is not even checked", async () => {
+    await backWithoutAsking(await press({}, { cookie: "" }));
+    expect(tag.verifySunUrl).not.toHaveBeenCalled();
   });
 
   it("a phone named only in a request header is not a phone", async () => {
-    await back(await press({}, { cookie: "", "x-tap-device": DEVICE_ID }));
-    expect(taps.resolveTap).not.toHaveBeenCalled();
+    await backWithoutAsking(await press({}, { cookie: "", "x-tap-device": DEVICE_ID }));
+    expect(tag.verifySunUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe("what the API server says no to, and where it ends", () => {
+  it("over ten minutes, another phone, a newer tap, or a link no page ever opened: back to the tap page, which says the check is over", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ error: "TAP_WINDOW_CLOSED" }), { status: 409 }),
+    );
+    const res = await press();
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(BACK);
   });
 
   it.each<[string, number, unknown]>([
-    ["the API server says the window is closed", 409, { error: "TAP_WINDOW_CLOSED" }],
-    ["the brand does not offer the action", 404, { error: "AFTER_SALE_NOT_OFFERED" }],
+    ["the brand has no address for the action any more", 404, { error: "AFTER_SALE_NOT_OFFERED" }],
     ["the API server fails", 500, {}],
     [
       "the API server names an address that is not https",
@@ -199,27 +224,38 @@ describe("what fails, and where it ends", () => {
       { url: "http://help.aura.example/" },
     ],
     ["the API server names a script address", 200, { url: "javascript:alert(1)" }],
-  ])("%s: back to the tap page", async (_why, status, body) => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status }));
+  ])(
+    "%s: back to the tap page, told to say the button did not open",
+    async (_why, status, body) => {
+      fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status }));
+      const res = await press();
+      expect(res.status).toBe(303);
+      expect(res.headers.get("location")).toBe(LATER);
+    },
+  );
+
+  it("too many presses from one network: back to the tap page with the same word, not an error page", async () => {
+    limiter.hit.mockResolvedValue({ allowed: false, resetSeconds: 42 });
     const res = await press();
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe(BACK);
+    expect(res.headers.get("location")).toBe(LATER);
+    expect(tag.verifySunUrl).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
 describe("which tap page a no goes back to", () => {
   const GS1 = "/01/09506000134352/21/SN-1";
-  const usedLink = () =>
-    taps.resolveTap.mockResolvedValue({ kind: "link-used", uid: UID, counter: 7 });
+  const editedCode = () => tag.verifySunUrl.mockReturnValue({ valid: false, reason: "x" });
 
   it("the product-code page the shopper was on, with the same tap link", async () => {
-    usedLink();
+    editedCode();
     const res = await press({ from: GS1 });
     expect(res.headers.get("location")).toBe(`${HOST}${GS1}?picc=${PICC}&cmac=${CMAC}`);
   });
 
   it("the plain tap page when the form names it, or names nothing", async () => {
-    usedLink();
+    editedCode();
     expect((await press({ from: "/sun" })).headers.get("location")).toBe(BACK);
     expect((await press()).headers.get("location")).toBe(BACK);
   });
@@ -227,7 +263,7 @@ describe("which tap page a no goes back to", () => {
   it.each([
     "https://evil.example/01/1/21/2",
     "//evil.example/01/1/21/2",
-    "/\\evil.example/01/1",
+    "/\\\\evil.example/01/1",
     "/01/../admin",
     "/01/%2e%2e/admin",
     "/01/1/../../api/buy",
@@ -241,7 +277,7 @@ describe("which tap page a no goes back to", () => {
     "/01/" + "a".repeat(400),
     "",
   ])("never leaves this host or the tap pages, whatever the form says: %j", async (from) => {
-    usedLink();
+    editedCode();
     const location = (await press({ from })).headers.get("location")!;
     const url = new URL(location);
     expect(url.origin).toBe(HOST);
@@ -262,13 +298,22 @@ describe("a post from another site", () => {
   it.each<[string, Record<string, string>]>([
     ["another site", { origin: "https://evil.example" }],
     ["a lookalike host", { origin: "https://verify.tagit.network.evil.example" }],
-    ["a sandboxed page", { origin: "null" }],
+    ["this host over plain http", { origin: "http://verify.tagit.network" }],
+    [
+      "a page that sends no referrer, from another site",
+      { origin: "null", "sec-fetch-site": "cross-site" },
+    ],
+    [
+      "a page that sends no referrer, from a sister site",
+      { origin: "null", "sec-fetch-site": "same-site" },
+    ],
+    ["a page that sends no referrer and no word about where it is", { origin: "null" }],
   ])("from %s is refused before anything is read or checked", async (_what, headers) => {
     const res = await press({}, headers);
     expect(res.status).toBe(403);
     expect(res.headers.get("location")).toBeNull();
     expect(limiter.hit).not.toHaveBeenCalled();
-    expect(taps.resolveTap).not.toHaveBeenCalled();
+    expect(tag.verifySunUrl).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -280,20 +325,13 @@ describe("a request that is not a button press", () => {
     ["a tap link that is not hex", { picc: "../../etc/passwd" }],
     ["a tap code that is not hex", { cmac: "<script>" }],
     ["a tap link far too long", { picc: "A".repeat(400) }],
-  ])("%s is a 400, and nothing is checked", async (_what, fields) => {
+  ])("%s is a 400, and nothing is checked or counted", async (_what, fields) => {
     const res = await press(fields);
     expect(res.status).toBe(400);
     expect(res.headers.get("location")).toBeNull();
-    expect(taps.resolveTap).not.toHaveBeenCalled();
+    expect(limiter.hit).not.toHaveBeenCalled();
+    expect(tag.verifySunUrl).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("too many presses are told to wait", async () => {
-    limiter.hit.mockResolvedValue({ allowed: false, resetSeconds: 42 });
-    const res = await press();
-    expect(res.status).toBe(429);
-    expect(res.headers.get("retry-after")).toBe("42");
-    expect(taps.resolveTap).not.toHaveBeenCalled();
   });
 
   it("nothing is created by loading an address: the route answers POST and nothing else", () => {
