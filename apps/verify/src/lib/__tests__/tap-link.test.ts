@@ -304,3 +304,113 @@ describe("tapLinkStoreState — can this server use the store at all", () => {
     await expect(tapLinkStoreState()).resolves.toEqual({ ready: false, status: null });
   });
 });
+
+describe("RESET-23: with the narrow tap-link key, the raw tap and nothing else", () => {
+  const NARROW = "tap-link-key-for-this-test";
+  const RAW = { picc: "C0B3BC65B478806A87BAAB9C2468168E", cmac: "E5E80B33FDDDE2A8" };
+  let savedNarrow: string | undefined;
+
+  beforeEach(() => {
+    savedNarrow = process.env.TAP_LINK_API_KEY;
+    process.env.TAP_LINK_API_KEY = NARROW;
+  });
+
+  afterEach(() => {
+    if (savedNarrow === undefined) delete process.env.TAP_LINK_API_KEY;
+    else process.env.TAP_LINK_API_KEY = savedNarrow;
+  });
+
+  it("sends the tag's own two values with the narrow key: no tag id, no counter, never the old key", async () => {
+    fetchMock.mockResolvedValue(answer({ outcome: "fresh" }));
+
+    expect(await openTapLink({ ...REQUEST, raw: RAW, country: "FR" })).toEqual({ kind: "fresh" });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(tapLinkUrl());
+    expect(init.headers).toMatchObject({ authorization: `Bearer ${NARROW}` });
+    expect(JSON.parse(init.body as string)).toEqual({
+      picc: RAW.picc,
+      cmac: RAW.cmac,
+      tokenId: "58",
+      device: REQUEST.device,
+      country: "FR",
+    });
+    const sent = JSON.stringify(fetchMock.mock.calls);
+    expect(sent).not.toContain(KEY);
+    expect(sent).not.toContain("tagHash");
+    expect(sent).not.toContain('"counter"');
+  });
+
+  it("has nothing it may send without the raw values: no request, and the tap is not passed", async () => {
+    expect(await openTapLink(REQUEST)).toEqual({ kind: "unavailable" });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(logged.join("\n")).toContain("no raw tap to send");
+    expect(logged.join("\n")).not.toContain(NARROW);
+  });
+
+  it("reads the answers as before, and anything else is unavailable", async () => {
+    fetchMock.mockResolvedValue(answer({ outcome: "again", openedSecondsAgo: 30 }));
+    expect(await openTapLink({ ...REQUEST, raw: RAW })).toEqual({ kind: "again", secondsAgo: 30 });
+
+    fetchMock.mockResolvedValue(answer({ outcome: "used" }));
+    expect(await openTapLink({ ...REQUEST, raw: RAW })).toEqual({ kind: "used" });
+
+    // What the API server says to a tap whose code it does not accept, or when it cannot check.
+    for (const [status, error] of [
+      [400, "TAP_CODE_INVALID"],
+      [403, "RAW_TAP_REQUIRED"],
+      [403, "NARROW_KEY_ROUTE_FORBIDDEN"],
+      [503, "TAG_CHECK_UNAVAILABLE"],
+    ] as const) {
+      fetchMock.mockResolvedValue(answer({ error }, status));
+      expect(await openTapLink({ ...REQUEST, raw: RAW })).toEqual({ kind: "unavailable" });
+    }
+  });
+
+  it("never writes the key or the tap's values to the log", async () => {
+    fetchMock.mockResolvedValue(answer({ error: "TAP_CODE_INVALID" }, 400));
+    await openTapLink({ ...REQUEST, raw: RAW });
+
+    const text = logged.join("\n");
+    expect(text).toContain("status 400");
+    for (const secret of [NARROW, RAW.picc, RAW.cmac, REQUEST.tagHash, REQUEST.device]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it("asks whether the store is ready with the narrow key too", async () => {
+    fetchMock.mockResolvedValue(answer({ ok: true }));
+
+    expect(await tapLinkStoreState()).toEqual({ ready: true, status: 200 });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(tapLinkReadyUrl());
+    expect(init.headers).toMatchObject({ authorization: `Bearer ${NARROW}` });
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(KEY);
+  });
+
+  it("works with the old key removed from this host", async () => {
+    delete process.env.SERVICES_API_KEY;
+    fetchMock.mockResolvedValue(answer({ outcome: "fresh" }));
+
+    expect(await openTapLink({ ...REQUEST, raw: RAW })).toEqual({ kind: "fresh" });
+  });
+});
+
+describe("RESET-23: before the switch, nothing changes", () => {
+  const RAW = { picc: "C0B3BC65B478806A87BAAB9C2468168E", cmac: "E5E80B33FDDDE2A8" };
+
+  it("with only the old key set, the raw values are held back and the request is the one sent before", async () => {
+    delete process.env.TAP_LINK_API_KEY;
+    fetchMock.mockResolvedValue(answer({ outcome: "fresh" }));
+
+    await openTapLink({ ...REQUEST, raw: RAW });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.headers).toMatchObject({ authorization: `Bearer ${KEY}` });
+    expect(JSON.parse(init.body as string)).toEqual(REQUEST);
+    expect(init.body as string).not.toContain(RAW.picc);
+    expect(init.body as string).not.toContain(RAW.cmac);
+  });
+});

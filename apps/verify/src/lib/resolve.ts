@@ -174,6 +174,9 @@ export async function resolveTap(
       tokenId: tokenId.toString(),
       counter,
       device,
+      // The tag's own two values, for when this server calls with its narrow
+      // key: the API server then checks them itself (RESET-23).
+      raw: { picc, cmac },
       ...(country ? { country } : {}),
       ...(tapContext ? { context: tapContext } : {}),
     }),

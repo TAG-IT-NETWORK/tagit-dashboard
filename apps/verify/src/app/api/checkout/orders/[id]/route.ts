@@ -7,6 +7,7 @@ import {
   parseOrderAnswer,
 } from "@/lib/card-checkout";
 import { clientKey, createRateLimitStore } from "@/lib/rate-limit";
+import { tapPageKey } from "@/lib/services-keys";
 
 /**
  * What became of a card order (TAP-T14): the return page asks here.
@@ -45,7 +46,8 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
     return refuse(429, "TOO_MANY_REQUESTS", { "retry-after": String(decision.resetSeconds) });
   }
 
-  const servicesKey = process.env.SERVICES_API_KEY;
+  // The tap page's own narrow key when it is set, the old key until then.
+  const servicesKey = tapPageKey()?.key;
   if (!servicesKey) return refuse(503, "NOT_CONFIGURED");
 
   try {

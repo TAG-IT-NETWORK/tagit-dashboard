@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { SERVICES_URL } from "@/lib/services";
 import { tapLinkStoreState } from "@/lib/tap-link";
+import { tagKeyState } from "@/lib/tag-key-probe";
 import { warmTargets } from "@/lib/warm";
 
 /**
@@ -62,11 +63,15 @@ export async function GET(req: Request) {
   const targets = warmTargets({ self: SELF, services: SERVICES_URL, tokenId: PROBE_TOKEN });
   const results = await Promise.all(targets.map((url) => probe(url)));
   const asked = Date.now();
-  const store = await tapLinkStoreState();
-  const tapLinks = { ...store, ms: Date.now() - asked };
+  const [store, tagKey] = await Promise.all([tapLinkStoreState(), tagKeyState()]);
+  const tapLinks = { ...store, tagKey, ms: Date.now() - asked };
   // One line in the log when taps cannot be checked: the place to look first.
   if (!store.ready)
     console.error(JSON.stringify({ evt: "tap-link", ready: false, status: store.status }));
+  // And one when the API server could not check this server's taps itself
+  // (RESET-23): once this server sends raw taps, that means every tap fails.
+  if (tagKey === "different" || tagKey === "missing")
+    console.error(JSON.stringify({ evt: "tag-key", tagKey }));
   return NextResponse.json(
     {
       ok: results.every((r) => r.status !== null),

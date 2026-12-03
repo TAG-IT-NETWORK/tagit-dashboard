@@ -340,3 +340,60 @@ describe("a request that is not a button press", () => {
     ).toEqual([]);
   });
 });
+
+describe("RESET-23: with the tap page's narrow key, the button sends the tag's own two values", () => {
+  const NARROW = "tap-page-key-for-this-test";
+
+  it("the API server is given the raw tap and the narrow key: no tag id, no counter, never the old key", async () => {
+    vi.stubEnv("TAP_PAGE_API_KEY", NARROW);
+
+    const res = await press();
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(BRAND_PAGE);
+    expect(sentToApi()).toEqual({
+      picc: PICC,
+      cmac: CMAC,
+      tokenId: "65",
+      device: DEVICE,
+      action: "return",
+    });
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
+    expect((init.headers as Record<string, string>).authorization).toBe(`Bearer ${NARROW}`);
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain("server-side-key");
+  });
+
+  it("this server still checks the tag's code itself first: an edited code never reaches the API server", async () => {
+    vi.stubEnv("TAP_PAGE_API_KEY", NARROW);
+    tag.verifySunUrl.mockReturnValue({ valid: false, reason: "cmac mismatch" });
+
+    const res = await press();
+
+    expect(res.headers.get("location")).toBe(BACK);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a tap the API server does not accept sends the shopper back, never on", async () => {
+    vi.stubEnv("TAP_PAGE_API_KEY", NARROW);
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ error: "TAG_NOT_THIS_ITEM" }), { status: 400 }),
+    );
+
+    const res = await press();
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(LATER);
+  });
+
+  it("before the switch the request is the one sent before", async () => {
+    await press();
+
+    expect(sentToApi()).toEqual({
+      tagHash: uidToTagHash(UID),
+      tokenId: "65",
+      counter: 7,
+      device: DEVICE,
+      action: "return",
+    });
+  });
+});

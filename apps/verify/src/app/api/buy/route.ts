@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { BUY_RATE_LIMIT, BUY_RATE_WINDOW_SECONDS, parseBuyRequest } from "@/lib/buy-request";
 import { clientKey, createRateLimitStore } from "@/lib/rate-limit";
+import { tapPageKey } from "@/lib/services-keys";
 
 /**
  * "Tap to buy" settlement proxy.
@@ -57,9 +58,13 @@ export async function POST(req: Request) {
   if (!parsed.ok) return refuse(parsed.status, parsed.code);
 
   // Read per request, so a missing key is a refusal and never a half-built call.
-  const servicesKey = process.env.SERVICES_API_KEY;
-  const relayerKey = process.env.RELAYER_API_KEY;
-  if (!servicesKey) return refuse(503, "NOT_CONFIGURED");
+  // With the tap page's own narrow key (RESET-23) the API server takes that
+  // one key on the settle route and the relayer key is not sent at all: this
+  // host then does not need to hold it. Until that key is set, the old pair.
+  const use = tapPageKey();
+  if (!use) return refuse(503, "NOT_CONFIGURED");
+  const servicesKey = use.key;
+  const relayerKey = use.narrow ? undefined : process.env.RELAYER_API_KEY;
 
   try {
     const upstream = await fetch(`${SERVICES_URL}/api/v1/sale/settle`, {

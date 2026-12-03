@@ -314,3 +314,93 @@ describe("the tap page a shopper is sent back to", () => {
     ).toBe(`https://preview-abc.vercel.app/01/1/21/2?picc=${PICC}&cmac=${CMAC}`);
   });
 });
+
+describe("RESET-23: with the tap page's narrow key, the raw tap and nothing else", () => {
+  const NARROW = "tap-page-key-for-this-test";
+  const RAW = { picc: "C0B3BC65B478806A87BAAB9C2468168E", cmac: "E5E80B33FDDDE2A8" };
+  const request = {
+    tagHash: `0x${"a1".repeat(32)}`,
+    tokenId: "65",
+    counter: 7,
+    device: DEVICE,
+    action: "return" as const,
+  };
+
+  beforeEach(() => {
+    vi.stubEnv("TAP_PAGE_API_KEY", NARROW);
+  });
+
+  it("reads what the brand offers with the narrow key, never the old one", async () => {
+    fetchMock.mockResolvedValue(answer(200, { actions: ["return"], shop: false }));
+
+    expect(await fetchOffered("65")).toEqual({ actions: ["return"], shop: false });
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(init.headers).toMatchObject({ authorization: `Bearer ${NARROW}` });
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain("server-side-key");
+  });
+
+  it("hands over with the tag's own two values: no tag id, no counter, no address", async () => {
+    fetchMock.mockResolvedValue(answer(200, { url: GO }));
+
+    expect(await openHandoff({ ...request, raw: RAW })).toEqual({ kind: "go", url: GO });
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(init.headers).toMatchObject({ authorization: `Bearer ${NARROW}` });
+    expect(JSON.parse(init.body as string)).toEqual({
+      picc: RAW.picc,
+      cmac: RAW.cmac,
+      tokenId: "65",
+      device: DEVICE,
+      action: "return",
+    });
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain("server-side-key");
+  });
+
+  it("has nothing it may send without the raw values: no request, and the shopper goes nowhere", async () => {
+    expect(await openHandoff(request)).toEqual({ kind: "unavailable" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a tap the API server does not accept sends the shopper nowhere", async () => {
+    for (const status of [400, 403, 503]) {
+      fetchMock.mockResolvedValue(answer(status, { error: "TAP_CODE_INVALID" }));
+      expect(await openHandoff({ ...request, raw: RAW })).toEqual({ kind: "unavailable" });
+    }
+    fetchMock.mockResolvedValue(answer(409, { error: "TAP_WINDOW_CLOSED" }));
+    expect(await openHandoff({ ...request, raw: RAW })).toEqual({ kind: "tap-again" });
+  });
+
+  it("works with the old key removed from this host", async () => {
+    vi.stubEnv("SERVICES_API_KEY", "");
+    fetchMock.mockResolvedValue(answer(200, { url: GO }));
+
+    expect(await openHandoff({ ...request, raw: RAW })).toEqual({ kind: "go", url: GO });
+  });
+});
+
+describe("RESET-23: before the switch, the hand-off is the one sent before", () => {
+  it("with only the old key set, the raw values are held back", async () => {
+    const RAW = { picc: "C0B3BC65B478806A87BAAB9C2468168E", cmac: "E5E80B33FDDDE2A8" };
+    fetchMock.mockResolvedValue(answer(200, { url: GO }));
+
+    await openHandoff({
+      tagHash: `0x${"a1".repeat(32)}`,
+      tokenId: "65",
+      counter: 7,
+      device: DEVICE,
+      action: "return",
+      raw: RAW,
+    });
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(init.headers).toMatchObject({ authorization: "Bearer server-side-key" });
+    expect(JSON.parse(init.body as string)).toEqual({
+      tagHash: `0x${"a1".repeat(32)}`,
+      tokenId: "65",
+      counter: 7,
+      device: DEVICE,
+      action: "return",
+    });
+  });
+});

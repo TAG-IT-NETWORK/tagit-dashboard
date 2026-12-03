@@ -220,6 +220,8 @@ describe("resolveTap — a link is opened once (TAP-T10)", () => {
       tokenId: "58",
       counter: 1234,
       device: DEVICE,
+      // The tag's own two values, exactly as they came in the link (RESET-23).
+      raw: { picc, cmac },
     });
   });
 
@@ -233,6 +235,7 @@ describe("resolveTap — a link is opened once (TAP-T10)", () => {
       tokenId: "58",
       counter: 1234,
       device: DEVICE,
+      raw: { picc, cmac },
       country: "FR",
     });
   });

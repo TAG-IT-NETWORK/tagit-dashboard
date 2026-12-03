@@ -56,6 +56,12 @@ function tapQuery(counter = 42): string {
   return url.search;
 }
 
+/** The tag's own two values in a tap address, as the link store is given them (RESET-23). */
+function rawOf(query: string): { picc: string; cmac: string } {
+  const params = new URLSearchParams(query);
+  return { picc: params.get("picc")!, cmac: params.get("cmac")! };
+}
+
 const callVerify = (query = tapQuery(), headers: Record<string, string> = {}) =>
   verify(new Request(`https://verify.tagit.network/api/verify${query}`, { headers }));
 
@@ -175,6 +181,7 @@ describe("GET /api/verify — the app's check", () => {
       tokenId: "58",
       counter: 7,
       device: createHash("sha256").update(id).digest("hex"),
+      raw: rawOf(tapQuery(7)),
     });
   });
 
@@ -189,6 +196,7 @@ describe("GET /api/verify — the app's check", () => {
       tokenId: "58",
       counter: 8,
       device: null,
+      raw: rawOf(tapQuery(8)),
       country: "FR",
     });
     expect(JSON.stringify(store.openTapLink.mock.calls)).not.toContain("203.0.113.9");
@@ -287,8 +295,8 @@ describe("GET /api/dpp — the machine-readable passport", () => {
     await callDpp(tapQuery(10), { [TAP_DEVICE_HEADER]: id }, "01/09506000134352/21/SN-1");
 
     expect(store.openTapLink.mock.calls.map(([request]) => request)).toEqual([
-      { tagHash: uidToTagHash(UID), tokenId: "58", counter: 9, device },
-      { tagHash: uidToTagHash(UID), tokenId: "58", counter: 10, device },
+      { tagHash: uidToTagHash(UID), tokenId: "58", counter: 9, device, raw: rawOf(tapQuery(9)) },
+      { tagHash: uidToTagHash(UID), tokenId: "58", counter: 10, device, raw: rawOf(tapQuery(10)) },
     ]);
   });
 
@@ -297,8 +305,21 @@ describe("GET /api/dpp — the machine-readable passport", () => {
     await callDpp(tapQuery(12), { "x-vercel-ip-country": "XX" }, "01/09506000134352/21/SN-1");
 
     expect(store.openTapLink.mock.calls.map(([request]) => request)).toEqual([
-      { tagHash: uidToTagHash(UID), tokenId: "58", counter: 11, device: null, country: "DE" },
-      { tagHash: uidToTagHash(UID), tokenId: "58", counter: 12, device: null },
+      {
+        tagHash: uidToTagHash(UID),
+        tokenId: "58",
+        counter: 11,
+        device: null,
+        raw: rawOf(tapQuery(11)),
+        country: "DE",
+      },
+      {
+        tagHash: uidToTagHash(UID),
+        tokenId: "58",
+        counter: 12,
+        device: null,
+        raw: rawOf(tapQuery(12)),
+      },
     ]);
   });
 

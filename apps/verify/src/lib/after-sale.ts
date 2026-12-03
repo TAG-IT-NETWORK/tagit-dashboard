@@ -6,6 +6,7 @@ import { uidToTagHash } from "./contract";
 import { getAsset, getTokenByTag } from "./contract.server";
 import { getMasterKey } from "./resolve";
 import { verifySunUrl } from "./sdm";
+import { tapPageKey } from "./services-keys";
 import { isTapDeviceId, tapDeviceCookieName } from "./tap-device-cookie";
 
 /**
@@ -74,7 +75,7 @@ function logFailure(evt: string, why: string): void {
 
 /** Which of the four the item's brand offers. Never throws. */
 export async function fetchOffered(tokenId: string): Promise<Offered> {
-  const key = process.env.SERVICES_API_KEY?.trim();
+  const key = tapPageKey()?.key;
   if (!key || !/^[1-9]\d{0,17}$/.test(tokenId)) return NOTHING_OFFERED;
   try {
     const res = await fetch(`${SERVICES_URL}/api/v1/after-sale/${tokenId}`, {
@@ -134,6 +135,12 @@ export interface HandoffRequest {
   /** SHA-256 (hex) of the phone's device id. */
   device: string;
   action: AfterSaleAction;
+  /**
+   * The two values the tag itself wrote into the link. Sent in place of
+   * `tagHash` and `counter` when this server calls with its narrow key: the
+   * API server then checks the tag's code itself (RESET-23).
+   */
+  raw?: { picc: string; cmac: string };
 }
 
 /**
@@ -142,11 +149,21 @@ export interface HandoffRequest {
  * "go" with a safe address sends the shopper nowhere.
  */
 export async function openHandoff(request: HandoffRequest): Promise<HandoffAnswer> {
-  const key = process.env.SERVICES_API_KEY?.trim();
-  if (!key) {
+  const use = tapPageKey();
+  if (!use) {
     logFailure("after-sale-open", "no services key on this server");
     return { kind: "unavailable" };
   }
+  // The narrow key may only send the raw tap; the API server refuses anything
+  // else from it.
+  if (use.narrow && !request.raw) {
+    logFailure("after-sale-open", "no raw tap to send with the narrow key");
+    return { kind: "unavailable" };
+  }
+  const { key } = use;
+  const tap = use.narrow
+    ? { picc: request.raw!.picc, cmac: request.raw!.cmac }
+    : { tagHash: request.tagHash, counter: request.counter };
   try {
     const res = await fetch(`${SERVICES_URL}/api/v1/after-sale/open`, {
       method: "POST",
@@ -155,11 +172,10 @@ export async function openHandoff(request: HandoffRequest): Promise<HandoffAnswe
         accept: "application/json",
         authorization: `Bearer ${key}`,
       },
-      // Exactly these five. There is no field for an address.
+      // The tap, the item, the phone and the action. There is no field for an address.
       body: JSON.stringify({
-        tagHash: request.tagHash,
+        ...tap,
         tokenId: request.tokenId,
-        counter: request.counter,
         device: request.device,
         action: request.action,
       }),
