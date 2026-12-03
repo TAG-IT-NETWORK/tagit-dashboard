@@ -32,6 +32,7 @@ import "server-only";
  * Never throws: an item answer must not fail because this read did.
  */
 import { SERVICES_URL } from "./services";
+import { tapLinkKey } from "./services-keys";
 
 export type LastTap = { kind: "at"; at: Date } | { kind: "never" } | { kind: "unavailable" };
 
@@ -69,7 +70,7 @@ export function readLastTap(tokenId: string, body: unknown): LastTap {
 export async function fetchLastTap(tokenId: string, tagHash: string): Promise<LastTap> {
   // Nothing from the caller reaches the address unless it has exactly these forms.
   if (!TOKEN_ID.test(tokenId) || !TAG_HASH.test(tagHash)) return UNAVAILABLE;
-  const key = process.env.SERVICES_API_KEY?.trim();
+  const key = tapLinkKey()?.key;
   if (!key) {
     // Without the key this server cannot open tap links either; say so here too.
     logFailure("not configured");

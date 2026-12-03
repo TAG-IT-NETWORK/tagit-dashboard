@@ -9,6 +9,7 @@ import {
 } from "@/lib/card-checkout";
 import { parseCheckoutRequest } from "@/lib/card-checkout-request";
 import { clientKey, createRateLimitStore } from "@/lib/rate-limit";
+import { tapPageKey } from "@/lib/services-keys";
 
 /**
  * "Pay by card": asks tagit-services for a checkout page (TAP-T14).
@@ -60,7 +61,8 @@ export async function POST(req: Request) {
   const request = parseCheckoutRequest(body);
   if (!request) return refuse(400, "INVALID_REQUEST");
 
-  const servicesKey = process.env.SERVICES_API_KEY;
+  // The tap page's own narrow key when it is set, the old key until then.
+  const servicesKey = tapPageKey()?.key;
   if (!servicesKey) return refuse(503, "NOT_CONFIGURED");
 
   try {

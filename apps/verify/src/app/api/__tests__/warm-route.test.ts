@@ -106,3 +106,80 @@ describe("GET /api/warm", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("GET /api/warm — do both servers hold the same tag key (RESET-23)", () => {
+  /** A test-only tag key (sequential bytes). Never a real tag key. */
+  const TAG_KEY = "000102030405060708090a0b0c0d0e0f";
+
+  /** GET /ready says the store is there; POST /ready answers the probe. */
+  function answeringProbe(tagKey: string) {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (!String(url).endsWith("/api/v1/tap-links/ready"))
+        return new Response("ok", { status: 200 });
+      return init?.method === "POST"
+        ? Response.json({ ok: true, tagKey })
+        : Response.json({ ok: true });
+    });
+  }
+
+  beforeEach(() => {
+    vi.stubEnv("SDM_MASTER_KEY", TAG_KEY);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("reports 'same' beside the store's state, and logs nothing", async () => {
+    answeringProbe("same");
+
+    const body = await (await GET(new Request("https://verify.tagit.network/api/warm"))).json();
+
+    expect(body.tapLinks).toMatchObject({ ready: true, status: 200, tagKey: "same" });
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it.each(["different", "missing"])(
+    "reports '%s' and writes one line to the log",
+    async (tagKey) => {
+      answeringProbe(tagKey);
+
+      const body = await (await GET(new Request("https://verify.tagit.network/api/warm"))).json();
+
+      expect(body.tapLinks.tagKey).toBe(tagKey);
+      const lines = vi.mocked(console.error).mock.calls.map((call) => String(call[0]));
+      expect(lines.filter((line) => line.includes('"evt":"tag-key"'))).toEqual([
+        JSON.stringify({ evt: "tag-key", tagKey }),
+      ]);
+      expect(lines.join("\n")).not.toContain(TAG_KEY);
+      expect(lines.join("\n")).not.toContain(KEY);
+    },
+  );
+
+  it("an API server from before the probe route: 'unknown', and that is not an error", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (!String(url).endsWith("/api/v1/tap-links/ready"))
+        return new Response("ok", { status: 200 });
+      return init?.method === "POST"
+        ? Response.json({ error: "NOT_FOUND" }, { status: 404 })
+        : Response.json({ ok: true });
+    });
+
+    const body = await (await GET(new Request("https://verify.tagit.network/api/warm"))).json();
+
+    expect(body.tapLinks).toMatchObject({ ready: true, tagKey: "unknown" });
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("with no tag key on this server there is no probe at all", async () => {
+    vi.stubEnv("SDM_MASTER_KEY", "");
+    answeringProbe("same");
+
+    const body = await (await GET(new Request("https://verify.tagit.network/api/warm"))).json();
+
+    expect(body.tapLinks.tagKey).toBe("unknown");
+    expect(
+      readyCalls().filter(([, init]) => (init as RequestInit | undefined)?.method === "POST"),
+    ).toHaveLength(0);
+  });
+});

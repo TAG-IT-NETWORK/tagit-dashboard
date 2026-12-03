@@ -2,6 +2,7 @@ import "server-only";
 
 import type { TapContext } from "./tap-context";
 import { SERVICES_URL } from "./services";
+import { tapLinkKey } from "./services-keys";
 
 /**
  * One-time tap links (TAP-T10): ask tagit-services whether this link is being
@@ -48,6 +49,14 @@ export interface TapLinkRequest {
   country?: string | null;
   /** The coarse context of the tap (see @/lib/tap-context), for the brand's numbers. Optional. */
   context?: TapContext;
+  /**
+   * The two values the tag itself wrote into the link. Sent in place of
+   * `tagHash` and `counter` when this server calls with its narrow tap-link
+   * key: the API server then checks the tag's code itself and works out the
+   * tag and counter (RESET-23). This server has already checked them; the API
+   * server does not take that on trust.
+   */
+  raw?: { picc: string; cmac: string };
 }
 
 /**
@@ -89,11 +98,23 @@ export function readTapLinkAnswer(body: unknown): TapLinkUse {
  * Open a tap link. Never rejects: every failure is the answer "unavailable".
  */
 export async function openTapLink(request: TapLinkRequest): Promise<TapLinkUse> {
-  const key = process.env.SERVICES_API_KEY?.trim();
-  if (!key) {
+  const use = tapLinkKey();
+  if (!use) {
     logFailure("no services key on this server");
     return UNAVAILABLE;
   }
+  // The narrow key may only send the raw tap; the API server refuses anything
+  // else from it. Without the raw values there is nothing this call may send.
+  if (use.narrow && !request.raw) {
+    logFailure("no raw tap to send with the narrow key");
+    return UNAVAILABLE;
+  }
+  const { key } = use;
+  // Which tap this is: the raw one (narrow key), or the tag and counter as
+  // stated (the old key, until this server has switched).
+  const tap = use.narrow
+    ? { picc: request.raw!.picc, cmac: request.raw!.cmac }
+    : { tagHash: request.tagHash, counter: request.counter };
   try {
     const res = await fetch(tapLinkUrl(), {
       method: "POST",
@@ -103,9 +124,8 @@ export async function openTapLink(request: TapLinkRequest): Promise<TapLinkUse> 
         authorization: `Bearer ${key}`,
       },
       body: JSON.stringify({
-        tagHash: request.tagHash,
+        ...tap,
         tokenId: request.tokenId,
-        counter: request.counter,
         device: request.device,
         // Sent only when known. It decides nothing about the tap.
         ...(request.country ? { country: request.country } : {}),
@@ -157,7 +177,7 @@ export interface TapLinkStoreState {
  * Never rejects. The answer says nothing about any tag or any tap.
  */
 export async function tapLinkStoreState(): Promise<TapLinkStoreState> {
-  const key = process.env.SERVICES_API_KEY?.trim();
+  const key = tapLinkKey()?.key;
   if (!key) return { ready: false, status: null };
   try {
     const res = await fetch(tapLinkReadyUrl(), {

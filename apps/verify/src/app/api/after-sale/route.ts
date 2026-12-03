@@ -91,7 +91,9 @@ export async function POST(req: Request): Promise<Response> {
   const tap = await recheckTap(picc, cmac);
   if (tap === null) return seeOther(back);
 
-  const answer = await openHandoff({ ...tap, device, action });
+  // The tag's own two values go along for when this server calls with its
+  // narrow key: the API server then checks them itself (RESET-23).
+  const answer = await openHandoff({ ...tap, device, action, raw: { picc, cmac } });
   if (answer.kind === "go") return seeOther(answer.url);
   return seeOther(answer.kind === "tap-again" ? back : later);
 }

@@ -211,3 +211,25 @@ describe("reading the answer strictly", () => {
     expect(Object.keys(read)).toEqual(["kind", "at"]);
   });
 });
+
+describe("RESET-23: which key it asks with", () => {
+  it("the narrow tap-link key when one is set, never the old key", async () => {
+    const saved = process.env.TAP_LINK_API_KEY;
+    process.env.TAP_LINK_API_KEY = "tap-link-key-for-this-test";
+    try {
+      const fetchMock = answer(200, { tokenId: "65", lastOpenedAt: AT });
+      vi.stubGlobal("fetch", fetchMock);
+
+      expect(await fetchLastTap("65", TAG)).toEqual({ kind: "at", at: new Date(AT) });
+
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect((init.headers as Record<string, string>).authorization).toBe(
+        "Bearer tap-link-key-for-this-test",
+      );
+      expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(KEY);
+    } finally {
+      if (saved === undefined) delete process.env.TAP_LINK_API_KEY;
+      else process.env.TAP_LINK_API_KEY = saved;
+    }
+  });
+});
