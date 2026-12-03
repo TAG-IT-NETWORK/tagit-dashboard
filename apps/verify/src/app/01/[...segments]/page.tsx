@@ -25,6 +25,7 @@ import { Checking } from "@/components/checking";
 import type { TechLink, TechRow } from "@/components/consumer";
 import { TapResult } from "@/components/tap-result";
 import { TapVerdict } from "@/components/tap-verdict";
+import { SERVICE_NOTICE_LATER } from "@/lib/after-sale";
 import { COPY } from "@/lib/consumer-copy";
 import { parseGs1Path } from "@/lib/gs1";
 import { tapContextOf } from "@/lib/tap-context";
@@ -40,13 +41,13 @@ export const metadata: Metadata = { ...COPY.linkPreview };
 
 interface PageProps {
   params: Promise<{ segments: string[] }>;
-  searchParams: Promise<{ picc?: string; cmac?: string; linkType?: string }>;
+  searchParams: Promise<{ picc?: string; cmac?: string; linkType?: string; service?: string }>;
 }
 
 export default async function Gs1ResolverPage({ params, searchParams }: PageProps) {
   const { segments } = await params;
   const link = parseGs1Path(segments);
-  const { picc, cmac } = await searchParams;
+  const { picc, cmac, service } = await searchParams;
 
   // What the link itself says about the product. Technical details only.
   const identity: TechRow[] = [
@@ -103,6 +104,8 @@ export default async function Gs1ResolverPage({ params, searchParams }: PageProp
         run={run}
         route="/01"
         retryHref={again}
+        tap={{ picc, cmac, path }}
+        serviceNotice={service === SERVICE_NOTICE_LATER}
         extra={{ rows: identity, links: passport }}
       />
     </Suspense>

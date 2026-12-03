@@ -220,7 +220,7 @@ export function createRateLimitStore(): RateLimitStore {
  */
 export function clientKey(
   headers: Headers,
-  scope: "asset" | "mcp" | "buy" | "checkout" | "order" = "asset",
+  scope: "asset" | "mcp" | "buy" | "checkout" | "order" | "after-sale" = "asset",
 ): string {
   const forwarded = headers.get("x-forwarded-for");
   const ip = forwarded?.split(",")[0]?.trim() || headers.get("x-real-ip")?.trim() || "unknown";

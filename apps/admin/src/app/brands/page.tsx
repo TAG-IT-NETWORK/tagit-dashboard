@@ -8,15 +8,20 @@ import { Building2, Loader2, Plus, RefreshCw } from "lucide-react";
 
 import { BrandLogoField } from "@/components/brand-logo-field";
 import {
+  type Brand,
+  BRAND_LINKS,
   brandError,
+  type BrandLinkField,
   cardSwitch,
   describeAssign,
+  domainListProblem,
   isValidBrandId,
   isWalletOrEmpty,
+  linkProblem,
   parseAssignOutcome,
   parseBrands,
+  parseDomainList,
   suggestBrandId,
-  type Brand,
   type UnassignedTemplate,
 } from "@/lib/brands";
 
@@ -72,6 +77,9 @@ const json = (method: string, body: unknown): RequestInit => ({
 });
 
 const FIELD = "space-y-1.5";
+
+/** What one save of a brand sends: text fields, and the domain list. */
+type BrandPatch = Record<string, string | string[] | null>;
 
 export default function BrandsPage() {
   const [brands, setBrands] = useState<Brand[]>([]);
@@ -141,7 +149,7 @@ export default function BrandsPage() {
     setBusy(null);
   }
 
-  async function save(brand: Brand, patch: Record<string, string | null>) {
+  async function save(brand: Brand, patch: BrandPatch) {
     setBusy(`save:${brand.id}`);
     setError(null);
     setNotice(null);
@@ -345,6 +353,115 @@ export default function BrandsPage() {
   );
 }
 
+/**
+ * After-sale links (RESET-13, RESET-20): where a tap page sends this brand's
+ * customers. Staff only, and its own save: a wrong address here sends real
+ * customers to the wrong site, so the domains are confirmed with the brand
+ * first, and tagit-services checks every link against them again.
+ */
+function BrandLinksForm({
+  brand,
+  idle,
+  busy,
+  onSave,
+}: {
+  brand: Brand;
+  idle: boolean;
+  busy: string | null;
+  onSave: (patch: BrandPatch) => void;
+}) {
+  const [domainsTyped, setDomainsTyped] = useState(brand.linkDomains.join(", "));
+  const [links, setLinks] = useState<Record<BrandLinkField, string>>({
+    returnUrl: brand.returnUrl ?? "",
+    warrantyUrl: brand.warrantyUrl ?? "",
+    repairUrl: brand.repairUrl ?? "",
+    storeUrl: brand.storeUrl ?? "",
+  });
+
+  const domains = parseDomainList(domainsTyped);
+  const domainsProblem = domainListProblem(domains);
+  const problems = Object.fromEntries(
+    BRAND_LINKS.map(({ field }) => [field, linkProblem(links[field], domains)]),
+  ) as Record<BrandLinkField, string | null>;
+  const changed =
+    domains.join() !== [...brand.linkDomains].sort().join() ||
+    BRAND_LINKS.some(({ field }) => links[field].trim() !== (brand[field] ?? ""));
+  const valid =
+    domainsProblem === null && BRAND_LINKS.every(({ field }) => problems[field] === null);
+  const fieldId = (field: string) => `brand-${brand.id}-${field}`;
+
+  return (
+    <div className="border-t border-border pt-4 space-y-3" data-brand-links={brand.id}>
+      <h3 className="text-sm font-medium">After-sale links</h3>
+      <p className="text-xs text-muted-foreground">
+        Where a tap page sends this brand&apos;s customers. Confirm the domains with the brand by
+        phone or email before you save them: a wrong address sends real customers to the wrong site.
+        A button shows on the tap page only for a link that is filled in.
+      </p>
+      <div className={FIELD}>
+        <Label htmlFor={fieldId("domains")}>The brand&apos;s web domains</Label>
+        <Input
+          id={fieldId("domains")}
+          placeholder="example.com, shop.example.com"
+          className="font-mono"
+          value={domainsTyped}
+          aria-invalid={domainsProblem !== null}
+          onChange={(e) => setDomainsTyped(e.target.value)}
+        />
+        <p className="text-xs text-muted-foreground">
+          Plain names, separated by commas. Every link below must be on one of them.
+        </p>
+        {domainsProblem && (
+          <p role="alert" className="text-xs text-red-700">
+            {domainsProblem}
+          </p>
+        )}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {BRAND_LINKS.map(({ field, label }) => (
+          <div className={FIELD} key={field}>
+            <Label htmlFor={fieldId(field)}>{label}</Label>
+            <Input
+              id={fieldId(field)}
+              placeholder="https://…"
+              className="font-mono"
+              maxLength={500}
+              value={links[field]}
+              aria-invalid={problems[field] !== null}
+              onChange={(e) => setLinks((now) => ({ ...now, [field]: e.target.value }))}
+            />
+            {problems[field] && (
+              <p role="alert" className="text-xs text-red-700">
+                {problems[field]}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+      <Button
+        size="sm"
+        disabled={!changed || !valid || !idle}
+        data-save-links={brand.id}
+        onClick={() =>
+          onSave({
+            linkDomains: domains,
+            returnUrl: links.returnUrl.trim() || null,
+            warrantyUrl: links.warrantyUrl.trim() || null,
+            repairUrl: links.repairUrl.trim() || null,
+            storeUrl: links.storeUrl.trim() || null,
+          })
+        }
+      >
+        {busy === `save:${brand.id}` ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          "Save links"
+        )}
+      </Button>
+    </div>
+  );
+}
+
 function BrandCard({
   brand,
   acting,
@@ -360,7 +477,7 @@ function BrandCard({
   /** null when the list could not be loaded. */
   unassigned: UnassignedTemplate[] | null;
   busy: string | null;
-  onSave: (patch: Record<string, string | null>) => void;
+  onSave: (patch: BrandPatch) => void;
   onAct: (on: boolean) => void;
   /** Switch card payments to the other state (asks first). */
   onCard: () => void;
@@ -473,6 +590,24 @@ function BrandCard({
             {acting ? "Stop creating for this brand" : "Create for this brand"}
           </Button>
         </div>
+
+        <BrandLinksForm
+          // Its own key: when the record's links change (a save, or an edit
+          // made elsewhere and then Refresh), this form starts again from the
+          // record, so stale links can never be saved over fresh ones. The
+          // rest of the card keeps what is typed in it.
+          key={JSON.stringify([
+            brand.linkDomains,
+            brand.returnUrl,
+            brand.warrantyUrl,
+            brand.repairUrl,
+            brand.storeUrl,
+          ])}
+          brand={brand}
+          idle={idle}
+          busy={busy}
+          onSave={onSave}
+        />
 
         <div className="border-t border-border pt-4 space-y-2" data-card-switch={brand.id}>
           <h3 className="text-sm font-medium flex flex-wrap items-center gap-2">

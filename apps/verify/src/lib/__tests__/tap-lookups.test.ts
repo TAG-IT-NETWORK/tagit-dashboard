@@ -118,3 +118,63 @@ describe("startTapLookups (TAP-T06)", () => {
     expect(timer.spans().product).toBe(140);
   });
 });
+
+/**
+ * RESET-13, RESET-20: what the item's brand offers after a sale is asked for
+ * beside the product, and can never fail a tap.
+ */
+describe("startTapLookups: the after-sale offer", () => {
+  const asset = async () => ({ kind: "none" }) as never;
+  const ratings = async () => null;
+
+  it("asks for the item's offer last, only after the record and the ratings have landed", async () => {
+    const { sources, record, ratings } = controlledSources();
+    const fetchOffered = vi.fn(async () => ({ actions: ["return" as const], shop: true }));
+    const lookups = startTapLookups("58", createTapTimer(), { ...sources, fetchOffered });
+
+    await settle();
+    expect(fetchOffered).not.toHaveBeenCalled();
+    record.resolve(RECORD);
+    await settle();
+    // The ratings are in flight now: the offer still waits its turn.
+    expect(fetchOffered).not.toHaveBeenCalled();
+    ratings.resolve(RATINGS);
+    await settle();
+    expect(fetchOffered).toHaveBeenCalledWith("58");
+    expect(await lookups.afterSale).toEqual({ actions: ["return"], shop: true });
+  });
+
+  it("still asks for the offer when the record or the ratings failed", async () => {
+    const fetchOffered = vi.fn(async () => ({ actions: [], shop: true }));
+    const lookups = startTapLookups("58", createTapTimer(), {
+      fetchAsset: async () => {
+        throw new Error("down");
+      },
+      fetchRatings: async () => {
+        throw new Error("down");
+      },
+      fetchOffered,
+    });
+    lookups.product.catch(() => {});
+    expect(await lookups.afterSale).toEqual({ actions: [], shop: true });
+  });
+
+  it("offers nothing, and does not reject, when the read fails", async () => {
+    const lookups = startTapLookups("58", createTapTimer(), {
+      fetchAsset: asset,
+      fetchRatings: ratings,
+      fetchOffered: async () => {
+        throw new Error("down");
+      },
+    });
+    await expect(lookups.afterSale).resolves.toEqual({ actions: [], shop: false });
+  });
+
+  it("offers nothing for a caller that brings no source for it", async () => {
+    const lookups = startTapLookups("58", createTapTimer(), {
+      fetchAsset: asset,
+      fetchRatings: ratings,
+    });
+    await expect(lookups.afterSale).resolves.toEqual({ actions: [], shop: false });
+  });
+});

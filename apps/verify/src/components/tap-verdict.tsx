@@ -14,7 +14,8 @@ import "server-only";
 
 import { Suspense } from "react";
 
-import { COPY } from "@/lib/consumer-copy";
+import type { Offered } from "@/lib/after-sale";
+import { COPY, TAP_RESULT_KIND } from "@/lib/consumer-copy";
 import { withinDeadline } from "@/lib/deadline";
 import type { RatingsView } from "@/lib/ratings";
 import type { AssetLookup } from "@/lib/services";
@@ -24,6 +25,7 @@ import { historyStatusOf } from "@/lib/tap-view";
 import type { TapRun } from "@/lib/tap-run";
 import { logTap } from "@/lib/tap-timing";
 
+import { AfterSaleButtons } from "./after-sale";
 import { BuyWidget } from "./buy-widget";
 import { HeroImage } from "./hero-image";
 import { ProvenanceTimeline } from "./provenance-timeline";
@@ -72,6 +74,8 @@ export async function TapVerdict({
   run,
   route,
   retryHref,
+  tap,
+  serviceNotice = false,
   extra,
 }: {
   run: TapRun<TapLookups>;
@@ -79,6 +83,10 @@ export async function TapVerdict({
   route: string;
   /** This same tap again. */
   retryHref: string;
+  /** The tap link this page was opened with: what an after-sale button posts back. */
+  tap?: { picc: string; cmac: string; path: string };
+  /** The shopper was sent back here because a button could not be followed. */
+  serviceNotice?: boolean;
   /**
    * Route-specific technical rows and links (the GS1 route adds its own). The
    * links are built once the record number is known; it is null when the tap
@@ -93,11 +101,14 @@ export async function TapVerdict({
   // runs if that callback somehow did not fire.
   let lookup: AssetLookup | null = null;
   let ratings: Promise<RatingsView | null> | null = null;
+  let afterSale: Promise<Offered> | null = null;
   if (res.kind === "resolved") {
     const lookups = run.item() ?? startTapLookups(res.tokenId.toString(), timer);
     lookup = await lookups.product;
     // NOT awaited: reviews stream in below and never hold the verdict back.
     ratings = lookups.ratings;
+    // NOT awaited either: the buttons stream in when the answer is there.
+    afterSale = lookups.afterSale;
   }
   // An earlier check opened again is logged as such, so the two can be told
   // apart in the tap log.
@@ -115,6 +126,14 @@ export async function TapVerdict({
     extra,
   });
   const { product, recordNumber: tokenId } = model;
+  // After the sale: only on a verified result, and only when the page knows
+  // the tap link to post back. With nothing offered it renders nothing.
+  const service =
+    afterSale && tap && TAP_RESULT_KIND[model.state] === "verified" ? (
+      <Suspense fallback={null}>
+        <AfterSaleButtons offered={afterSale} picc={tap.picc} cmac={tap.cmac} from={tap.path} />
+      </Suspense>
+    ) : undefined;
 
   return (
     <TapResult
@@ -126,11 +145,13 @@ export async function TapVerdict({
       missingDetails={model.missingDetails}
       repeat={model.repeat}
       retryHref={retryHref}
+      serviceNotice={serviceNotice}
       progress={model.progress}
       timing={timer.header()}
       slots={
         product && tokenId
           ? {
+              service,
               photo: product.photo ? (
                 <HeroImage
                   src={product.photo.url}
@@ -166,7 +187,9 @@ export async function TapVerdict({
                 />
               ) : undefined,
             }
-          : undefined
+          : service
+            ? { service }
+            : undefined
       }
     />
   );
