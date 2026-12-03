@@ -67,7 +67,7 @@ export default async function SunVerifyPage({ searchParams }: SunPageProps) {
     <Suspense
       fallback={<Checking tagRead={run.tagRead} secondTick={run.secondTick} retryHref={again} />}
     >
-      <TapVerdict run={run} route="/sun" retryHref={again} />
+      <TapVerdict run={run} route="/sun" retryHref={again} tap={{ picc, cmac }} />
     </Suspense>
   );
 }

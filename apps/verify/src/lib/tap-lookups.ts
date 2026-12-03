@@ -1,5 +1,6 @@
 import "server-only";
 
+import { NOTHING_OFFERED, fetchOffered, type Offered } from "./after-sale";
 import { fetchRatings, type RatingsView } from "./ratings";
 import { fetchAsset, type AssetLookup } from "./services";
 import type { TapTimer } from "./tap-timing";
@@ -21,14 +22,21 @@ import type { TapTimer } from "./tap-timing";
 export interface TapLookups {
   product: Promise<AssetLookup>;
   ratings: Promise<RatingsView | null>;
+  /**
+   * What the item's brand offers after a sale (RESET-13, RESET-20). Started
+   * beside the product read and never rejects: any doubt is "nothing".
+   */
+  afterSale: Promise<Offered>;
 }
 
 export interface TapLookupSources {
   fetchAsset: (tokenId: string) => Promise<AssetLookup>;
   fetchRatings: (tokenId: string) => Promise<RatingsView | null>;
+  /** Left out by a caller that has no use for it: nothing is offered then. */
+  fetchOffered?: (tokenId: string) => Promise<Offered>;
 }
 
-const SERVICES: TapLookupSources = { fetchAsset, fetchRatings };
+const SERVICES: TapLookupSources = { fetchAsset, fetchRatings, fetchOffered };
 
 /**
  * Start both reads for an item. Call it the moment the tag resolves to an item
@@ -44,5 +52,8 @@ export function startTapLookups(
   const product = timer.time("product", () => sources.fetchAsset(tokenId));
   const loadRatings = () => sources.fetchRatings(tokenId);
   const ratings = product.then(loadRatings, loadRatings).catch(() => null);
-  return { product, ratings };
+  const afterSale = (
+    sources.fetchOffered ? sources.fetchOffered(tokenId) : Promise.resolve(NOTHING_OFFERED)
+  ).catch(() => NOTHING_OFFERED);
+  return { product, ratings, afterSale };
 }

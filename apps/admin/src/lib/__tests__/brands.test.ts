@@ -2,13 +2,18 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BRAND_LINKS,
   brandError,
   cardSwitch,
   describeAssign,
+  domainListProblem,
   isValidBrandId,
   isWalletOrEmpty,
+  linkProblem,
+  MAX_LINK_DOMAINS,
   parseAssignOutcome,
   parseBrands,
+  parseDomainList,
   suggestBrandId,
   unassignedTemplates,
 } from "../brands";
@@ -36,8 +41,37 @@ describe("parseBrands", () => {
         treasuryWallet: "0xabc",
         defaultMintRecipient: null,
         cardCheckout: false,
+        linkDomains: [],
+        returnUrl: null,
+        warrantyUrl: null,
+        repairUrl: null,
+        storeUrl: null,
       },
     ]);
+  });
+
+  it("reads the after-sale links, and anything odd as none", () => {
+    const [brand] = parseBrands([
+      {
+        id: "aura",
+        name: "Aura",
+        linkDomains: ["aura.example", 7, "", null, "shop.aura.example"],
+        returnUrl: "https://help.aura.example/returns",
+        warrantyUrl: "",
+        repairUrl: 12,
+        storeUrl: "https://shop.aura.example/",
+      },
+    ]);
+    expect(brand).toMatchObject({
+      linkDomains: ["aura.example", "shop.aura.example"],
+      returnUrl: "https://help.aura.example/returns",
+      warrantyUrl: null,
+      repairUrl: null,
+      storeUrl: "https://shop.aura.example/",
+    });
+    expect(
+      parseBrands([{ id: "a", name: "A", linkDomains: "aura.example" }])[0]!.linkDomains,
+    ).toEqual([]);
   });
 
   it("reads card payments as on only for a real true", () => {
@@ -353,5 +387,79 @@ describe("logoUrlFromUpload", () => {
     ]) {
       expect(logoUrlFromUpload(bad)).toBeNull();
     }
+  });
+});
+
+/**
+ * After-sale links (RESET-13, RESET-20): what staff type, and what the form
+ * tells them before tagit-services checks the same rules again.
+ */
+describe("the brand's domain list, as typed", () => {
+  it("splits on commas, spaces and new lines, lower case, once each, in order", () => {
+    expect(parseDomainList(" Shop.Aura.example,aura.example\n aura.EXAMPLE ,, ")).toEqual([
+      "aura.example",
+      "shop.aura.example",
+    ]);
+    expect(parseDomainList("")).toEqual([]);
+  });
+
+  it("is fine for plain names", () => {
+    expect(domainListProblem(["aura.example", "shop.aura.example"])).toBeNull();
+    expect(domainListProblem([])).toBeNull();
+  });
+
+  it.each([
+    "https://aura.example",
+    "aura.example/returns",
+    "aura.example:443",
+    "localhost",
+    "203.0.113.7",
+    "*.aura.example",
+  ])("says what is wrong with %s", (entry) => {
+    expect(domainListProblem([entry])).toContain(entry);
+  });
+
+  it("takes at most ten", () => {
+    const eleven = Array.from({ length: MAX_LINK_DOMAINS + 1 }, (_, i) => `brand${i}.example`);
+    expect(domainListProblem(eleven)).toContain("At most");
+    expect(domainListProblem(eleven.slice(0, MAX_LINK_DOMAINS))).toBeNull();
+  });
+});
+
+describe("one after-sale link, as typed", () => {
+  const LIST = ["aura.example"];
+
+  it("is fine empty (that clears it), on the domain, or on a name under it", () => {
+    expect(linkProblem("", LIST)).toBeNull();
+    expect(linkProblem("   ", LIST)).toBeNull();
+    expect(linkProblem("https://aura.example/returns", LIST)).toBeNull();
+    expect(linkProblem(" https://help.aura.example/r?src=tag ", LIST)).toBeNull();
+  });
+
+  it.each<[string, string]>([
+    ["http://aura.example/returns", "https://"],
+    ["aura.example/returns", "https://"],
+    ["javascript:alert(1)", "https://"],
+    ["https://user:pw@aura.example/", "user name"],
+    ["https://aura.example:8443/", "port"],
+    ["https://aura.example/returns#top", "#"],
+    ["https://returns.example/", "brand's domains"],
+    ["https://aura.example.evil.example/", "brand's domains"],
+    ["https://notaura.example/", "brand's domains"],
+  ])("says what is wrong with %s", (typed, word) => {
+    expect(linkProblem(typed, LIST)).toContain(word);
+  });
+
+  it("asks for the domain first when the list is empty", () => {
+    expect(linkProblem("https://aura.example/", [])).toContain("list first");
+  });
+
+  it("names the four links in the order the tap page shows them", () => {
+    expect(BRAND_LINKS.map((link) => link.field)).toEqual([
+      "returnUrl",
+      "warrantyUrl",
+      "repairUrl",
+      "storeUrl",
+    ]);
   });
 });

@@ -652,6 +652,23 @@ export function ActionLink({
   );
 }
 
+/** One action that submits its form. Same look as <ActionLink>. */
+export function ActionButton({
+  kind = "secondary",
+  children,
+}: {
+  kind?: "primary" | "secondary" | "dark";
+  children: ReactNode;
+}) {
+  const className =
+    kind === "primary" ? PRIMARY_BUTTON : kind === "dark" ? DARK_BUTTON : SECONDARY_BUTTON;
+  return (
+    <button type="submit" className={`${className} w-full`}>
+      {children}
+    </button>
+  );
+}
+
 // ── Technical details ────────────────────────────────────────────────────────
 
 /**

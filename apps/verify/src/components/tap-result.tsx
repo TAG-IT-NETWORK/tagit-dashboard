@@ -124,6 +124,12 @@ export interface TapResultProps {
     reviews?: ReactNode;
     /** Product history. */
     history?: ReactNode;
+    /**
+     * The after-sale buttons (return, warranty, repair, shop again). Shown
+     * only on a verified result; the page offers them only for what the brand
+     * has an address for.
+     */
+    service?: ReactNode;
   };
 }
 
@@ -414,6 +420,15 @@ export function TapResult({
             )}
             <Note icon="about">{COPY.ourSide.tip}</Note>
           </>
+        )}
+
+        {/* After the sale (RESET-13, RESET-20): what the brand offers from here,
+            and always the plain way. Only where the check passed. */}
+        {TAP_RESULT_KIND[state] === "verified" && (
+          <Section title={COPY.afterSale.title}>
+            {slots.service}
+            <Note icon="about">{COPY.afterSale.direct}</Note>
+          </Section>
         )}
 
         {/* A tap that gave no answer is never the end of the road for a return,

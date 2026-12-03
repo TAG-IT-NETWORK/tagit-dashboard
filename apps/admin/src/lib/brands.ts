@@ -14,6 +14,16 @@ export interface Brand {
    * True only when tagit-services says exactly `true`.
    */
   cardCheckout: boolean;
+  /**
+   * After-sale links (RESET-13, RESET-20): the web domains this brand's links
+   * may be on, and where a tap page sends its customers for a return, for
+   * warranty, for a repair, and to its own store. Staff only.
+   */
+  linkDomains: string[];
+  returnUrl: string | null;
+  warrantyUrl: string | null;
+  repairUrl: string | null;
+  storeUrl: string | null;
 }
 
 const text = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
@@ -35,9 +45,76 @@ export function parseBrands(value: unknown): Brand[] {
       treasuryWallet: text(row.treasuryWallet),
       defaultMintRecipient: text(row.defaultMintRecipient),
       cardCheckout: row.cardCheckout === true,
+      linkDomains: Array.isArray(row.linkDomains)
+        ? row.linkDomains.filter((d): d is string => typeof d === "string" && d.length > 0)
+        : [],
+      returnUrl: text(row.returnUrl),
+      warrantyUrl: text(row.warrantyUrl),
+      repairUrl: text(row.repairUrl),
+      storeUrl: text(row.storeUrl),
     });
   }
   return out;
+}
+
+// ── After-sale links ─────────────────────────────────────────────────────────
+
+/** The four links, in the order the tap page shows them, with the words staff see. */
+export const BRAND_LINKS = [
+  { field: "returnUrl", label: "Start a return" },
+  { field: "warrantyUrl", label: "Check warranty" },
+  { field: "repairUrl", label: "Book a repair" },
+  { field: "storeUrl", label: "Shop again (the brand's store)" },
+] as const;
+export type BrandLinkField = (typeof BRAND_LINKS)[number]["field"];
+
+export const MAX_LINK_DOMAINS = 10;
+const DOMAIN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+/** What staff typed as the domain list: names split on commas, spaces or new lines, lower case, once each. */
+export function parseDomainList(typed: string): string[] {
+  const seen = new Set<string>();
+  for (const part of typed.split(/[\s,]+/)) {
+    const domain = part.trim().toLowerCase();
+    if (domain) seen.add(domain);
+  }
+  return [...seen].sort();
+}
+
+/** Why a domain list cannot be saved, in plain words, or null. tagit-services checks again. */
+export function domainListProblem(domains: readonly string[]): string | null {
+  if (domains.length > MAX_LINK_DOMAINS) return `At most ${MAX_LINK_DOMAINS} domains.`;
+  const bad = domains.find((domain) => !DOMAIN.test(domain));
+  return bad === undefined
+    ? null
+    : `"${bad}" is not a plain domain name. Write it like example.com: no https://, no path, no port.`;
+}
+
+/**
+ * Why one link cannot be saved, in plain words, or null. Empty is fine: it
+ * clears the link. The same rule tagit-services applies, said for a person:
+ * https, no user name, password or port, and on one of the brand's domains.
+ */
+export function linkProblem(typed: string, domains: readonly string[]): string | null {
+  const value = typed.trim();
+  if (value === "") return null;
+  if (!value.startsWith("https://")) return "Must start with https://";
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return "This is not a full web address.";
+  }
+  if (url.username !== "" || url.password !== "") return "Must not carry a user name or password.";
+  if (url.port !== "") return "Must not name a port.";
+  if (url.hash !== "") return "Must not end in a # part.";
+  const host = url.hostname.toLowerCase();
+  if (!domains.some((domain) => host === domain || host.endsWith(`.${domain}`))) {
+    return domains.length === 0
+      ? "Add the brand's domain to the list first."
+      : "Must be on one of the brand's domains listed above.";
+  }
+  return null;
 }
 
 // ── Card payments per brand ──────────────────────────────────────────────────
@@ -155,7 +232,7 @@ export function brandError(code: unknown, status: number): string {
       return "Only a platform admin can manage brands.";
     case "VALIDATION_ERROR":
     case "INVALID_REQUEST":
-      return "Some details were not accepted. Check the ID, the logo address and the wallet addresses.";
+      return "Some details were not accepted. Check the ID, the logo address, the wallet addresses and the links.";
     case "UNAUTHENTICATED":
       return "Your session ended. Sign in again.";
     default:

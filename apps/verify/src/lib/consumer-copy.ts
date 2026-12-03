@@ -349,6 +349,23 @@ export const COPY = {
   },
 
   /**
+   * After the sale, on a verified result (RESET-13, RESET-20). A button shows
+   * only for what the brand has an address for; each opens the brand's own
+   * site. `direct` always shows: the brand's normal way is never taken away.
+   */
+  afterSale: {
+    title: "Need something for this product?",
+    buttons: {
+      return: "Start a return",
+      warranty: "Check warranty",
+      repair: "Book a repair",
+      shop: "Shop again",
+    },
+    opens: "These open the brand's own site.",
+    direct: "For a return, warranty help or a repair you can always ask the brand directly.",
+  },
+
+  /**
    * Another way to get service (RESET-14; PRD-RESET-001 §7: "A failed or
    * missing tap offers another way to get service. A lost tag does not remove
    * return or warranty rights"). Shown whenever the tap gave no answer.

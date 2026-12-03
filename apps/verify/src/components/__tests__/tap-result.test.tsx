@@ -393,6 +393,29 @@ describe("the parts each state does and does not get", () => {
     expect(body(state)).toContain(`data-result="${TAP_RESULT_KIND[state]}"`);
   });
 
+  // RESET-13, RESET-20: after the sale, on a verified result only.
+  it("names the after-sale section, and the plain way to the brand, exactly where the check passed", () => {
+    for (const state of STATES) {
+      const verified = TAP_RESULT_KIND[state] === "verified";
+      expect(has(state, `## ${COPY.afterSale.title}`), state).toBe(verified);
+      expect(has(state, COPY.afterSale.direct), state).toBe(verified);
+    }
+  });
+
+  it("puts the page's after-sale buttons in that section, and nowhere on a page that did not pass", () => {
+    const buttons = <form data-after-sale="" />;
+    for (const state of STATES) {
+      const html = renderToStaticMarkup(<TapResult state={state} slots={{ service: buttons }} />);
+      expect(html.includes("data-after-sale"), state).toBe(TAP_RESULT_KIND[state] === "verified");
+    }
+  });
+
+  it("a page that passed never shows both ways of saying it: the no-answer block stays off it", () => {
+    for (const state of STATES.filter((s) => TAP_RESULT_KIND[s] === "verified")) {
+      expect(has(state, COPY.otherWay.title), state).toBe(false);
+    }
+  });
+
   it("offers Try again, to the same tap, only when our side failed", () => {
     expect(body("ourSide")).toContain('href="/sun?picc=AA&amp;cmac=BB"');
     expect(has("ourSide", COPY.actions.tryAgain)).toBe(true);
