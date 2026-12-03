@@ -21,8 +21,12 @@ vi.mock("@/lib/dpp", async (importOriginal) => ({
 
 import { GET as dpp } from "@/app/api/dpp/[...segments]/route";
 import { GET as verify } from "@/app/api/verify/route";
+import { encodeAbiParameters, keccak256, parseAbiParameters } from "viem";
+
 import { TAP_STATES } from "@/lib/consumer-copy";
-import { uidToTagHash } from "@/lib/contract";
+import { CONTRACT_ADDRESS, uidToTagHash } from "@/lib/contract";
+import { CHAIN_ID } from "@/lib/dpp";
+import { addressCommitment } from "@/lib/verdict";
 import { mintSunUrl } from "@/lib/sdm";
 import { TAP_DEVICE_HEADER, newTapDeviceId } from "@/lib/tap-device-cookie";
 
@@ -301,5 +305,108 @@ describe("GET /api/dpp — the machine-readable passport", () => {
     store.openTapLink.mockResolvedValue(answer);
     const res = await callDpp();
     expect(res.headers.get("cache-control")).toBe("no-store, no-cache, must-revalidate");
+  });
+});
+
+/**
+ * SEC-RESET-002 F2 (RESET-22): neither tap route gives out the owner's wallet
+ * address. Both carry the per-item hash of it that /api/asset returns as
+ * `owner_commitment`, so a caller who holds a candidate address can still
+ * check it, and nobody is handed an address they did not already have.
+ */
+describe("the owner on the tap routes: a hash, never an address", () => {
+  /** The documented formula, worked out here without the code under test. */
+  const hashOf = (tokenId: bigint, owner: string) =>
+    keccak256(
+      encodeAbiParameters(parseAbiParameters("uint256, address, uint256, address"), [
+        BigInt(CHAIN_ID),
+        CONTRACT_ADDRESS,
+        tokenId,
+        owner as `0x${string}`,
+      ]),
+    );
+  const EXPECTED = hashOf(58n, OWNER);
+  const everywhere = (body: unknown) => JSON.stringify(body).toLowerCase();
+
+  it("the hash is the one /api/asset uses for the same item", () => {
+    expect(addressCommitment(58n, OWNER)).toBe(EXPECTED);
+    expect(EXPECTED).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+
+  it("/api/verify carries that hash in place of the owner", async () => {
+    const body = await (await callVerify()).json();
+    expect(body.asset.ownerCommitment).toBe(EXPECTED);
+    expect(Object.keys(body.asset)).not.toContain("owner");
+    expect(everywhere(body)).not.toContain(OWNER.toLowerCase());
+  });
+
+  it("/api/verify keeps every other field of the item it had", async () => {
+    record.loadProduct.mockResolvedValue({ ...PRODUCT, origin: "South Korea", msrp: "49.50" });
+    const body = await (await callVerify()).json();
+    expect(Object.keys(body.asset).sort()).toEqual(
+      [
+        "brand",
+        "image",
+        "lifecycleState",
+        "msrp",
+        "name",
+        "origin",
+        "ownerCommitment",
+        "sku",
+        "stateCode",
+        "timestamp",
+        "tokenId",
+      ].sort(),
+    );
+  });
+
+  it("the passport carries the same hash in place of the owner", async () => {
+    const body = await (await callDpp()).json();
+    expect(body.credentialSubject.ownerCommitment).toBe(EXPECTED);
+    expect(Object.keys(body.credentialSubject)).not.toContain("owner");
+    expect(everywhere(body)).not.toContain(OWNER.toLowerCase());
+  });
+
+  it("is the same on both routes and on both forms of the passport address", async () => {
+    const onVerify = (await (await callVerify()).json()).asset.ownerCommitment;
+    const byNumber = (await (await callDpp()).json()).credentialSubject.ownerCommitment;
+    const byCode = (await (await callDpp(tapQuery(), {}, "01/09506000134352/21/SN-1")).json())
+      .credentialSubject.ownerCommitment;
+    expect([onVerify, byNumber, byCode]).toEqual([EXPECTED, EXPECTED, EXPECTED]);
+  });
+
+  it("is tied to the item: the same owner hashes differently on another item", async () => {
+    chain.getTokenByTag.mockResolvedValue(59n);
+    const body = await (await callVerify()).json();
+    expect(body.asset.ownerCommitment).toBe(hashOf(59n, OWNER));
+    expect(body.asset.ownerCommitment).not.toBe(EXPECTED);
+  });
+
+  it("an item nobody owns has no hash, on either route", async () => {
+    chain.getAsset.mockResolvedValue({ ...ASSET, owner: `0x${"0".repeat(40)}`, state: 3 });
+    expect((await (await callVerify()).json()).asset.ownerCommitment).toBeNull();
+    expect((await (await callDpp()).json()).credentialSubject.ownerCommitment).toBeNull();
+  });
+
+  it("the same phone opening its link again gets the hash too, never the address", async () => {
+    store.openTapLink.mockResolvedValue({ kind: "again", secondsAgo: 30 });
+    for (const body of [await (await callVerify()).json(), await (await callDpp()).json()]) {
+      expect(everywhere(body)).toContain(EXPECTED);
+      expect(everywhere(body)).not.toContain(OWNER.toLowerCase());
+    }
+  });
+
+  it("no answer of either route names the owner's address, whatever the link's state", async () => {
+    for (const answer of [
+      { kind: "fresh" },
+      { kind: "again", secondsAgo: 5 },
+      { kind: "used" },
+      { kind: "unavailable" },
+    ]) {
+      store.openTapLink.mockResolvedValue(answer);
+      for (const res of [await callVerify(), await callDpp()]) {
+        expect(everywhere(await res.json()), answer.kind).not.toContain(OWNER.toLowerCase());
+      }
+    }
   });
 });

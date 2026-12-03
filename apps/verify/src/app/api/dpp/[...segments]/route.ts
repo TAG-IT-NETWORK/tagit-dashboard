@@ -21,6 +21,7 @@ import { parseGs1Path } from "@/lib/gs1";
 import { resolveTap } from "@/lib/resolve";
 import { buildDpp, dppToVerifiableCredential, loadProduct, type ProductMetadata } from "@/lib/dpp";
 import { neverCacheControl } from "@/lib/cache";
+import { addressCommitment } from "@/lib/verdict";
 import { tapContextOf } from "@/lib/tap-context";
 import { tapCountryOf } from "@/lib/tap-country";
 import { tapDeviceOf } from "@/lib/tap-device";
@@ -153,7 +154,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ segments
         tokenId: res.tokenId,
         uid: res.uid,
         counter: res.counter,
-        asset: res.asset,
+        asset: { timestamp: res.asset.timestamp, state: res.asset.state },
+        // The owner's address stops here: the passport is given its hash only.
+        ownerCommitment: addressCommitment(res.tokenId, res.asset.owner),
         metadataHash: res.metadataHash,
         product,
         verifiedAt: new Date(checkedAt).toISOString(),
