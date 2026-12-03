@@ -62,7 +62,7 @@ const TOKEN_ID_SCHEMA = {
     token_id: {
       type: ["string", "integer"],
       description:
-        "TAGITCore token id as a decimal integer, e.g. 5 or \"5\". uint256 range. " +
+        'TAGITCore token id as a decimal integer, e.g. 5 or "5". uint256 range. ' +
         "Prefer the string form for ids above 2^53. Ids that were never minted are " +
         "not an error on-chain: they resolve to a zero record and are reported as " +
         "ASSET_NOT_FOUND.",
@@ -329,7 +329,7 @@ export function summarise(name: string, result: ToolResult): string {
       return s.available
         ? `Token ${s.token_id}: ${s.event_count} lifecycle event(s), oldest first.`
         : `Token ${s.token_id}: history could NOT be read (${(s.unavailable as { code: string }).code}). ` +
-          `This is not an empty history.`;
+            `This is not an empty history.`;
     case "check_flagged":
       return (
         `Token ${s.token_id}: flagged=${s.flagged}, state=${s.state}, authentic=${s.authentic}.` +

@@ -186,7 +186,11 @@ function ok(id: JsonRpcId, result: unknown): Outcome {
 function fail(id: JsonRpcId, code: number, message: string, data?: unknown): Outcome {
   return {
     kind: "respond",
-    body: { jsonrpc: "2.0", id, error: data === undefined ? { code, message } : { code, message, data } },
+    body: {
+      jsonrpc: "2.0",
+      id,
+      error: data === undefined ? { code, message } : { code, message, data },
+    },
   };
 }
 
@@ -212,7 +216,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * against an older server instead of failing the handshake outright.
  */
 function negotiate(requested: unknown): string {
-  if (typeof requested === "string" && (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)) {
+  if (
+    typeof requested === "string" &&
+    (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
+  ) {
     return requested;
   }
   return LATEST_PROTOCOL_VERSION;
@@ -289,7 +296,10 @@ async function handleToolsCall(id: JsonRpcId, params: Record<string, unknown>): 
  */
 export async function handleMessage(message: unknown): Promise<Outcome> {
   if (!isPlainObject(message)) {
-    return { kind: "respond", body: protocolError(INVALID_REQUEST, "message must be a JSON object") };
+    return {
+      kind: "respond",
+      body: protocolError(INVALID_REQUEST, "message must be a JSON object"),
+    };
   }
   if (message.jsonrpc !== "2.0") {
     return { kind: "respond", body: protocolError(INVALID_REQUEST, 'jsonrpc must be "2.0"') };
@@ -331,7 +341,11 @@ export async function handleMessage(message: unknown): Promise<Outcome> {
       // Not advertised in `capabilities`, so a spec-compliant client will not
       // ask. Some hosts probe anyway; -32601 is the correct answer and is
       // cheaper than the empty list that would imply we support the capability.
-      return fail(id, METHOD_NOT_FOUND, `${method} is not supported: this server exposes tools only`);
+      return fail(
+        id,
+        METHOD_NOT_FOUND,
+        `${method} is not supported: this server exposes tools only`,
+      );
     default:
       return fail(id, METHOD_NOT_FOUND, `unknown method: ${method}`);
   }

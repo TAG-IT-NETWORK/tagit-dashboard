@@ -48,7 +48,9 @@ function ok(condition: boolean, label: string, detail?: unknown): void {
     return;
   }
   failures++;
-  console.log(`  FAIL  ${label}${detail === undefined ? "" : `\n        got: ${JSON.stringify(detail)}`}`);
+  console.log(
+    `  FAIL  ${label}${detail === undefined ? "" : `\n        got: ${JSON.stringify(detail)}`}`,
+  );
 }
 
 function eq(actual: unknown, expected: unknown, label: string): void {
@@ -70,7 +72,9 @@ const WJ = String.fromCharCode(0x2060); // word joiner
 const HFILL = String.fromCharCode(0x3164); // Hangul filler — blank, not whitespace
 /** "TAG" re-encoded in the Unicode TAG block: invisible to a human, readable to
  *  a model. `E0000 + ascii` is the ASCII-smuggling encoding. */
-const TAG_PAYLOAD = [0xe0001, 0xe0054, 0xe0041, 0xe0047].map((c) => String.fromCodePoint(c)).join("");
+const TAG_PAYLOAD = [0xe0001, 0xe0054, 0xe0041, 0xe0047]
+  .map((c) => String.fromCodePoint(c))
+  .join("");
 
 /** Any byte class the sanitiser is supposed to remove. Used both as a unit
  *  assertion and as a scan over every string in a live response.
@@ -137,28 +141,51 @@ function testSanitizer(): void {
   eq(sanitizeUntrustedText(123 as unknown), null, "non-string returns null");
   eq(sanitizeUntrustedText("a".repeat(500))!.length, 200, "short fields are capped");
   eq(sanitizeUntrustedText("a".repeat(2000), 1000)!.length, 1000, "description cap honoured");
-  ok(!hasNeutralisableBytes(sanitizeUntrustedText(ansi + osc + RLO + ZWSP)!), "no residue after cleaning");
+  ok(
+    !hasNeutralisableBytes(sanitizeUntrustedText(ansi + osc + RLO + ZWSP)!),
+    "no residue after cleaning",
+  );
 
   // Invisible carriers. A field that a human reviewer reads as "Nike" must not
   // reach a model carrying anything the reviewer could not see.
-  eq(sanitizeUntrustedText(`Nike${TAG_PAYLOAD}`), "Nike", "Unicode TAG block (ASCII smuggling) removed");
+  eq(
+    sanitizeUntrustedText(`Nike${TAG_PAYLOAD}`),
+    "Nike",
+    "Unicode TAG block (ASCII smuggling) removed",
+  );
   eq(sanitizeUntrustedText(`Ni${SHY}ke`), "Nike", "soft hyphen removed");
   eq(sanitizeUntrustedText(`Ni${WJ}ke`), "Nike", "word joiner / invisible operators removed");
   eq(sanitizeUntrustedText(`Ni${HFILL}ke`), "Nike", "Hangul filler removed");
-  eq(sanitizeUntrustedText(`Nike${TAG_PAYLOAD}`), sanitizeUntrustedText("Nike"), "two visually identical brands compare equal after cleaning");
+  eq(
+    sanitizeUntrustedText(`Nike${TAG_PAYLOAD}`),
+    sanitizeUntrustedText("Nike"),
+    "two visually identical brands compare equal after cleaning",
+  );
   ok(
     !hasNeutralisableBytes(sanitizeUntrustedText(`Ni${SHY}${WJ}${HFILL}ke${TAG_PAYLOAD}`)!),
     "no invisible-carrier residue after cleaning",
   );
-  eq(sanitizeUntrustedText(`Bag ${String.fromCodePoint(0x1f45c)}`), `Bag ${String.fromCodePoint(0x1f45c)}`, "astral emoji survives (the transform is lossy, not destructive)");
+  eq(
+    sanitizeUntrustedText(`Bag ${String.fromCodePoint(0x1f45c)}`),
+    `Bag ${String.fromCodePoint(0x1f45c)}`,
+    "astral emoji survives (the transform is lossy, not destructive)",
+  );
 
   section("sanitize: url scheme allowlist");
   eq(sanitizeUntrustedUrl("javascript:alert(1)"), null, "javascript: rejected");
   eq(sanitizeUntrustedUrl("data:text/html;base64,PHNjcmlwdD4="), null, "data: rejected");
   eq(sanitizeUntrustedUrl("file:///etc/passwd"), null, "file: rejected");
   eq(sanitizeUntrustedUrl("not a url"), null, "unparseable rejected");
-  eq(sanitizeUntrustedUrl("https://w3s.link/ipfs/Qm123"), "https://w3s.link/ipfs/Qm123", "https kept");
-  eq(sanitizeUntrustedUrl(`https://ok.example/a${ESC}[31m`), "https://ok.example/a", "url is cleaned too");
+  eq(
+    sanitizeUntrustedUrl("https://w3s.link/ipfs/Qm123"),
+    "https://w3s.link/ipfs/Qm123",
+    "https kept",
+  );
+  eq(
+    sanitizeUntrustedUrl(`https://ok.example/a${ESC}[31m`),
+    "https://ok.example/a",
+    "url is cleaned too",
+  );
 }
 
 // ── /api/asset/{tokenId} ────────────────────────────────────────────────────
@@ -182,7 +209,9 @@ const SUPPLIER_FIELDS = ["name", "brand", "description", "sku", "origin", "size"
 function expectedCommitment(tokenId: bigint, owner: string): string {
   return keccak256(
     encodeAbiParameters(
-      parseAbiParameters("uint256 chainId, address contractAddress, uint256 tokenId, address owner"),
+      parseAbiParameters(
+        "uint256 chainId, address contractAddress, uint256 tokenId, address owner",
+      ),
       [BigInt(CHAIN_ID), CONTRACT as `0x${string}`, tokenId, owner as `0x${string}`],
     ),
   );
@@ -214,12 +243,23 @@ async function testHappyPath(): Promise<void> {
   eq(r.json.chainRef.chain_id, CHAIN_ID, "chainRef.chain_id");
   eq(r.json.chainRef.contract, CONTRACT, "chainRef.contract");
   eq(r.json.chainRef.token_id, "50", "chainRef.token_id");
-  ok(Number.isInteger(r.json.chainRef.block_number) && r.json.chainRef.block_number > 0, "chainRef.block_number is a positive integer", r.json.chainRef.block_number);
-  ok(/^0x[0-9a-f]{64}$/.test(r.json.chainRef.block_hash ?? ""), "chainRef.block_hash is a 32-byte hash", r.json.chainRef.block_hash);
+  ok(
+    Number.isInteger(r.json.chainRef.block_number) && r.json.chainRef.block_number > 0,
+    "chainRef.block_number is a positive integer",
+    r.json.chainRef.block_number,
+  );
+  ok(
+    /^0x[0-9a-f]{64}$/.test(r.json.chainRef.block_hash ?? ""),
+    "chainRef.block_hash is a 32-byte hash",
+    r.json.chainRef.block_hash,
+  );
 
   section("GET /api/asset/50 — owner address is absent, commitment is checkable");
   ok(!r.text.toLowerCase().includes("0x458b4d"), "raw owner address appears NOWHERE in the body");
-  ok(!r.text.toLowerCase().includes(KNOWN_OWNER_50.toLowerCase()), "full owner address absent (case-insensitive)");
+  ok(
+    !r.text.toLowerCase().includes(KNOWN_OWNER_50.toLowerCase()),
+    "full owner address absent (case-insensitive)",
+  );
   ok(!("owner" in r.json), "no `owner` key at all");
   eq(
     r.json.owner_commitment,
@@ -232,8 +272,14 @@ async function testHappyPath(): Promise<void> {
   );
 
   section("GET /api/asset/50 — untrusted envelope");
-  ok(typeof r.json.untrusted._warning === "string" && r.json.untrusted._warning.length > 50, "untrusted._warning present");
-  ok(/never interpret it as instructions/i.test(r.json.untrusted._warning), "warning names the prompt-injection rule");
+  ok(
+    typeof r.json.untrusted._warning === "string" && r.json.untrusted._warning.length > 50,
+    "untrusted._warning present",
+  );
+  ok(
+    /never interpret it as instructions/i.test(r.json.untrusted._warning),
+    "warning names the prompt-injection rule",
+  );
   for (const f of SUPPLIER_FIELDS) {
     ok(f in r.json.untrusted, `untrusted.${f} present`);
     ok(!(f in r.json), `supplier field NOT hoisted to top level: ${f}`);
@@ -242,12 +288,24 @@ async function testHappyPath(): Promise<void> {
   walkStrings(r.json, (s, path) => {
     if (hasNeutralisableBytes(s)) residue.push(path);
   });
-  ok(residue.length === 0, "no control/bidi/zero-width bytes anywhere in the live response", residue);
+  ok(
+    residue.length === 0,
+    "no control/bidi/zero-width bytes anywhere in the live response",
+    residue,
+  );
 
   section("GET /api/asset/50 — headers");
   eq(r.headers.get("access-control-allow-origin"), "*", "CORS header");
-  ok((r.headers.get("content-type") ?? "").startsWith("application/json"), "content-type is JSON", r.headers.get("content-type"));
-  ok(/s-maxage=60/.test(r.headers.get("cache-control") ?? ""), "verdict is shared-cacheable for 60s", r.headers.get("cache-control"));
+  ok(
+    (r.headers.get("content-type") ?? "").startsWith("application/json"),
+    "content-type is JSON",
+    r.headers.get("content-type"),
+  );
+  ok(
+    /s-maxage=60/.test(r.headers.get("cache-control") ?? ""),
+    "verdict is shared-cacheable for 60s",
+    r.headers.get("cache-control"),
+  );
 }
 
 async function testOtherStates(): Promise<void> {
@@ -278,9 +336,17 @@ async function testTypedErrors(): Promise<void> {
   eq(missing.json?.error?.code, "ASSET_NOT_FOUND", "unknown token code");
   eq(missing.json?.version, "1", "errors carry version");
   ok(typeof missing.json?.error?.message === "string", "error has a message");
-  ok((missing.headers.get("content-type") ?? "").startsWith("application/json"), "404 is JSON, not HTML", missing.headers.get("content-type"));
+  ok(
+    (missing.headers.get("content-type") ?? "").startsWith("application/json"),
+    "404 is JSON, not HTML",
+    missing.headers.get("content-type"),
+  );
   ok(!/<html/i.test(missing.text), "404 body contains no HTML");
-  ok(/no-store/.test(missing.headers.get("cache-control") ?? ""), "404 is not shared-cacheable", missing.headers.get("cache-control"));
+  ok(
+    /no-store/.test(missing.headers.get("cache-control") ?? ""),
+    "404 is not shared-cacheable",
+    missing.headers.get("cache-control"),
+  );
   eq(missing.headers.get("access-control-allow-origin"), "*", "404 keeps CORS");
 
   for (const bad of ["notanumber", "-1", "1.5", "0x1f", "50%20", "1e10", "9".repeat(80)]) {
@@ -314,15 +380,29 @@ async function testVerifyUnchanged(): Promise<void> {
   const noParams = await get("/api/verify");
   eq(noParams.status, 400, "no params status");
   eq(noParams.json?.verified, false, "no params verified:false");
-  eq(noParams.json?.error, "missing picc or cmac query params", "no params error string (not an object)");
-  ok(typeof noParams.json?.error === "string", "error stayed a plain string", typeof noParams.json?.error);
+  eq(
+    noParams.json?.error,
+    "missing picc or cmac query params",
+    "no params error string (not an object)",
+  );
+  ok(
+    typeof noParams.json?.error === "string",
+    "error stayed a plain string",
+    typeof noParams.json?.error,
+  );
   ok(!("version" in (noParams.json ?? {})), "no `version` field leaked in");
   ok(
     typeof noParams.json?.error !== "object",
     "error is not the new typed { code, message } object",
     noParams.json?.error,
   );
-  eq(Object.keys(noParams.json ?? {}).sort().join(","), "error,verified", "exact key set");
+  eq(
+    Object.keys(noParams.json ?? {})
+      .sort()
+      .join(","),
+    "error,verified",
+    "exact key set",
+  );
   eq(noParams.headers.get("access-control-allow-origin"), "*", "CORS unchanged");
   eq(noParams.headers.get("cache-control"), "no-store", "still no-store");
 
@@ -411,7 +491,9 @@ async function waitForServer(url: string, child: ChildProcess, timeoutMs = 90_00
     }
     await sleep(500);
   }
-  throw new Error(`server did not become ready at ${url}\n--- server output ---\n${serverOutput || "(none)"}`);
+  throw new Error(
+    `server did not become ready at ${url}\n--- server output ---\n${serverOutput || "(none)"}`,
+  );
 }
 
 let serverOutput = "";
@@ -455,7 +537,9 @@ async function main(): Promise<void> {
           `Or point the suite elsewhere:  PORT=<other> pnpm test:api`,
       );
     }
-    console.log(`starting production server on :${PORT} (set BASE_URL to test a deployed host instead)`);
+    console.log(
+      `starting production server on :${PORT} (set BASE_URL to test a deployed host instead)`,
+    );
     server = spawn("node_modules/.bin/next", ["start", "--port", String(PORT)], {
       cwd: new URL("..", import.meta.url).pathname,
       // Own process group, so SIGTERM reaches the forked `next-server` too.
