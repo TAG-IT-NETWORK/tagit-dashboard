@@ -10,6 +10,7 @@ import {
   openHandoff,
   readOffered,
   safeBrandUrl,
+  tapPageFor,
 } from "../after-sale";
 
 const DEVICE_ID = "AbCdEfGhIjKlMnOpQrStUv";
@@ -245,5 +246,51 @@ describe("the phone, read from the cookie", () => {
     "other=1",
   ])("is nothing for the cookie header %j", (cookie) => {
     expect(deviceFromCookie(headers(cookie ? { cookie } : {}), OWN)).toBeNull();
+  });
+});
+
+describe("the tap page a shopper is sent back to", () => {
+  const PICC = "00112233445566778899AABBCCDDEEFF";
+  const CMAC = "0011223344556677";
+  const SUN = `https://verify.tagit.network/sun?picc=${PICC}&cmac=${CMAC}`;
+  const back = (from: unknown) => tapPageFor(from, PICC, CMAC, OWN);
+
+  it("is the product-code page they were on, with the same tap link and nothing else", () => {
+    expect(back("/01/09506000134352/21/SN-1")).toBe(
+      `https://verify.tagit.network/01/09506000134352/21/SN-1?picc=${PICC}&cmac=${CMAC}`,
+    );
+    expect(back("/01/09506000134352/21/SN%201")).toContain("/21/SN%201?picc=");
+  });
+
+  it.each([undefined, null, "", "/sun", 7, ["/01/1"], "/asset/65", "/api/buy", "/01/", "/01"])(
+    "is the plain tap page for %j",
+    (from) => {
+      expect(back(from)).toBe(SUN);
+    },
+  );
+
+  it.each([
+    "https://evil.example/01/1",
+    "//evil.example/01/1",
+    "/\\evil.example/01/1",
+    "/01/../admin",
+    "/01/%2e%2e/admin",
+    "/01/%2E%2E/admin",
+    "/01/1/../../api/buy",
+    "/01/./1",
+    "/01//evil.example",
+    "/01/1?next=//evil.example",
+    "/01/1#x",
+    "/01/1/",
+    "/01/1 2",
+    "/01/" + "a".repeat(400),
+  ])("is the plain tap page for a path that is not what it seems: %j", (from) => {
+    expect(back(from)).toBe(SUN);
+  });
+
+  it("is on this host even when the request reached us under another name", () => {
+    expect(
+      tapPageFor("/01/1/21/2", PICC, CMAC, "https://preview-abc.vercel.app/api/after-sale"),
+    ).toBe(`https://preview-abc.vercel.app/01/1/21/2?picc=${PICC}&cmac=${CMAC}`);
   });
 });

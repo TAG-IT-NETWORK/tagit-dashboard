@@ -207,6 +207,57 @@ describe("what fails, and where it ends", () => {
   });
 });
 
+describe("which tap page a no goes back to", () => {
+  const GS1 = "/01/09506000134352/21/SN-1";
+  const usedLink = () =>
+    taps.resolveTap.mockResolvedValue({ kind: "link-used", uid: UID, counter: 7 });
+
+  it("the product-code page the shopper was on, with the same tap link", async () => {
+    usedLink();
+    const res = await press({ from: GS1 });
+    expect(res.headers.get("location")).toBe(`${HOST}${GS1}?picc=${PICC}&cmac=${CMAC}`);
+  });
+
+  it("the plain tap page when the form names it, or names nothing", async () => {
+    usedLink();
+    expect((await press({ from: "/sun" })).headers.get("location")).toBe(BACK);
+    expect((await press()).headers.get("location")).toBe(BACK);
+  });
+
+  it.each([
+    "https://evil.example/01/1/21/2",
+    "//evil.example/01/1/21/2",
+    "/\\evil.example/01/1",
+    "/01/../admin",
+    "/01/%2e%2e/admin",
+    "/01/1/../../api/buy",
+    "/01/./1",
+    "/01//evil.example",
+    "/01/1/21/2?next=https://evil.example",
+    "/01/1/21/2#x",
+    "/asset/65",
+    "/api/buy",
+    "javascript:alert(1)",
+    "/01/" + "a".repeat(400),
+    "",
+  ])("never leaves this host or the tap pages, whatever the form says: %j", async (from) => {
+    usedLink();
+    const location = (await press({ from })).headers.get("location")!;
+    const url = new URL(location);
+    expect(url.origin).toBe(HOST);
+    expect(url.pathname === "/sun" || /^\/01\/[A-Za-z0-9%._~/-]+$/.test(url.pathname)).toBe(true);
+    expect(url.pathname).not.toContain("..");
+    expect(url.pathname).not.toContain("//");
+    expect([...url.searchParams.keys()]).toEqual(["picc", "cmac"]);
+    expect(location).not.toContain("evil.example");
+  });
+
+  it("where the shopper came from never changes where a yes goes", async () => {
+    const res = await press({ from: GS1 });
+    expect(res.headers.get("location")).toBe(BRAND_PAGE);
+  });
+});
+
 describe("a post from another site", () => {
   it.each<[string, Record<string, string>]>([
     ["another site", { origin: "https://evil.example" }],

@@ -28,6 +28,10 @@ const SERVICES_URL = process.env.SERVICES_URL || "https://api.tagit.network";
 export const OFFER_TIMEOUT_MS = 2_500;
 export const HANDOFF_TIMEOUT_MS = 8_000;
 
+/** A press every few seconds is a person. More is not. */
+export const AFTER_SALE_RATE_LIMIT = 20;
+export const AFTER_SALE_RATE_WINDOW_SECONDS = 600;
+
 export const SERVICE_ACTIONS = ["return", "warranty", "repair"] as const;
 export type ServiceAction = (typeof SERVICE_ACTIONS)[number];
 export const AFTER_SALE_ACTIONS = [...SERVICE_ACTIONS, "shop"] as const;
@@ -227,4 +231,42 @@ export function deviceFromCookie(headers: Pick<Headers, "get">, requestUrl: stri
     return isTapDeviceId(id) ? createHash("sha256").update(id).digest("hex") : null;
   }
   return null;
+}
+
+/** The tap link's two values: hex, as the tag writes them. */
+const TAP_VALUE = /^[0-9a-fA-F]{8,128}$/;
+
+export function isTapValue(value: unknown): value is string {
+  return typeof value === "string" && TAP_VALUE.test(value);
+}
+
+/** A product-code tap page: /01/ and path segments of plain characters. */
+const PRODUCT_CODE_PATH = /^\/01\/[A-Za-z0-9%._~-]+(?:\/[A-Za-z0-9%._~-]+)*$/;
+
+/**
+ * The shopper's own tap page, to send them back to when a hand-off does not
+ * go ahead. A tap page is `/sun` or a product-code page under `/01/`; the
+ * form says which one it was on (`from`). That value is the caller's own
+ * word, so it is only ever used as a path on THIS host: anything that is not
+ * one of the two, or that would leave this host, falls back to `/sun`, which
+ * shows the same tap.
+ */
+export function tapPageFor(from: unknown, picc: string, cmac: string, requestUrl: string): string {
+  const own = new URL(requestUrl);
+  const query = `?picc=${encodeURIComponent(picc)}&cmac=${encodeURIComponent(cmac)}`;
+  const plain = new URL(`/sun${query}`, own.origin).toString();
+  if (typeof from !== "string" || from.length > 300 || !PRODUCT_CODE_PATH.test(from)) return plain;
+  let back: URL;
+  try {
+    back = new URL(from, own.origin);
+  } catch {
+    return plain;
+  }
+  // The address must come out of the parser exactly as it went in: a ".."
+  // (written out or as %2e) would be folded away and land somewhere else on
+  // this host. And never another host, whatever the pattern let through.
+  if (back.origin !== own.origin || back.pathname !== from) return plain;
+  back.search = query;
+  back.hash = "";
+  return back.toString();
 }

@@ -120,7 +120,11 @@ describe("<TapVerdict> — what the page is told about the link", () => {
  * where the check passed and only when it knows the tap link to post back.
  */
 describe("<TapVerdict> — when the page offers the after-sale buttons", () => {
-  const TAP = { picc: "00112233445566778899AABBCCDDEEFF", cmac: "0011223344556677" };
+  const TAP = {
+    picc: "00112233445566778899AABBCCDDEEFF",
+    cmac: "0011223344556677",
+    path: "/sun",
+  };
 
   async function slotsOf(res: TapResolution, lookup: AssetLookup | null, tap?: typeof TAP) {
     const element = await TapVerdict({

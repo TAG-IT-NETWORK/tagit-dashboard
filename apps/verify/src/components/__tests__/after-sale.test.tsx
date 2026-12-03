@@ -13,12 +13,14 @@ import { AfterSaleButtons } from "../after-sale";
 
 const PICC = "00112233445566778899AABBCCDDEEFF";
 const CMAC = "0011223344556677";
+const FROM = "/01/09506000134352/21/SN-1";
 
 async function html(offered: Offered): Promise<string> {
   const node = await AfterSaleButtons({
     offered: Promise.resolve(offered),
     picc: PICC,
     cmac: CMAC,
+    from: FROM,
   });
   return node === null ? "" : renderToStaticMarkup(node);
 }
@@ -61,8 +63,8 @@ describe("the after-sale buttons", () => {
       const fields = [
         ...form.matchAll(/<input type="hidden" name="([a-z]+)" value="([^"]*)"/g),
       ].map((m) => [m[1], m[2]]);
-      expect(fields.map(([name]) => name)).toEqual(["action", "picc", "cmac"]);
-      expect(Object.fromEntries(fields)).toMatchObject({ picc: PICC, cmac: CMAC });
+      expect(fields.map(([name]) => name)).toEqual(["action", "picc", "cmac", "from"]);
+      expect(Object.fromEntries(fields)).toMatchObject({ picc: PICC, cmac: CMAC, from: FROM });
       expect(form).toMatch(/<button type="submit"/);
     }
   });

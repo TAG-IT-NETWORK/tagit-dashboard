@@ -1,5 +1,14 @@
 import { clientKey, createRateLimitStore } from "@/lib/rate-limit";
-import { deviceFromCookie, fromOwnPage, isAfterSaleAction, openHandoff } from "@/lib/after-sale";
+import {
+  AFTER_SALE_RATE_LIMIT,
+  AFTER_SALE_RATE_WINDOW_SECONDS,
+  deviceFromCookie,
+  fromOwnPage,
+  isAfterSaleAction,
+  isTapValue,
+  openHandoff,
+  tapPageFor,
+} from "@/lib/after-sale";
 import { uidToTagHash } from "@/lib/contract";
 import { resolveTap } from "@/lib/resolve";
 
@@ -9,8 +18,9 @@ import { resolveTap } from "@/lib/resolve";
  * (RESET-13, RESET-20; SEC-RESET-002 v0.3 section 3).
  *
  * The form carries the tap link (the same two values the tap page was opened
- * with) and the action. NOTHING ELSE IN THE REQUEST IS USED: there is no
- * field for an address, and one that is sent is never read.
+ * with), the action, and which of our tap pages it was on. NOTHING ELSE IN
+ * THE REQUEST IS USED: there is no field for an address to go to, and one
+ * that is sent is never read.
  *
  * In order, and it stops at the first no:
  *   1. The POST must come from one of our own pages (`fromOwnPage`), so that
@@ -36,14 +46,7 @@ import { resolveTap } from "@/lib/resolve";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** A press every few seconds is a person. More is not. */
-export const AFTER_SALE_RATE_LIMIT = 20;
-export const AFTER_SALE_RATE_WINDOW_SECONDS = 600;
-
 const NEVER_CACHED = { "cache-control": "no-store", "referrer-policy": "no-referrer" } as const;
-
-/** The tap link's two values: hex, as the tag writes them. */
-const TAP_VALUE = /^[0-9a-fA-F]{8,128}$/;
 
 /** Released (3) or owned (4): the states the tap page shows as verified. */
 const isVerifiedState = (state: number): boolean => state === 3 || state === 4;
@@ -70,21 +73,12 @@ export async function POST(req: Request): Promise<Response> {
   const action = form?.get("action");
   const picc = form?.get("picc");
   const cmac = form?.get("cmac");
-  if (
-    !isAfterSaleAction(action) ||
-    typeof picc !== "string" ||
-    typeof cmac !== "string" ||
-    !TAP_VALUE.test(picc) ||
-    !TAP_VALUE.test(cmac)
-  ) {
-    return refuse(400);
-  }
+  if (!isAfterSaleAction(action) || !isTapValue(picc) || !isTapValue(cmac)) return refuse(400);
 
-  // Their own tap page, on this host. Where every "no" below ends up.
-  const back = new URL(
-    `/sun?picc=${encodeURIComponent(picc)}&cmac=${encodeURIComponent(cmac)}`,
-    req.url,
-  ).toString();
+  // Their own tap page, on this host: where every "no" below ends up. The
+  // form says which tap page it was on; see tapPageFor for how little of that
+  // is believed.
+  const back = tapPageFor(form?.get("from"), picc, cmac, req.url);
 
   const device = deviceFromCookie(req.headers, req.url);
   if (device === null) return seeOther(back);

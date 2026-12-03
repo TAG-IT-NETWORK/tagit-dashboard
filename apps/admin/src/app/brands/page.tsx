@@ -591,7 +591,23 @@ function BrandCard({
           </Button>
         </div>
 
-        <BrandLinksForm brand={brand} idle={idle} busy={busy} onSave={onSave} />
+        <BrandLinksForm
+          // Its own key: when the record's links change (a save, or an edit
+          // made elsewhere and then Refresh), this form starts again from the
+          // record, so stale links can never be saved over fresh ones. The
+          // rest of the card keeps what is typed in it.
+          key={JSON.stringify([
+            brand.linkDomains,
+            brand.returnUrl,
+            brand.warrantyUrl,
+            brand.repairUrl,
+            brand.storeUrl,
+          ])}
+          brand={brand}
+          idle={idle}
+          busy={busy}
+          onSave={onSave}
+        />
 
         <div className="border-t border-border pt-4 space-y-2" data-card-switch={brand.id}>
           <h3 className="text-sm font-medium flex flex-wrap items-center gap-2">

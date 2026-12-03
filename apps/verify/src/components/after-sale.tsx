@@ -21,10 +21,13 @@ export async function AfterSaleButtons({
   offered,
   picc,
   cmac,
+  from,
 }: {
   offered: Promise<Offered>;
   picc: string;
   cmac: string;
+  /** The path of the tap page these buttons are on: where a "no" sends the shopper back. */
+  from: string;
 }) {
   const { actions, shop } = await offered;
   const shown: AfterSaleAction[] = [...actions, ...(shop ? (["shop"] as const) : [])];
@@ -42,6 +45,7 @@ export async function AfterSaleButtons({
           <input type="hidden" name="action" value={action} />
           <input type="hidden" name="picc" value={picc} />
           <input type="hidden" name="cmac" value={cmac} />
+          <input type="hidden" name="from" value={from} />
           <ActionButton>{COPY.afterSale.buttons[action]}</ActionButton>
         </form>
       ))}

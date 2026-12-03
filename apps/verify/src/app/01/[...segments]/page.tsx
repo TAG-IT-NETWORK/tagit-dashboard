@@ -103,7 +103,7 @@ export default async function Gs1ResolverPage({ params, searchParams }: PageProp
         run={run}
         route="/01"
         retryHref={again}
-        tap={{ picc, cmac }}
+        tap={{ picc, cmac, path }}
         extra={{ rows: identity, links: passport }}
       />
     </Suspense>

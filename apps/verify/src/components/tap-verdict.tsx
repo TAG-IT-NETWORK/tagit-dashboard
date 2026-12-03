@@ -83,7 +83,7 @@ export async function TapVerdict({
   /** This same tap again. */
   retryHref: string;
   /** The tap link this page was opened with: what an after-sale button posts back. */
-  tap?: { picc: string; cmac: string };
+  tap?: { picc: string; cmac: string; path: string };
   /**
    * Route-specific technical rows and links (the GS1 route adds its own). The
    * links are built once the record number is known; it is null when the tap
@@ -128,7 +128,7 @@ export async function TapVerdict({
   const service =
     afterSale && tap && TAP_RESULT_KIND[model.state] === "verified" ? (
       <Suspense fallback={null}>
-        <AfterSaleButtons offered={afterSale} picc={tap.picc} cmac={tap.cmac} />
+        <AfterSaleButtons offered={afterSale} picc={tap.picc} cmac={tap.cmac} from={tap.path} />
       </Suspense>
     ) : undefined;
 
