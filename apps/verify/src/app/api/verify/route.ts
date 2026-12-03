@@ -34,6 +34,7 @@
  */
 import { TAP_STATES } from "@/lib/consumer-copy";
 import { resolveTap, isAuthenticState } from "@/lib/resolve";
+import { addressCommitment } from "@/lib/verdict";
 import { loadProduct, CHAIN_ID, CHAIN_NAME, type ProductMetadata } from "@/lib/dpp";
 import { STATES } from "@/lib/states";
 import { tapContextOf } from "@/lib/tap-context";
@@ -140,7 +141,11 @@ export async function GET(req: Request) {
           tokenId: res.tokenId.toString(),
           stateCode: res.asset.state,
           lifecycleState: STATES[res.asset.state]?.label ?? "UNKNOWN",
-          owner: res.asset.owner,
+          // Never the owner's wallet address: the same per-item hash of it
+          // that /api/asset returns as `owner_commitment` (SEC-RESET-002 F2).
+          // A caller who already holds a candidate address can recompute the
+          // hash and compare; nobody learns an address they were not given.
+          ownerCommitment: addressCommitment(res.tokenId, res.asset.owner),
           timestamp: Number(res.asset.timestamp),
           name: product.name,
           image: product.image,

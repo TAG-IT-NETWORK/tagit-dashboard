@@ -4,9 +4,14 @@
  *
  * Layers (see DPP-001 spec in tagit-hardware):
  *   - Identity   : GS1 Digital Link (GTIN + serial) + the on-chain tokenId/UID.
- *   - Lifecycle  : TAGITCore 7-state FSM + owner + registration time.
+ *   - Lifecycle  : TAGITCore 7-state FSM + a hash of the owner + registration time.
  *   - Integrity  : on-chain metadataHash anchor (keccak256 of the OFF-CHAIN
  *                  product-metadata JSON — not the lifecycle/owner fields).
+ *
+ * THE OWNER IS NEVER AN ADDRESS HERE (SEC-RESET-002 F2). The passport carries
+ * `ownerCommitment`: the per-item hash of the owner's wallet address that
+ * /api/asset returns as `owner_commitment` (addressCommitment in ./verdict).
+ * This module is not even given the address: the route hashes it first.
  *   - Presence   : NTAG 424 DNA SUN tap counter (clone/replay resistance).
  *
  * The machine-readable form is a W3C VCDM 2.0 credential typed both
@@ -89,7 +94,8 @@ export interface DigitalProductPassport {
     stateCode: number;
     state: string;
     description: string;
-    owner: string;
+    /** A per-item hash of the owner's wallet address, or null when nobody owns it. Never the address. */
+    ownerCommitment: `0x${string}` | null;
     registered: string | null; // ISO-8601
   };
   integrity: {
@@ -114,7 +120,9 @@ export interface BuildDppInput {
   uid: string;
   tagHash?: string;
   counter: number;
-  asset: { owner: string; timestamp: bigint; state: number };
+  asset: { timestamp: bigint; state: number };
+  /** addressCommitment(tokenId, owner) from ./verdict, made by the caller. The address itself stays out. */
+  ownerCommitment: `0x${string}` | null;
   metadataHash: `0x${string}` | null;
   product: ProductMetadata;
   /** ISO timestamp of this verification (caller-supplied so it's testable). */
@@ -138,7 +146,7 @@ export function buildDpp(input: BuildDppInput): DigitalProductPassport {
       stateCode,
       state: STATES[stateCode]?.label ?? "UNKNOWN",
       description: STATE_DESCRIPTIONS[stateCode] ?? "",
-      owner: input.asset.owner,
+      ownerCommitment: input.ownerCommitment,
       registered:
         input.asset.timestamp > 0n
           ? new Date(Number(input.asset.timestamp) * 1000).toISOString()
@@ -171,7 +179,7 @@ export function buildDpp(input: BuildDppInput): DigitalProductPassport {
  *
  * UNSIGNED in v1: there is no cryptographic `proof`. The `evidence` entry binds
  * to the on-chain metadataHash, which anchors the OFF-CHAIN PRODUCT METADATA
- * only (not the server-assembled lifecycle/owner/tapCounter fields). Issuer-DID
+ * only (not the server-assembled lifecycle/ownerCommitment/tapCounter fields). Issuer-DID
  * signing (Ed25519 / SD-JWT) is phase 2. Callers should treat this as a
  * machine-readable view, not a self-verifying credential, until then.
  */
@@ -201,7 +209,9 @@ export function dppToVerifiableCredential(dpp: DigitalProductPassport): Record<s
       sku: dpp.product.sku,
       countryOfOrigin: dpp.product.origin,
       lifecycleState: dpp.lifecycle.state,
-      owner: dpp.lifecycle.owner, // public on-chain owner address (by design)
+      // A per-item hash of the owner's address, the value /api/asset calls
+      // `owner_commitment`. Never the address (SEC-RESET-002 F2).
+      ownerCommitment: dpp.lifecycle.ownerCommitment,
       registeredAt: dpp.lifecycle.registered, // on-chain registration time (NOT manufacture date)
       digitalTwin: {
         chain: dpp.integrity.chain,
