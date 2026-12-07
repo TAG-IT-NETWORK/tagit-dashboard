@@ -14,6 +14,7 @@ import { FIELD_LABELS, type ProductField, type ProductValues } from "@/lib/brand
 const HINTS: Partial<Record<ProductField, string>> = {
   sku: "Your own stock code.",
   origin: "Where it is made, for example France.",
+  description: "One paragraph. Line breaks are turned into spaces.",
   price: "In US dollars, like 29.99. Leave empty for no price.",
 };
 

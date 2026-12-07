@@ -105,17 +105,31 @@ export type FormResult =
   | { ok: true; values: ProductValues; body: ProductBody }
   | { ok: false; values: ProductValues; errors: Partial<Record<ProductField, string>> };
 
-/** Characters that have no place in a product's text (tabs and line breaks are fine in a description). */
-function hasControlCharacters(text: string, allowBreaks: boolean): boolean {
+/**
+ * Characters that have no place in a product's text. tagit-services refuses
+ * every one of them in every field, a line break included, so none may be
+ * sent: a request that carries one is answered 400 and nothing is saved.
+ */
+function hasControlCharacters(text: string): boolean {
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
-    if (code === 0x7f) return true;
-    if (code < 0x20) {
-      if (allowBreaks && (code === 0x0a || code === 0x0d || code === 0x09)) continue;
-      return true;
-    }
+    if (code === 0x7f || code < 0x20) return true;
   }
   return false;
+}
+
+/**
+ * A description is ONE paragraph where it is stored and where a shopper reads
+ * it. People paste several lines all the same, so line breaks and tabs become
+ * single spaces here instead of the whole product being refused. (Until
+ * 2026-12-07 they were sent as typed, and every product with a line break in
+ * its description failed to save with "try again in a moment".)
+ */
+export function foldDescription(text: string): string {
+  return text
+    .replace(/[\t\n\r]+/g, " ")
+    .replace(/ {2,}/g, " ")
+    .trim();
 }
 
 /** "22.5" → "22.50". Dollars and at most two decimals, more than zero. */
@@ -138,13 +152,15 @@ export function parseProductForm(get: (field: ProductField) => unknown): FormRes
 
   for (const field of PRODUCT_FIELDS) {
     const raw = get(field);
-    const text = typeof raw === "string" ? raw.trim() : "";
+    const typed = typeof raw === "string" ? raw.trim() : "";
+    // What is shown back after a refusal is what would be saved.
+    const text = field === "description" ? foldDescription(typed) : typed;
     // Kept short even when refused, so an error page never echoes megabytes.
     values[field] = text.slice(0, MAX_LENGTH[field] + 1);
     if (text.length > MAX_LENGTH[field]) {
       errors[field] =
         `${FIELD_LABELS[field]} is too long (${MAX_LENGTH[field].toLocaleString("en-US")} characters at most).`;
-    } else if (hasControlCharacters(text, field === "description")) {
+    } else if (hasControlCharacters(text)) {
       errors[field] = `${FIELD_LABELS[field]} has characters that cannot be used.`;
     }
   }
