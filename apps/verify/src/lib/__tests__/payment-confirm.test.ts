@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  firstWithin,
   PAYMENT_CONFIRMATIONS,
   PAYMENT_UNCONFIRMED,
   readQuantity,
@@ -49,7 +50,10 @@ function chain(script: Array<{ receipt: unknown; head?: unknown } | Error>) {
   return { reader, asked, looks: () => step };
 }
 
-/** A clock that only moves when the code sleeps. */
+/**
+ * A clock that only moves when the code sleeps. A look at the chain never
+ * "takes too long" on it, unless a test passes its own `giveUp`.
+ */
 function clock() {
   let t = 0;
   const slept: number[] = [];
@@ -59,6 +63,7 @@ function clock() {
       slept.push(ms);
       t += ms;
     },
+    giveUp: () => new Promise<void>(() => {}),
     slept,
   };
 }
@@ -153,6 +158,32 @@ describe("waitForPayment", () => {
     expect(c.slept).toHaveLength(6);
   });
 
+  it("a provider that leaves a request hanging does not hold the buyer for ever: the time limit still ends the wait", async () => {
+    // Found in review: the limit was looked at only after each request had
+    // answered, so one request that never answers held the page for good,
+    // after the buyer had paid.
+    for (const hangs of ["eth_getTransactionReceipt", "eth_blockNumber"]) {
+      const c = clock();
+      const waited: number[] = [];
+      const reader: ChainReader = {
+        request: ({ method }) =>
+          method === hangs ? new Promise(() => {}) : Promise.resolve(mined(100)),
+      };
+      const result = await waitForPayment(reader, HASH, {
+        ...c,
+        timeoutMs: 10_000,
+        pollMs: 1_000,
+        readMs: 3_000,
+        // A look that hangs is given up at once on this clock.
+        giveUp: async (ms) => void waited.push(ms),
+      });
+      expect(result, hangs).toBe("timeout");
+      // No single look is given longer than its own limit, or than what is left.
+      expect(Math.max(...waited), hangs).toBeLessThanOrEqual(3_000);
+      expect(waited.at(-1), hangs).toBeLessThanOrEqual(1_000);
+    }
+  });
+
   it("never rejects", async () => {
     const reader: ChainReader = {
       request: () => {
@@ -162,6 +193,25 @@ describe("waitForPayment", () => {
     await expect(
       waitForPayment(reader, HASH, { ...clock(), timeoutMs: 2_000, pollMs: 1_000 }),
     ).resolves.toBe("timeout");
+  });
+});
+
+describe("firstWithin", () => {
+  it("hands back the answer when it comes in time, and null when it does not", async () => {
+    const never = () => new Promise<void>(() => {});
+    expect(await firstWithin(Promise.resolve("answer"), 1_000, never)).toBe("answer");
+    expect(await firstWithin(new Promise(() => {}), 1_000, async () => {})).toBeNull();
+    // A limit that has already run out is not a negative wait.
+    const asked: number[] = [];
+    await firstWithin(new Promise(() => {}), -5, async (ms) => void asked.push(ms));
+    expect(asked).toEqual([0]);
+  });
+
+  it("passes a failure on as a failure", async () => {
+    const never = () => new Promise<void>(() => {});
+    await expect(firstWithin(Promise.reject(new Error("down")), 1_000, never)).rejects.toThrow(
+      "down",
+    );
   });
 });
 
@@ -235,6 +285,12 @@ describe("the wallet purchase button", () => {
     expect(code).not.toMatch(/sponsor/i);
     expect(code).toMatch(
       /sendTransaction\(\s*\{ to: USDC_ADDRESS, data, value: 0, chainId: BASE_SEPOLIA \},\s*\{ address: buyerWallet \},?\s*\)/,
+    );
+  });
+
+  it("does not wait without an end for the wallet's connection either", () => {
+    expect(code).toMatch(
+      /firstWithin\(\s*wallet\.getEthereumProvider\(\),\s*PAYMENT_READ_MS,?\s*\)/,
     );
   });
 

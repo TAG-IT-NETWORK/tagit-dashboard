@@ -6,7 +6,13 @@ import { encodeFunctionData, type Hex } from "viem";
 import { COPY, isFailureAfterPayment, purchaseFailure, supportMailto } from "@/lib/consumer-copy";
 import { offeredMethods } from "@/lib/buy-methods";
 import { DEMO_ORDER_LIFETIME_SECONDS, demoOrderMessage, type DemoOrder } from "@/lib/demo-order";
-import { settleWhenConfirmed, waitForPayment, type ChainReader } from "@/lib/payment-confirm";
+import {
+  firstWithin,
+  PAYMENT_READ_MS,
+  settleWhenConfirmed,
+  waitForPayment,
+  type ChainReader,
+} from "@/lib/payment-confirm";
 import { isPurchasable, priceDisplay, takesDemoOrder, type CanonicalPrice } from "@/lib/price";
 
 import { PRIMARY_BUTTON } from "./shared";
@@ -198,7 +204,14 @@ export function BuyButton({
         let reader: ChainReader | null = null;
         try {
           const wallet = wallets.find((w) => w.address === buyerWallet);
-          reader = wallet ? ((await wallet.getEthereumProvider()) as ChainReader) : null;
+          // Bounded like every wait after the payment: a wallet that does not
+          // hand over its connection in time is "no way to look".
+          reader = wallet
+            ? ((await firstWithin(
+                wallet.getEthereumProvider(),
+                PAYMENT_READ_MS,
+              )) as ChainReader | null)
+            : null;
         } catch {
           reader = null;
         }

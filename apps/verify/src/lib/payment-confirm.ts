@@ -31,6 +31,8 @@ export const PAYMENT_CONFIRMATIONS = 4;
 export const PAYMENT_POLL_MS = 1_500;
 /** How long to wait for a payment before asking the API server anyway. */
 export const PAYMENT_TIMEOUT_MS = 90_000;
+/** How long one look at the chain may take before it counts as "no answer". */
+export const PAYMENT_READ_MS = 8_000;
 /** How often the API server is asked again while it says "not confirmed yet". */
 export const SETTLE_TRIES = 6;
 export const SETTLE_RETRY_MS = 2_500;
@@ -61,18 +63,38 @@ interface WaitOptions {
   confirmations?: number;
   pollMs?: number;
   timeoutMs?: number;
+  readMs?: number;
   /** Injected in tests. */
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
+  /** Resolves when one look at the chain has taken too long. Injected in tests. */
+  giveUp?: (ms: number) => Promise<void>;
 }
 
 const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
+ * The answer of `work`, or `null` when it has not come within `ms`.
+ *
+ * A wallet provider can leave a request hanging for ever. The buyer has paid
+ * by the time this module runs, so nothing here may wait without an end: a
+ * look that hangs is "no answer", the time limit still runs out, and the API
+ * server is then asked. A rejection of `work` is passed on as it is.
+ */
+export function firstWithin<T>(
+  work: Promise<T>,
+  ms: number,
+  giveUp: (ms: number) => Promise<void> = realSleep,
+): Promise<T | null> {
+  return Promise.race([work, giveUp(Math.max(0, ms)).then(() => null)]);
+}
+
+/**
  * Wait until the payment is mined and `confirmations` blocks deep.
  *
- * Never rejects and never says "confirmed" on a guess: a provider that fails,
- * or answers something this cannot read, counts as "not yet".
+ * Never rejects, never waits past its time limit, and never says "confirmed"
+ * on a guess: a provider that fails, hangs, or answers something this cannot
+ * read counts as "not yet".
  */
 export async function waitForPayment(
   reader: ChainReader,
@@ -82,13 +104,23 @@ export async function waitForPayment(
   const confirmations = options.confirmations ?? PAYMENT_CONFIRMATIONS;
   const pollMs = options.pollMs ?? PAYMENT_POLL_MS;
   const timeoutMs = options.timeoutMs ?? PAYMENT_TIMEOUT_MS;
+  const readMs = options.readMs ?? PAYMENT_READ_MS;
   const sleep = options.sleep ?? realSleep;
   const now = options.now ?? Date.now;
+  const giveUp = options.giveUp ?? realSleep;
   const deadline = now() + timeoutMs;
+  // One look at the chain: its answer, or null when it hangs. Never longer
+  // than what is left of the time limit.
+  const look = (args: { method: string; params?: unknown[] }) =>
+    firstWithin(
+      Promise.resolve().then(() => reader.request(args)),
+      Math.min(readMs, deadline - now()),
+      giveUp,
+    );
 
   for (;;) {
     try {
-      const receipt = (await reader.request({
+      const receipt = (await look({
         method: "eth_getTransactionReceipt",
         params: [hash],
       })) as { status?: unknown; blockNumber?: unknown } | null;
@@ -97,7 +129,7 @@ export async function waitForPayment(
         const minedIn = readQuantity(receipt.blockNumber);
         if (status === 0) return "reverted";
         if (status === 1 && minedIn !== null) {
-          const head = readQuantity(await reader.request({ method: "eth_blockNumber" }));
+          const head = readQuantity(await look({ method: "eth_blockNumber" }));
           if (head !== null && head - minedIn >= confirmations) return "confirmed";
         }
       }
