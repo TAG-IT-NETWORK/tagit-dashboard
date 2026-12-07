@@ -5,6 +5,7 @@ import {
   bodyForEdit,
   canEditProducts,
   canPublishProducts,
+  foldDescription,
   heroPhoto,
   isOurPhotoUrl,
   listWords,
@@ -161,7 +162,8 @@ describe("parseProductForm", () => {
       sku: "232501",
       category: "Cosmetics",
       origin: "France",
-      description: "50 ml.\nAvoid the eye area.",
+      // Typed on two lines, saved as one paragraph: tagit-services refuses a line break.
+      description: "50 ml. Avoid the eye area.",
       priceUsdc6: "29.90",
     });
   });
@@ -215,14 +217,54 @@ describe("parseProductForm", () => {
     expect(form({ name: "x".repeat(200), description: "y".repeat(5000) }).ok).toBe(true);
   });
 
-  it("refuses control characters, but allows line breaks in a description", () => {
+  it("refuses control characters in every field", () => {
     for (const bad of ["a\u0000b", "a\u0007b", "a\u007fb", "a\u001bb"]) {
       const result = form({ name: bad });
       expect(result.ok, JSON.stringify(bad)).toBe(false);
     }
     expect(form({ name: "Cream", model: "a\nb" }).ok).toBe(false);
-    expect(form({ name: "Cream", description: "a\nb\r\n\tc" }).ok).toBe(true);
     expect(form({ name: "Cream", description: "a\u0000b" }).ok).toBe(false);
+  });
+
+  it("turns line breaks and tabs in a description into single spaces: it is one paragraph", () => {
+    const pasted = "Made from soft leather\nClassic zip front\r\n\tFully   lined\n\n";
+    const result = form({ name: "Jacket", description: pasted });
+    expect(result.ok && result.body.description).toBe(
+      "Made from soft leather Classic zip front Fully lined",
+    );
+    // What is shown back is what was saved.
+    expect(result.values.description).toBe("Made from soft leather Classic zip front Fully lined");
+    expect(foldDescription("one\ntwo")).toBe("one two");
+    expect(foldDescription(" \n\t ")).toBe("");
+    // A description of line breaks only is no description.
+    const empty = form({ name: "Jacket", description: "\n\r\n\t" });
+    expect(empty.ok && empty.body.description).toBeNull();
+  });
+
+  it("the length limit is counted on what is saved, after the line breaks are folded", () => {
+    const lines = Array.from({ length: 100 }, () => "x".repeat(49)).join("\n\n\n");
+    expect(lines.length).toBeGreaterThan(5000);
+    const result = form({ name: "Jacket", description: lines });
+    expect(result.ok && result.body.description?.length).toBe(100 * 49 + 99);
+  });
+
+  it("never sends tagit-services a character it refuses (U+0000 to U+001F), in any field", () => {
+    const fields = ["name", "model", "sku", "category", "origin", "description"] as const;
+    for (let code = 0; code < 0x20; code++) {
+      const ch = String.fromCharCode(code);
+      for (const field of fields) {
+        const result = form({ name: "Cream", [field]: `a${ch}b` });
+        if (!result.ok) continue;
+        for (const value of Object.values(result.body)) {
+          if (typeof value !== "string") continue;
+          for (let i = 0; i < value.length; i++) {
+            expect(value.charCodeAt(i), `${field} U+${code.toString(16)}`).toBeGreaterThanOrEqual(
+              0x20,
+            );
+          }
+        }
+      }
+    }
   });
 
   it("keeps markup as plain text: it is escaped where it is shown, not here", () => {
