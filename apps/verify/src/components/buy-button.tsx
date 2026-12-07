@@ -6,6 +6,13 @@ import { encodeFunctionData, type Hex } from "viem";
 import { COPY, isFailureAfterPayment, purchaseFailure, supportMailto } from "@/lib/consumer-copy";
 import { offeredMethods } from "@/lib/buy-methods";
 import { DEMO_ORDER_LIFETIME_SECONDS, demoOrderMessage, type DemoOrder } from "@/lib/demo-order";
+import {
+  firstWithin,
+  PAYMENT_READ_MS,
+  settleWhenConfirmed,
+  waitForPayment,
+  type ChainReader,
+} from "@/lib/payment-confirm";
 import { isPurchasable, priceDisplay, takesDemoOrder, type CanonicalPrice } from "@/lib/price";
 
 import { PRIMARY_BUTTON } from "./shared";
@@ -41,6 +48,11 @@ const erc20TransferAbi = [
  * PROOF (TAP-T15): the settle route takes a verified USDC payment, or for a
  * demo item an order signed by the buyer's wallet, and nothing else. Which one
  * is the server's word (`purchase.proof`); there is no build-time switch.
+ *
+ * A PAYMENT IS A PLAIN TRANSFER FROM THE BUYER'S OWN WALLET, and the item is
+ * asked for only once that transfer is a few blocks deep (@/lib/payment-confirm
+ * says why). Do not ask the wallet provider to sponsor the fee here: the API
+ * server refuses a payment sent that way, after the buyer has paid.
  *
  * A 409 LISTING_STALE from settle (owner changed off-platform; services
  * auto-delists) surfaces as "just sold or taken off sale" and triggers a
@@ -156,8 +168,9 @@ export function BuyButton({
           return;
         }
       } else {
-        // The buyer pays USDC to the listing's payTo. Gas is sponsored by
-        // Privy, so the buyer needs USDC but no ETH.
+        // The buyer pays USDC to the listing's payTo, with a plain transfer
+        // from their own wallet, which also pays the small network fee. No
+        // fee sponsorship: see the note at the top of this file.
         setPhase("paying");
         const data = encodeFunctionData({
           abi: erc20TransferAbi,
@@ -167,9 +180,11 @@ export function BuyButton({
         try {
           const { hash } = await sendTransaction(
             { to: USDC_ADDRESS, data, value: 0, chainId: BASE_SEPOLIA },
-            { address: buyerWallet, sponsor: true },
+            { address: buyerWallet },
           );
           paymentTxHash = hash;
+          // Sent. From here on nothing may say "you haven't been charged"
+          // unless the chain itself says the payment failed.
           paid = true;
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
@@ -182,20 +197,53 @@ export function BuyButton({
         }
       }
 
+      // 1b. A payment counts once it is a few blocks deep. Wait for that
+      //     here, with the wallet's own view of the chain, before the item is
+      //     asked for. A payment the chain says failed moved no money.
+      if (paymentTxHash) {
+        let reader: ChainReader | null = null;
+        try {
+          const wallet = wallets.find((w) => w.address === buyerWallet);
+          // Bounded like every wait after the payment: a wallet that does not
+          // hand over its connection in time is "no way to look".
+          reader = wallet
+            ? ((await firstWithin(
+                wallet.getEthereumProvider(),
+                PAYMENT_READ_MS,
+              )) as ChainReader | null)
+            : null;
+        } catch {
+          reader = null;
+        }
+        // No way to look: ask the server anyway. It is the judge of a payment.
+        if (reader && (await waitForPayment(reader, paymentTxHash)) === "reverted") {
+          paid = false;
+          setError(COPY.buy.paymentFailed);
+          setPhase("error");
+          return;
+        }
+      }
+
       // 2. Settle: backend verifies the payment (if any) and flips ownership.
+      //    Asked again a few times while it says the payment is not deep
+      //    enough yet: its view of the chain can be a block behind.
       setPhase("settling");
-      const res = await fetch("/api/buy", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          tokenId,
-          buyerWallet,
-          paymentTxHash,
-          priceUsdc: paymentTxHash ? Number(fresh.priceUsdc6) / 1e6 : undefined,
-          demoOrder,
-        }),
+      const request = JSON.stringify({
+        tokenId,
+        buyerWallet,
+        paymentTxHash,
+        priceUsdc: paymentTxHash ? Number(fresh.priceUsdc6) / 1e6 : undefined,
+        demoOrder,
       });
-      const data = await res.json().catch(() => null);
+      const { status, data } = await settleWhenConfirmed(async () => {
+        const answer = await fetch("/api/buy", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: request,
+        });
+        return { status: answer.status, data: await answer.json().catch(() => null) };
+      });
+      const res = { status, ok: status >= 200 && status < 300 };
       if (res.status === 409 || data?.code === "LISTING_STALE") {
         setError(purchaseFailure("justSold", paid));
         setPhase("error");
@@ -207,13 +255,15 @@ export function BuyButton({
         setPhase("error");
         return;
       }
-      setResult({ explorerUrl: data.explorerUrl });
+      setResult({
+        explorerUrl: typeof data.explorerUrl === "string" ? data.explorerUrl : undefined,
+      });
       setPhase("done");
     } catch {
       setError(purchaseFailure("failed", paid));
       setPhase("error");
     }
-  }, [buyerWallet, tokenId, refetchPrice, sendTransaction, signMessage]);
+  }, [buyerWallet, wallets, tokenId, refetchPrice, sendTransaction, signMessage]);
 
   // Carry on from the sheet (see `autoStart`). The two refs make each step
   // happen once, whatever re-renders in between.
