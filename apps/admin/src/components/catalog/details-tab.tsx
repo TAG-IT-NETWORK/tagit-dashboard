@@ -33,7 +33,7 @@ import {
   type TemplateFactField,
   type TemplateFactsDraft,
 } from "@/lib/catalog/product-facts";
-import { isMediaAttribute, MAX_ATTRIBUTES } from "@/lib/catalog/template-logic";
+import { descriptionToSend, isMediaAttribute, MAX_ATTRIBUTES } from "@/lib/catalog/template-logic";
 import type { TemplateAttribute, TemplateDto } from "@/lib/catalog/template-types";
 
 interface DetailsTabProps {
@@ -157,7 +157,7 @@ export function DetailsTab({ template, disabled, onSave }: DetailsTabProps) {
       sku: nullable(draft.sku),
       category: nullable(draft.category),
       origin: nullable(draft.origin),
-      description: nullable(draft.description),
+      description: descriptionToSend(draft.description),
       attributes: attributes.length > 0 ? attributes : null,
       ...(showFacts ? { facts: factsRead.facts } : {}),
     });
@@ -257,7 +257,11 @@ export function DetailsTab({ template, disabled, onSave }: DetailsTabProps) {
             disabled={disabled}
             className={TEXTAREA_CLASS}
             placeholder="Product description (≤ 5000 chars)"
+            aria-describedby="detail-description-hint"
           />
+          <p id="detail-description-hint" className="text-xs text-muted-foreground">
+            One paragraph. Line breaks are saved as spaces.
+          </p>
         </div>
 
         {/* Product facts (TAP-T09) — cosmetics only */}

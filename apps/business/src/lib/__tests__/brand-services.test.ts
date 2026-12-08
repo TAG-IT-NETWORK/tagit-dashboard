@@ -294,13 +294,13 @@ describe("product editing calls", () => {
     expect(last()[1].method).toBe("GET");
 
     fetchMock.mockReturnValueOnce(answer(201, { ok: true, template }));
-    expect(await createBrandProduct(session, body)).toBe("tpl_1");
+    expect(await createBrandProduct(session, body)).toEqual({ ok: true, id: "tpl_1" });
     expect(last()[0]).toBe("https://services.test/api/v1/admin/templates");
     expect(last()[1].method).toBe("POST");
     expect(JSON.parse(last()[1].body as string)).toEqual(body);
 
     fetchMock.mockReturnValueOnce(answer(200, { ok: true, template }));
-    expect(await updateBrandProduct(session, "tpl_1", body)).toBe(true);
+    expect(await updateBrandProduct(session, "tpl_1", body)).toEqual({ ok: true });
     expect(last()[0]).toBe("https://services.test/api/v1/admin/templates/tpl_1");
     expect(last()[1].method).toBe("PUT");
 
@@ -327,7 +327,7 @@ describe("product editing calls", () => {
       "tpl_a b",
     ]) {
       expect(await getBrandProduct(session, bad), bad).toBeNull();
-      expect(await updateBrandProduct(session, bad, body), bad).toBe(false);
+      expect((await updateBrandProduct(session, bad, body)).ok, bad).toBe(false);
       expect(await publishBrandProduct(session, bad), bad).toBe(false);
     }
     expect(fetchMock).not.toHaveBeenCalled();
@@ -341,27 +341,54 @@ describe("product editing calls", () => {
     fetchMock.mockReturnValue(
       answer(201, { ok: true, template: { ...template, businessId: "other" } }),
     );
-    expect(await createBrandProduct(session, body)).toBeNull();
+    // Another brand's product in the answer is not a created product, and not
+    // a refusal either: it is an answer that should never come.
+    expect(await createBrandProduct(session, body)).toEqual({
+      ok: false,
+      failure: { kind: "unavailable" },
+    });
   });
 
   it("report a refusal or an outage as not done, and never throw", async () => {
     for (const status of [400, 403, 404, 409, 500]) {
       fetchMock.mockReturnValue(answer(status, { ok: true, template }));
       expect(await getBrandProduct(session, "tpl_1"), String(status)).toBeNull();
-      expect(await createBrandProduct(session, body), String(status)).toBeNull();
-      expect(await updateBrandProduct(session, "tpl_1", body), String(status)).toBe(false);
+      expect((await createBrandProduct(session, body)).ok, String(status)).toBe(false);
+      expect((await updateBrandProduct(session, "tpl_1", body)).ok, String(status)).toBe(false);
       expect(await publishBrandProduct(session, "tpl_1"), String(status)).toBe(false);
       expect(await uploadBrandPhoto(session, new Blob(["x"])), String(status)).toBeNull();
     }
     fetchMock.mockRejectedValue(new Error("network"));
-    expect(await createBrandProduct(session, body)).toBeNull();
-    expect(await updateBrandProduct(session, "tpl_1", body)).toBe(false);
+    const unavailable = { ok: false, failure: { kind: "unavailable" } };
+    expect(await createBrandProduct(session, body)).toEqual(unavailable);
+    expect(await updateBrandProduct(session, "tpl_1", body)).toEqual(unavailable);
     expect(await publishBrandProduct(session, "tpl_1")).toBe(false);
     expect(await uploadBrandPhoto(session, new Blob(["x"]))).toBeNull();
     // A 200 whose body says it failed is not a success either.
     fetchMock.mockReset();
     fetchMock.mockReturnValue(answer(200, { ok: false }));
-    expect(await updateBrandProduct(session, "tpl_1", body)).toBe(false);
+    expect(await updateBrandProduct(session, "tpl_1", body)).toEqual(unavailable);
+  });
+
+  it("tell a refusal of what was sent from an outage, and name the refused fields", async () => {
+    const refusal = {
+      error: "VALIDATION_ERROR",
+      message: "description: control characters are not allowed; sku: too long",
+    };
+    // A fresh answer for every call: the body of one answer can be read once.
+    for (const status of [400, 409, 422]) {
+      fetchMock.mockImplementation(() => answer(status, refusal));
+      const refused = { ok: false, failure: { kind: "refused", fields: ["description", "sku"] } };
+      expect(await createBrandProduct(session, body), String(status)).toEqual(refused);
+      expect(await updateBrandProduct(session, "tpl_1", body), String(status)).toEqual(refused);
+    }
+    // Not a refusal of the input: no key, no such route, a failure, an outage.
+    for (const status of [401, 403, 404, 429, 500, 502, 503]) {
+      fetchMock.mockImplementation(() => answer(status, refusal));
+      const unavailable = { ok: false, failure: { kind: "unavailable" } };
+      expect(await createBrandProduct(session, body), String(status)).toEqual(unavailable);
+      expect(await updateBrandProduct(session, "tpl_1", body), String(status)).toEqual(unavailable);
+    }
   });
 
   it("upload a photo as one file in the field tagit-services reads, under the same headers", async () => {

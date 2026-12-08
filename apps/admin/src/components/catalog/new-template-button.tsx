@@ -78,7 +78,7 @@ export function NewTemplateButton({ role }: { role: CatalogRole | null }) {
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., PDRN Capsule Cream 100"
+              placeholder="e.g., Day Cream 50 ml"
               autoFocus
             />
           </div>

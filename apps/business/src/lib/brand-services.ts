@@ -26,6 +26,8 @@ import {
 } from "@/lib/brand-catalog";
 import {
   parseCreatedProduct,
+  saveFailure,
+  type SaveFailure,
   parseProductDetail,
   parseProductId,
   parseUploadedPhoto,
@@ -225,8 +227,17 @@ export async function getBrandSummary(session: BrandSession): Promise<ItemCounts
 // ── Product editing (TAP-T17) ────────────────────────────────────────────────
 // None of these checks WHO is asking beyond "a brand session": the role rule
 // lives in the server actions that call them (app/(brand)/products/actions.ts).
-// None of them throws: a failure is a null or a false the caller turns into
-// plain words.
+// None of them throws: a failure is a null, a false or a SaveFailure the
+// caller turns into plain words.
+
+/** A new product's id, or why it was not created. */
+export type CreateResult = { ok: true; id: string } | { ok: false; failure: SaveFailure };
+/** Whether an edit was saved, or why it was not. */
+export type UpdateResult = { ok: true } | { ok: false; failure: SaveFailure };
+const UNAVAILABLE: { ok: false; failure: SaveFailure } = {
+  ok: false,
+  failure: { kind: "unavailable" },
+};
 
 /** One of the signed-in brand's products, or null (also for another brand's id). */
 export async function getBrandProduct(
@@ -243,16 +254,18 @@ export async function getBrandProduct(
   }
 }
 
-/** Create a draft product for the signed-in brand. Its id, or null. */
+/** Create a draft product for the signed-in brand. Its id, or why not. */
 export async function createBrandProduct(
   session: BrandSession,
   body: ProductBody,
-): Promise<string | null> {
+): Promise<CreateResult> {
   try {
     const answer = await brandFetch(session, "/api/v1/admin/templates", { method: "POST", body });
-    return parseCreatedProduct(answer.status, answer.body, session.brandId);
+    const id = parseCreatedProduct(answer.status, answer.body, session.brandId);
+    if (id !== null) return { ok: true, id };
+    return { ok: false, failure: saveFailure(answer.status, answer.body) };
   } catch {
-    return null;
+    return UNAVAILABLE;
   }
 }
 
@@ -261,17 +274,20 @@ export async function updateBrandProduct(
   session: BrandSession,
   productId: string,
   body: ProductBody & { attributes?: Array<{ trait_type: string; value: string }> },
-): Promise<boolean> {
+): Promise<UpdateResult> {
   const id = parseProductId(productId);
-  if (id === null) return false;
+  if (id === null) return UNAVAILABLE;
   try {
     const answer = await brandFetch(session, `/api/v1/admin/templates/${id}`, {
       method: "PUT",
       body,
     });
-    return answer.status === 200 && (answer.body as { ok?: unknown } | null)?.ok === true;
+    if (answer.status === 200 && (answer.body as { ok?: unknown } | null)?.ok === true) {
+      return { ok: true };
+    }
+    return { ok: false, failure: saveFailure(answer.status, answer.body) };
   } catch {
-    return false;
+    return UNAVAILABLE;
   }
 }
 

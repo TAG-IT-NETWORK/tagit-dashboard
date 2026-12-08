@@ -99,6 +99,28 @@ describe("Details tab: product facts", () => {
     });
   });
 
+  it("saves a description pasted as several lines as one paragraph", async () => {
+    // tagit-services refuses a line break in a description: sent as typed, the
+    // whole save failed (found in the brand app on 2026-12-07).
+    const { onSave } = renderTab(makeTemplate({ category: "apparel" }));
+    type(/^description$/i, "Full-grain leather.\n\nLined in cotton.\r\n\tMade to last.\n");
+    expect(screen.getByText(/line breaks are saved as spaces/i)).toBeTruthy();
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0]![0]).toHaveProperty(
+      "description",
+      "Full-grain leather. Lined in cotton. Made to last.",
+    );
+  });
+
+  it("sends description: null when it was cleared or holds only line breaks", async () => {
+    const { onSave } = renderTab(makeTemplate({ category: "apparel" }));
+    type(/^description$/i, "\n \n");
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0]![0]).toHaveProperty("description", null);
+  });
+
   it("sends facts: null when every fact was cleared", async () => {
     const { onSave } = renderTab(makeTemplate({ facts: { size: "50 ml" } }));
 

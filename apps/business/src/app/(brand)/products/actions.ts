@@ -9,6 +9,7 @@ import {
   bodyForEdit,
   canEditProducts,
   canPublishProducts,
+  FIELD_LABELS,
   listWords,
   parseProductForm,
   parseProductId,
@@ -16,6 +17,7 @@ import {
   withHeroPhoto,
   type ProductField,
   type ProductValues,
+  type SaveFailure,
 } from "@/lib/brand-product-form";
 import {
   createBrandProduct,
@@ -55,6 +57,25 @@ const NOT_ALLOWED = "Your account can view products but not change them.";
 const BRAND_NOT_LOADED =
   "Your brand's details could not be loaded just now. Nothing was saved. Try again in a moment.";
 const NOT_SAVED = "That could not be saved just now. Nothing was changed. Try again in a moment.";
+// A refusal is not an outage: the same thing sent again gets the same answer.
+const NOT_ACCEPTED_FIELDS =
+  "That was not accepted as it is, so nothing was changed. Check the marked fields and try again.";
+const NOT_ACCEPTED =
+  "That was not accepted as it is, so nothing was changed. Check each field and try again.";
+
+/** What to show when a save was not made: which fields, and whether waiting will help. */
+function notSaved(values: ProductValues, failure: SaveFailure): ProductFormState {
+  if (failure.kind !== "refused") return { values, errors: {}, problem: NOT_SAVED };
+  const errors: ProductFormState["errors"] = {};
+  for (const field of failure.fields) {
+    errors[field] = `${FIELD_LABELS[field]} was not accepted as it is.`;
+  }
+  return {
+    values,
+    errors,
+    problem: failure.fields.length > 0 ? NOT_ACCEPTED_FIELDS : NOT_ACCEPTED,
+  };
+}
 
 /** A real, non-empty file from the form, or null. */
 function chosenPhoto(value: FormDataEntryValue | null): File | null {
@@ -116,19 +137,20 @@ export async function saveProduct(
       // Sent only when the photo changed; every other stored row is kept.
       ...(photoUrl !== null ? { attributes: withHeroPhoto(current.attributes, photoUrl) } : {}),
     });
-    if (!saved) return { values: form.values, errors: {}, problem: NOT_SAVED };
+    if (!saved.ok) return notSaved(form.values, saved.failure);
     savedId = current.id;
   } else {
     const createBody = bodyForCreate(form.body, profile.name);
-    const createdId = await createBrandProduct(session, createBody);
-    if (createdId === null) return { values: form.values, errors: {}, problem: NOT_SAVED };
+    const created = await createBrandProduct(session, createBody);
+    if (!created.ok) return notSaved(form.values, created.failure);
+    const createdId = created.id;
     if (photoUrl !== null) {
       const withPhoto = await updateBrandProduct(session, createdId, {
         ...createBody,
         attributes: withHeroPhoto([], photoUrl),
       });
       // The product exists; only its photo did not attach. Say so on its page.
-      if (!withPhoto) redirect(`/products/${createdId}?saved=no-photo`);
+      if (!withPhoto.ok) redirect(`/products/${createdId}?saved=no-photo`);
     }
     savedId = createdId;
   }
