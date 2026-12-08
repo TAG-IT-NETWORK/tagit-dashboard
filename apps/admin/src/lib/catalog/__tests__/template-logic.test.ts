@@ -7,6 +7,7 @@ import {
   canPublishCatalog,
   computePublishState,
   deepJsonEqual,
+  descriptionToSend,
   diffHasChanges,
   formatMsrpDisplay,
   formatUsdc6Display,
@@ -637,5 +638,27 @@ describe("mintReadiness", () => {
       published: true,
       missing: ["brand"],
     });
+  });
+});
+
+describe("descriptionToSend", () => {
+  it("sends several pasted lines as one paragraph, which tagit-services accepts", () => {
+    expect(descriptionToSend("Full-grain leather.\n\nLined in cotton.\r\nMade to last.")).toBe(
+      "Full-grain leather. Lined in cotton. Made to last.",
+    );
+    expect(descriptionToSend("A\tB  \n  C")).toBe("A B C");
+    // Nothing tagit-services refuses is left: no character below a space.
+    const sent = descriptionToSend("one\ntwo\rthree\tfour") ?? "";
+    expect([...sent].every((c) => c.charCodeAt(0) >= 0x20)).toBe(true);
+  });
+
+  it("keeps a one-line description as typed, apart from the ends", () => {
+    expect(descriptionToSend("  A jacket, cut once.  ")).toBe("A jacket, cut once.");
+  });
+
+  it("sends no description as null, not as an empty text", () => {
+    for (const empty of ["", "   ", "\n\n", " \t\r\n "]) {
+      expect(descriptionToSend(empty), JSON.stringify(empty)).toBeNull();
+    }
   });
 });

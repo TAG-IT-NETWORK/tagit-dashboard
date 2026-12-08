@@ -20,6 +20,8 @@ import {
   photoProblem,
   priceForForm,
   readAttributes,
+  refusedFields,
+  saveFailure,
   stateWords,
   withHeroPhoto,
   type ProductField,
@@ -626,5 +628,59 @@ describe("whether a product carries a brand name", () => {
     expect(read("Acme")).toBe(true);
     for (const none of [null, undefined, "", "   ", 7])
       expect(read(none), String(none)).toBe(false);
+  });
+});
+
+describe("when tagit-services refuses a save", () => {
+  it("reads which fields a refusal names, by our own short list", () => {
+    expect(
+      refusedFields({
+        error: "VALIDATION_ERROR",
+        message:
+          "description: control characters are not allowed; priceUsdc6: invalid; sku: too long",
+      }),
+    ).toEqual(["description", "price", "sku"]);
+    expect(refusedFields({ message: "name: Required" })).toEqual(["name"]);
+    // Named twice is marked once.
+    expect(refusedFields({ message: "sku: a; sku: b" })).toEqual(["sku"]);
+  });
+
+  it("marks nothing for a name it does not know, and never reads past the name", () => {
+    for (const body of [
+      { message: "brand: too long" },
+      { message: "attributes.0.value: too long" },
+      { message: "facts: unknown key" },
+      { message: "__proto__: x; constructor: y; toString: z; hasOwnProperty: w" },
+      { message: "something went wrong" },
+      { message: ": description" },
+      { message: "the description: is wrong" },
+      { message: 5 },
+      { message: null },
+      {},
+      null,
+      "description: x",
+      ["description: x"],
+    ]) {
+      expect(refusedFields(body), JSON.stringify(body)).toEqual([]);
+    }
+  });
+
+  it("is not slowed by a very long answer", () => {
+    const long = { message: `${"x".repeat(200_000)}; description: y` };
+    expect(refusedFields(long)).toEqual([]);
+  });
+
+  it("calls a refusal of the input a refusal, and everything else unavailable", () => {
+    const body = { message: "model: too long" };
+    for (const status of [400, 409, 422]) {
+      expect(saveFailure(status, body), String(status)).toEqual({
+        kind: "refused",
+        fields: ["model"],
+      });
+    }
+    for (const status of [0, 200, 201, 301, 401, 403, 404, 408, 429, 500, 502, 503]) {
+      expect(saveFailure(status, body), String(status)).toEqual({ kind: "unavailable" });
+    }
+    expect(saveFailure(400, null)).toEqual({ kind: "refused", fields: [] });
   });
 });

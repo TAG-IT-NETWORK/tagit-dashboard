@@ -606,6 +606,23 @@ export interface TemplateMediaRef {
   url: string;
 }
 
+/**
+ * The description as it is sent, or null when there is none.
+ *
+ * A description is ONE paragraph where it is stored and where a shopper reads
+ * it, and tagit-services refuses a line break in it. The field is a text area
+ * and people paste several lines, so line breaks and tabs become single spaces
+ * here instead of the whole save being refused. (The brand app does the same:
+ * apps/business `foldDescription`.)
+ */
+export function descriptionToSend(text: string): string | null {
+  const folded = text
+    .replace(/[\t\n\r]+/g, " ")
+    .replace(/ {2,}/g, " ")
+    .trim();
+  return folded === "" ? null : folded;
+}
+
 export function isMediaAttribute(attr: TemplateAttribute): boolean {
   return attr.trait_type.startsWith(MEDIA_ATTR_PREFIX);
 }

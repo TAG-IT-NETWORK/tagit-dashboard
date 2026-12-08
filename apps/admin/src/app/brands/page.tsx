@@ -278,7 +278,7 @@ export default function BrandsPage() {
                 id="brand-name"
                 required
                 maxLength={120}
-                placeholder="Aurora Skin"
+                placeholder="Example Brand"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -288,7 +288,7 @@ export default function BrandsPage() {
               <Input
                 id="brand-id"
                 required
-                placeholder="aurora-skin"
+                placeholder="example-brand"
                 value={newId}
                 aria-invalid={newId !== "" && !isValidBrandId(newId)}
                 aria-describedby="brand-id-help"

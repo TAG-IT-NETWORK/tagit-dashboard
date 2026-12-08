@@ -402,6 +402,60 @@ export function parseProductDetail(
   };
 }
 
+// ── When tagit-services says no ──────────────────────────────────────────────
+
+/**
+ * Why a save was not made.
+ *
+ * "refused": tagit-services understood the request and would not take it.
+ * Nothing was changed, and sending the same thing again will get the same
+ * answer, so the person must be told to change something, not to wait.
+ * "unavailable": it could not be reached, failed, or answered something
+ * unexpected. Trying again in a moment is the right advice.
+ */
+export type SaveFailure = { kind: "refused"; fields: ProductField[] } | { kind: "unavailable" };
+
+/** A refusal of what was sent: bad input, or a state the change does not fit. */
+const REFUSED_STATUSES = new Set([400, 409, 422]);
+
+/** tagit-services' name for each field of the form. */
+const FIELD_OF_API_NAME: Record<string, ProductField> = {
+  name: "name",
+  model: "model",
+  sku: "sku",
+  category: "category",
+  origin: "origin",
+  description: "description",
+  priceUsdc6: "price",
+};
+
+/**
+ * Which fields of the form a refusal names. tagit-services answers a refused
+ * save with a text like "description: …; sku: …". Only the field NAMES are
+ * read, against the short list above; the rest of the text is never shown, so
+ * nothing the server says can end up on the page.
+ */
+export function refusedFields(body: unknown): ProductField[] {
+  if (typeof body !== "object" || body === null) return [];
+  const message = (body as { message?: unknown }).message;
+  if (typeof message !== "string") return [];
+  const found: ProductField[] = [];
+  for (const part of message.slice(0, 2000).split(";")) {
+    const name = /^\s*([A-Za-z][A-Za-z0-9]*)\s*:/.exec(part)?.[1];
+    if (name === undefined || !Object.hasOwn(FIELD_OF_API_NAME, name)) continue;
+    const field = FIELD_OF_API_NAME[name]!;
+    if (!found.includes(field)) found.push(field);
+  }
+  return found;
+}
+
+/** What a save's answer means when it is not a success. */
+export function saveFailure(status: number, body: unknown): SaveFailure {
+  return REFUSED_STATUSES.has(status)
+    ? { kind: "refused", fields: refusedFields(body) }
+    : { kind: "unavailable" };
+}
+
 /** The id of a product tagit-services just created for this brand, or null. */
 export function parseCreatedProduct(status: number, body: unknown, brandId: string): string | null {
   if (status !== 201 || typeof body !== "object" || body === null) return null;
