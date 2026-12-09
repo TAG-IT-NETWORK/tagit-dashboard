@@ -11,7 +11,8 @@ vi.mock("@/lib/assistant/tools", async (importActual) => ({
   runTool: tools.runTool,
 }));
 
-const { failureWords, MAX_ROUNDS, runAssistant } = await import("@/lib/assistant/run");
+const { failureWords, MAX_PROPOSALS, MAX_ROUNDS, MAX_TOOLS_PER_ROUND, runAssistant } =
+  await import("@/lib/assistant/run");
 type Event = Parameters<Parameters<typeof runAssistant>[0]["emit"]>[0];
 
 const session = { email: "boss@visora.test", role: "admin", brandId: "visora" } as never;
@@ -21,12 +22,19 @@ interface Reply {
   tools?: Array<{ id: string; name: string; input: unknown }>;
   stop?: string;
   throws?: unknown;
+  /** Never answers; rejects as the SDK does once the request is aborted. */
+  hang?: boolean;
+  /** Use this content as it is. */
+  content?: unknown[];
 }
 
 function message(reply: Reply) {
-  const content: unknown[] = [{ type: "thinking", thinking: "", signature: "sig" }];
-  if (reply.text) content.push({ type: "text", text: reply.text });
-  for (const t of reply.tools ?? []) content.push({ type: "tool_use", ...t });
+  const content: unknown[] = reply.content ?? [
+    { type: "thinking", thinking: "", signature: "sig" },
+  ];
+  if (!reply.content && reply.text) content.push({ type: "text", text: reply.text });
+  for (const t of reply.content ? [] : (reply.tools ?? []))
+    content.push({ type: "tool_use", ...t });
   return {
     content,
     stop_reason: reply.stop ?? (reply.tools?.length ? "tool_use" : "end_turn"),
@@ -42,7 +50,7 @@ function message(reply: Reply) {
 /** A fake stream function that answers with `replies` in order, and records each request. */
 function fakeApi(replies: Reply[]) {
   const requests: Array<Record<string, any>> = [];
-  const stream = vi.fn((params: Record<string, any>) => {
+  const stream = vi.fn((params: Record<string, any>, options: { signal?: AbortSignal }) => {
     // A deep copy: what was sent, not what the loop did to it afterwards.
     requests.push(structuredClone(params));
     const reply = replies[Math.min(requests.length - 1, replies.length - 1)]!;
@@ -53,6 +61,13 @@ function fakeApi(replies: Reply[]) {
         return this;
       },
       async finalMessage() {
+        if (reply.hang) {
+          return new Promise((_, reject) => {
+            const signal = options.signal!;
+            if (signal.aborted) reject(new Anthropic.APIUserAbortError());
+            signal.addEventListener("abort", () => reject(new Anthropic.APIUserAbortError()));
+          });
+        }
         if (reply.throws) throw reply.throws;
         if (reply.text) onText?.(reply.text);
         return message(reply);
@@ -73,6 +88,7 @@ async function run(replies: Reply[], extra: Record<string, unknown> = {}) {
     emit: (e) => events.push(e),
     model: "claude-opus-5-5",
     effort: "medium",
+    confirm: false,
     now: new Date("2026-12-09T12:00:00Z"),
     ...extra,
   });
@@ -268,5 +284,116 @@ describe("failures", () => {
       expect(out.words).toContain(words);
       expect(out.words).not.toContain("secret");
     }
+  });
+});
+
+describe("bounds the review asked for", () => {
+  const calls = (n: number, name = "find_item") =>
+    Array.from({ length: n }, (_, i) => ({ id: `t${i}`, name, input: { item: String(i) } }));
+
+  it("runs at most 8 tool calls in a round, and answers every call", async () => {
+    const { requests } = await run([{ tools: calls(12) }, { text: "Done." }]);
+    expect(tools.runTool).toHaveBeenCalledTimes(MAX_TOOLS_PER_ROUND);
+    const results = requests[1]!.messages[2].content as Array<Record<string, unknown>>;
+    expect(results).toHaveLength(12);
+    expect(results.filter((r) => r.is_error)).toHaveLength(4);
+    expect(String(results[11]!.content)).toContain("Too many lookups");
+  });
+
+  it("runs at most 20 tool calls in one answer, then switches tools off", async () => {
+    const { requests } = await run([
+      { tools: calls(8) },
+      { tools: calls(8) },
+      { tools: calls(8) },
+      { text: "Done." },
+    ]);
+    expect(tools.runTool).toHaveBeenCalledTimes(20);
+    expect(requests[3]!.tool_choice).toEqual({ type: "none" });
+  });
+
+  it("stops a model call that runs past the deadline, and says so", async () => {
+    const { stats, events } = await run([{ hang: true }], { timeLimitMs: 20 });
+    expect(stats.stop).toBe("timeout");
+    expect(events.at(-1)).toMatchObject({ t: "text", v: expect.stringContaining("took longer") });
+  });
+
+  it("stops waiting for tools past the deadline", async () => {
+    tools.runTool.mockReturnValue(new Promise(() => {}));
+    const { stats, requests } = await run([{ tools: calls(1) }, { text: "never" }], {
+      timeLimitMs: 20,
+    });
+    expect(stats.stop).toBe("timeout");
+    expect(requests).toHaveLength(1);
+  });
+
+  it("stops quietly, without the deadline words, when the person stops", async () => {
+    const person = new AbortController();
+    setTimeout(() => person.abort(), 10);
+    const { stats, events } = await run([{ hang: true }], { signal: person.signal });
+    expect(stats.stop).toBe("aborted");
+    expect(events).toEqual([]);
+  });
+
+  it("after a fallback, sends back only text from before it and runs only the tools after it", async () => {
+    const before = [
+      { type: "thinking", thinking: "", signature: "a" },
+      { type: "text", text: "Partial " },
+      { type: "tool_use", id: "declined", name: "propose_take_off_sale", input: { item: "69" } },
+    ];
+    const boundary = {
+      type: "fallback",
+      from: { model: "claude-opus-5-5" },
+      to: { model: "x" },
+      trigger: { type: "refusal" },
+    };
+    const after = [
+      { type: "thinking", thinking: "", signature: "b" },
+      { type: "tool_use", id: "kept", name: "get_taps", input: {} },
+    ];
+    const { requests } = await run([
+      { content: [...before, boundary, ...after], stop: "tool_use" },
+      { text: "Done." },
+    ]);
+    expect(tools.runTool).toHaveBeenCalledTimes(1);
+    expect(tools.runTool).toHaveBeenCalledWith(session, "get_taps", {}, expect.any(Date));
+    expect(requests[1]!.messages[1].content).toEqual([before[1], boundary, ...after]);
+    expect(
+      requests[1]!.messages[2].content.map((r: { tool_use_id: string }) => r.tool_use_id),
+    ).toEqual(["kept"]);
+  });
+
+  it("shows at most 10 drafts, and tells the model when one was not shown", async () => {
+    const draft = {
+      intent: "delist",
+      item: "69",
+      productId: "tpl_1",
+      productName: "One",
+      price: null,
+      currentPrice: "$1.00",
+    };
+    tools.runTool.mockResolvedValue({
+      content: '{"drafted":true}',
+      isError: false,
+      step: "Drafted",
+      proposal: draft,
+    });
+    const { events, requests } = await run([
+      { tools: calls(8, "propose_take_off_sale") },
+      { tools: calls(8, "propose_take_off_sale") },
+      { text: "Done." },
+    ]);
+    expect(events.filter((e) => e.t === "proposal")).toHaveLength(MAX_PROPOSALS);
+    const second = requests[2]!.messages[4].content as Array<Record<string, unknown>>;
+    expect(second.filter((r) => String(r.content).includes("not shown"))).toHaveLength(6);
+  });
+
+  it("tells the model how a Manager makes a drafted change", async () => {
+    const off = await run([{ text: "Hi." }]);
+    expect(off.requests[0]!.system[1].text).toContain("Items page");
+    expect(off.requests[0]!.system[1].text).toContain("Do not mention a Confirm button");
+    const on = await run([{ text: "Hi." }], { confirm: true });
+    expect(on.requests[0]!.system[1].text).toContain(
+      "Confirm button, and nothing changes until they press it",
+    );
   });
 });

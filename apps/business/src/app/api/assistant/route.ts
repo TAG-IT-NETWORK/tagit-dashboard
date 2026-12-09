@@ -1,7 +1,18 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-import { assistantEffort, assistantEnabled, assistantModel } from "@/lib/assistant/config";
-import { AskLimiter, fromThisApp, parseConversation } from "@/lib/assistant/limits";
+import {
+  assistantConfirmEnabled,
+  assistantEffort,
+  assistantEnabled,
+  assistantModel,
+} from "@/lib/assistant/config";
+import {
+  AskLimiter,
+  fromThisApp,
+  OneAtATime,
+  parseConversation,
+  readCapped,
+} from "@/lib/assistant/limits";
 import {
   failureWords,
   runAssistant,
@@ -28,7 +39,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const MAX_BODY_BYTES = 64_000;
-const limiter = new AskLimiter();
+/** 20 questions per person and 60 per brand in ten minutes; one answer at a time per person. */
+const perPerson = new AskLimiter(20);
+const perBrand = new AskLimiter(60);
+const running = new OneAtATime();
 
 let client: Anthropic | null = null;
 function anthropic(): Anthropic {
@@ -51,8 +65,9 @@ export async function POST(req: Request): Promise<Response> {
 
   const length = Number(req.headers.get("content-length") ?? "0");
   if (!Number.isFinite(length) || length > MAX_BODY_BYTES) return refuse(413, "TOO_LARGE");
-  const text = await req.text().catch(() => "");
-  if (text.length > MAX_BODY_BYTES) return refuse(413, "TOO_LARGE");
+  // Read only up to the cap, also when the request does not say its length.
+  const text = await readCapped(req.body, MAX_BODY_BYTES).catch(() => null);
+  if (text === null) return refuse(413, "TOO_LARGE");
   let body: unknown = null;
   try {
     body = JSON.parse(text);
@@ -62,9 +77,11 @@ export async function POST(req: Request): Promise<Response> {
   const turns = parseConversation(body);
   if (turns === null) return refuse(400, "BAD_REQUEST");
 
-  if (!limiter.take(`${session.brandId}:${session.email}`)) {
+  const who = `${session.brandId}:${session.email}`;
+  if (!perPerson.take(who) || !perBrand.take(session.brandId)) {
     return refuse(429, "TOO_MANY_QUESTIONS");
   }
+  if (!running.start(who)) return refuse(429, "ONE_AT_A_TIME");
 
   const encoder = new TextEncoder();
   const started = Date.now();
@@ -93,6 +110,7 @@ export async function POST(req: Request): Promise<Response> {
           emit,
           model: assistantModel(),
           effort: assistantEffort(),
+          confirm: assistantConfirmEnabled(),
           signal: req.signal,
         });
         emit({ t: "done" });
@@ -101,6 +119,7 @@ export async function POST(req: Request): Promise<Response> {
         outcome = failure.log;
         emit({ t: "error", v: failure.words });
       } finally {
+        running.end(who);
         console.info(
           JSON.stringify({
             msg: "assistant",

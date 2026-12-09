@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { SIGN_IN_PATH } from "@/lib/access";
-import { assistantEnabled } from "@/lib/assistant/config";
+import { assistantConfirmEnabled, assistantEnabled } from "@/lib/assistant/config";
 import { loadBrand } from "@/lib/brand-request";
 import { brandInitials, roleWords } from "@/lib/brand-view";
 
@@ -29,7 +29,7 @@ export default async function BrandLayout({ children }: { children: ReactNode })
         roleWords: roleWords(session.role),
         manager: session.role === "admin",
       }}
-      assistant={assistantEnabled()}
+      assistant={assistantEnabled() ? { confirm: assistantConfirmEnabled() } : null}
     >
       {children}
     </AppShell>

@@ -100,3 +100,50 @@ export class AskLimiter {
     }
   }
 }
+
+/** Answers one person may have running at once. */
+export class OneAtATime {
+  private readonly running = new Set<string>();
+
+  /** True and marked running when `who` has no answer running now. */
+  start(who: string): boolean {
+    if (this.running.has(who)) return false;
+    this.running.add(who);
+    return true;
+  }
+
+  end(who: string): void {
+    this.running.delete(who);
+  }
+}
+
+/**
+ * A request body as text, read only up to `maxBytes`: null when it is
+ * longer, whether or not the request said its length.
+ */
+export async function readCapped(
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+): Promise<string | null> {
+  if (body === null) return "";
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    all.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}

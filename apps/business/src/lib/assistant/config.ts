@@ -6,6 +6,10 @@
  *                     with a monthly spend limit, not a copy of another one.
  * ASSISTANT_MODEL     one of MODELS; anything else falls back to the default.
  * ASSISTANT_EFFORT    one of EFFORTS; anything else falls back to the default.
+ * ASSISTANT_CONFIRM   "on" lets a Manager confirm a drafted change from the chat.
+ *                     Off by default: a draft then links to the Items page. Turn
+ *                     it on only once the assistant's STRIDE is signed off
+ *                     (SEC-RESET-002 section 9: an agent-started change).
  */
 
 export const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5"] as const;
@@ -32,4 +36,8 @@ export function assistantEffort(env: Env = process.env): AssistantEffort {
   return (EFFORTS as readonly string[]).includes(asked ?? "")
     ? (asked as AssistantEffort)
     : "medium";
+}
+
+export function assistantConfirmEnabled(env: Env = process.env): boolean {
+  return env.ASSISTANT_CONFIRM?.trim() === "on";
 }

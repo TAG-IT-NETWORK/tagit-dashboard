@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Confirming a change Ask TAG IT drafted: the same checks as the Items page,
@@ -40,9 +40,28 @@ const draft = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("ASSISTANT_CONFIRM", "on");
   services.getBrandProduct.mockResolvedValue({ id: "tpl_1", values: { name: "Visora One" } });
   services.setBrandItemSale.mockResolvedValue({ kind: "done" });
   signedIn("admin");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("the switch", () => {
+  it.each([[""], ["off"], ["true"]])(
+    "refuses every draft while ASSISTANT_CONFIRM is %j",
+    async (value) => {
+      vi.stubEnv("ASSISTANT_CONFIRM", value);
+      const out = await confirmSaleProposal(draft());
+      expect(out.ok).toBe(false);
+      expect(out.message).toMatch(/Items page/);
+      expect(services.getBrandProduct).not.toHaveBeenCalled();
+      expect(services.setBrandItemSale).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("who may confirm", () => {

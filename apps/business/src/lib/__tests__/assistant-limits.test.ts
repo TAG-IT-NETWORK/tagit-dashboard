@@ -8,6 +8,8 @@ import {
   MAX_TURNS,
   parseConversation,
 } from "@/lib/assistant/limits";
+import { conversationToSend } from "@/lib/assistant/history";
+import { OneAtATime, readCapped } from "@/lib/assistant/limits";
 import { doneWords, dollars, proposalWords } from "@/lib/assistant/proposal";
 
 const q = (text: string) => ({ role: "user", text });
@@ -123,5 +125,45 @@ describe("the words on a drafted change", () => {
     expect(proposalWords(draft)).toBe("Change the price of item 69 (Visora One) to $1,449.50");
     expect(doneWords("list", "69", "449.00")).toBe("Item 69 is now on sale at $449.00.");
     expect(doneWords("delist", "69", null)).toBe("Item 69 is off sale.");
+  });
+});
+
+describe("what the panel sends", () => {
+  it("always fits what the route accepts, keeping the newest pairs", () => {
+    const long = Array.from({ length: 12 }, (_, i) => ({
+      question: `question ${i}`,
+      answer: `${i} `.repeat(4_500), // over 8,000: trimmed
+    }));
+    const sent = conversationToSend(long, "  latest?  ");
+    expect(parseConversation({ messages: sent })).not.toBeNull();
+    expect(sent.at(-1)).toEqual({ role: "user", text: "latest?" });
+    expect(sent.at(-3)).toEqual({ role: "user", text: "question 11" });
+    expect(sent.length).toBeLessThanOrEqual(MAX_TURNS);
+
+    const many = Array.from({ length: 30 }, (_, i) => ({ question: `q${i}`, answer: `a${i}` }));
+    const short = conversationToSend(many, "next");
+    expect(short).toHaveLength(MAX_TURNS - 1);
+    expect(parseConversation({ messages: short })).not.toBeNull();
+    expect(conversationToSend([{ question: "q", answer: "   " }], "next")).toEqual([
+      { role: "user", text: "next" },
+    ]);
+  });
+});
+
+describe("one answer at a time, and a capped body", () => {
+  it("marks a person running until the answer ends", () => {
+    const running = new OneAtATime();
+    expect(running.start("a")).toBe(true);
+    expect(running.start("a")).toBe(false);
+    expect(running.start("b")).toBe(true);
+    running.end("a");
+    expect(running.start("a")).toBe(true);
+  });
+
+  it("reads a body up to the cap and refuses one past it", async () => {
+    const body = (text: string) => new Response(text).body;
+    expect(await readCapped(body("hello"), 10)).toBe("hello");
+    expect(await readCapped(body("x".repeat(11)), 10)).toBeNull();
+    expect(await readCapped(null, 10)).toBe("");
   });
 });

@@ -1,25 +1,32 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUp, Check, Loader2, Sparkles, Square, X } from "lucide-react";
 
 import { confirmSaleProposal } from "@/app/(brand)/products/assistant-actions";
+import { conversationToSend } from "@/lib/assistant/history";
 import { dollars, type SaleProposal } from "@/lib/assistant/proposal";
 
 /**
  * Ask TAG IT, the chat panel (Claude). The answers come from
  * /api/assistant, which reads only the signed-in brand's data. A drafted
- * change shows as a card; only a Manager's Confirm makes it, through the
- * same checks as the Items page.
+ * change shows as a card. With confirming switched on (ASSISTANT_CONFIRM),
+ * only a Manager's Confirm makes it, through the same checks as the Items
+ * page; with it off, the card links to the Items page instead.
  */
 
 const OPEN_EVENT = "tagit:ask";
 const MAX_QUESTION = 2_000;
-const MAX_ANSWER = 8_000;
-/** Earlier question-and-answer pairs sent with each new question. */
-const MAX_PAIRS = 9;
+
+/** What the person may do with a drafted change. */
+interface Access {
+  manager: boolean;
+  /** Confirming from the chat is switched on. */
+  confirm: boolean;
+}
 
 /** Open the panel from anywhere on the page, optionally asking a question. */
 export function askTagIt(question?: string): void {
@@ -51,18 +58,6 @@ const STATUS_WORDS: Record<number, string> = {
   429: "You have asked a lot in a short time. Try again in a few minutes.",
   503: "Ask TAG IT is not switched on yet.",
 };
-
-/** Earlier pairs as the API takes them: plain text, alternating, answered ones only. */
-function history(turns: Turn[], question: string) {
-  const pairs = turns
-    .filter((t) => t.status === "done" && t.answer.trim().length > 0)
-    .slice(-MAX_PAIRS)
-    .flatMap((t) => [
-      { role: "user" as const, text: t.question.slice(0, MAX_QUESTION) },
-      { role: "assistant" as const, text: t.answer.trim().slice(0, MAX_ANSWER) },
-    ]);
-  return [...pairs, { role: "user" as const, text: question }];
-}
 
 /** Paragraphs and "- " lists; text only, never HTML. */
 function AnswerText({ text }: { text: string }) {
@@ -96,7 +91,7 @@ const CARD_TITLE: Record<SaleProposal["intent"], string> = {
   delist: "Take off sale",
 };
 
-function ProposalCard({ proposal, manager }: { proposal: SaleProposal; manager: boolean }) {
+function ProposalCard({ proposal, access }: { proposal: SaleProposal; access: Access }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -135,7 +130,7 @@ function ProposalCard({ proposal, manager }: { proposal: SaleProposal; manager: 
           {result.ok ? <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /> : null}
           {result.message}
         </p>
-      ) : manager ? (
+      ) : access.manager && access.confirm ? (
         <div className="mt-3 flex gap-2">
           <button
             type="button"
@@ -164,16 +159,28 @@ function ProposalCard({ proposal, manager }: { proposal: SaleProposal; manager: 
             Not now
           </button>
         </div>
+      ) : access.manager ? (
+        <div className="mt-3 space-y-2">
+          <Link
+            href={`/products/${encodeURIComponent(proposal.productId)}/items`}
+            className="inline-flex h-8 items-center rounded-lg bg-brand px-3 text-sm font-medium text-brand-foreground hover:bg-brand/90"
+          >
+            Open the Items page
+          </Link>
+          <p className="text-xs text-muted-foreground">
+            Make this change there. Nothing has changed yet.
+          </p>
+        </div>
       ) : (
         <p className="mt-3 text-xs text-muted-foreground">
-          A Manager of your brand can confirm this.
+          A Manager of your brand can make this change.
         </p>
       )}
     </div>
   );
 }
 
-function TurnView({ turn, manager }: { turn: Turn; manager: boolean }) {
+function TurnView({ turn, access }: { turn: Turn; access: Access }) {
   return (
     <li className="space-y-3">
       <p className="ml-auto w-fit max-w-[85%] whitespace-pre-line rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm text-primary-foreground">
@@ -198,7 +205,7 @@ function TurnView({ turn, manager }: { turn: Turn; manager: boolean }) {
           </p>
         ) : null}
         {turn.proposals.map((proposal, i) => (
-          <ProposalCard key={i} proposal={proposal} manager={manager} />
+          <ProposalCard key={i} proposal={proposal} access={access} />
         ))}
         {turn.status === "stopped" ? (
           <p className="text-xs text-muted-foreground">Stopped.</p>
@@ -217,7 +224,8 @@ function TurnView({ turn, manager }: { turn: Turn; manager: boolean }) {
  * The top-bar button and the panel. Rendered by the app shell only when the
  * server has the assistant switched on.
  */
-export function AssistantPanel({ manager }: { manager: boolean }) {
+export function AssistantPanel({ manager, confirm }: Access) {
+  const access: Access = { manager, confirm };
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -242,7 +250,12 @@ export function AssistantPanel({ manager }: { manager: boolean }) {
       const question = raw.trim().slice(0, MAX_QUESTION);
       if (!question || turnsRef.current.some((t) => t.status === "streaming")) return;
       const id = nextId.current++;
-      const messages = history(turnsRef.current, question);
+      const messages = conversationToSend(
+        turnsRef.current
+          .filter((t) => t.status === "done")
+          .map((t) => ({ question: t.question, answer: t.answer })),
+        question,
+      );
       setTurns((all) => [
         ...all,
         { id, question, answer: "", steps: [], proposals: [], status: "streaming", problem: null },
@@ -407,7 +420,7 @@ export function AssistantPanel({ manager }: { manager: boolean }) {
         ) : (
           <ul className="space-y-6">
             {turns.map((turn) => (
-              <TurnView key={turn.id} turn={turn} manager={manager} />
+              <TurnView key={turn.id} turn={turn} access={access} />
             ))}
           </ul>
         )}

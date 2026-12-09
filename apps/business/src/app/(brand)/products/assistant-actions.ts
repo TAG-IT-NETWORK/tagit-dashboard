@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { assistantConfirmEnabled } from "@/lib/assistant/config";
 import { doneWords } from "@/lib/assistant/proposal";
 import { parseProductId } from "@/lib/brand-product-form";
 import { loadBrand } from "@/lib/brand-request";
@@ -37,10 +38,14 @@ export interface ConfirmResult {
 
 const MANAGERS_ONLY = "Only a Manager of your brand can change what is on sale.";
 const STALE = "This draft could not be used. Ask again and confirm the new card.";
+const CONFIRM_OFF =
+  "Confirming from Ask TAG IT is not switched on. Make this change on the product's Items page.";
 
 export async function confirmSaleProposal(raw: unknown): Promise<ConfirmResult> {
   const brand = await loadBrand();
   if (brand === null) return { ok: false, message: "Your session ended. Sign in again." };
+  // Off until the assistant's STRIDE is signed off (lib/assistant/config.ts).
+  if (!assistantConfirmEnabled()) return { ok: false, message: CONFIRM_OFF };
   const { session } = brand;
   if (!canSellItems(session.role)) return { ok: false, message: MANAGERS_ONLY };
 

@@ -121,6 +121,7 @@ describe("the answer", () => {
         turns: [{ role: "user", text: "How many taps this week?" }],
         model: "claude-opus-5-5",
         effort: "medium",
+        confirm: false,
       }),
     );
   });
@@ -148,5 +149,78 @@ describe("how often", () => {
     for (let i = 0; i < 21; i++) statuses.push((await ask(QUESTION)).status);
     expect(statuses.slice(0, 20).every((s) => s === 200)).toBe(true);
     expect(statuses[20]).toBe(429);
+  });
+});
+
+describe("more limits", () => {
+  const as = (email: string, brandId = "visora") =>
+    request.loadBrand.mockResolvedValue({
+      session: { ...SESSION, email, brandId },
+      profile: { name: "Brand", nameKnown: true, logoUrl: null },
+    });
+
+  it("passes the confirm switch through", async () => {
+    vi.stubEnv("ASSISTANT_CONFIRM", "on");
+    as("switch@visora.test");
+    await events(await ask(QUESTION));
+    expect(loop.runAssistant).toHaveBeenCalledWith(expect.objectContaining({ confirm: true }));
+  });
+
+  it("runs one answer at a time per person", async () => {
+    as("busy@visora.test");
+    let release = () => {};
+    loop.runAssistant.mockImplementationOnce(
+      () =>
+        new Promise(
+          (resolve) =>
+            (release = () =>
+              resolve({
+                rounds: 0,
+                toolCalls: 0,
+                inputTokens: 0,
+                outputTokens: 0,
+                cacheReadTokens: 0,
+                cacheWriteTokens: 0,
+                stop: "end_turn",
+              })),
+        ),
+    );
+    const first = await ask(QUESTION);
+    const second = await ask(QUESTION);
+    expect(second.status).toBe(429);
+    expect(await second.json()).toMatchObject({ error: "ONE_AT_A_TIME" });
+    release();
+    await first.text();
+    expect((await ask(QUESTION)).status).toBe(200);
+  });
+
+  it("allows 60 questions per brand in ten minutes, across its people", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 61; i++) {
+      as(`p${Math.floor(i / 15)}@other.test`, "otherbrand");
+      statuses.push((await ask(QUESTION)).status);
+    }
+    expect(statuses.slice(0, 60).every((s) => s === 200)).toBe(true);
+    expect(statuses[60]).toBe(429);
+  });
+
+  it("refuses an over-size body that does not say its length", async () => {
+    as("big@visora.test");
+    const big = JSON.stringify({ messages: [{ role: "user", text: "x".repeat(70_000) }] });
+    const res = await POST(
+      new Request("https://pro.tagit.network/api/assistant", {
+        method: "POST",
+        headers: { origin: "https://pro.tagit.network", host: "pro.tagit.network" },
+        body: new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode(big));
+            c.close();
+          },
+        }),
+        duplex: "half",
+      } as RequestInit),
+    );
+    expect(res.status).toBe(413);
+    expect(loop.runAssistant).not.toHaveBeenCalled();
   });
 });

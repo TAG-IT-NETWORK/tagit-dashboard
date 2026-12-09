@@ -280,6 +280,21 @@ describe("drafted changes change nothing", () => {
   });
 });
 
+describe("reading a price", () => {
+  it("takes thousands commas and a dollar sign, and refuses a decimal comma or a rounded number", async () => {
+    const draft = (price: unknown) =>
+      runTool(session("admin"), "propose_price_change", { item: "69", price });
+    expect((await draft("1,449.50")).proposal?.price).toBe("1449.50");
+    expect((await draft("$ 449")).proposal?.price).toBe("449.00");
+    expect((await draft(449.5)).proposal?.price).toBe("449.50");
+    for (const bad of ["449,50", "4,49", "1,4490", 449.555, "449.555"]) {
+      const out = await draft(bad);
+      expect(out.isError, String(bad)).toBe(true);
+      expect(out.proposal).toBeNull();
+    }
+  });
+});
+
 describe("never throws", () => {
   it("turns a failed read, an unknown tool and a bad input into error results", async () => {
     services.getBrandTaps.mockRejectedValue(new Error("network"));

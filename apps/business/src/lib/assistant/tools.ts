@@ -196,17 +196,28 @@ function itemInput(input: Record<string, unknown>): string {
   return number;
 }
 
+/** Thousands commas only ("1,449.50"); a decimal comma ("449,50") is refused, never read as 44950. */
+const THOUSANDS_RE = /^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/;
+
 function priceInput(input: Record<string, unknown>): string {
   const raw = input.price;
-  const text =
-    typeof raw === "number" && Number.isFinite(raw)
-      ? raw.toFixed(2)
-      : typeof raw === "string"
-        ? raw.trim().replace(/^\$/, "").replace(/,/g, "")
-        : null;
+  let text: string | null = null;
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    // A number with more than two decimals is refused, not rounded.
+    const fixed = raw.toFixed(2);
+    text = Math.abs(Number(fixed) - raw) < 1e-9 ? fixed : null;
+  } else if (typeof raw === "string") {
+    const typed = raw.trim().replace(/^\$\s*/, "");
+    text = typed.includes(",")
+      ? THOUSANDS_RE.test(typed)
+        ? typed.replace(/,/g, "")
+        : null
+      : typed;
+  }
   const price = parseSalePrice(text);
-  if (price === null)
+  if (price === null) {
     throw new BadInput("price must be in dollars from 0.01 to 1,000,000, like 449.50.");
+  }
   return price;
 }
 
@@ -630,8 +641,7 @@ async function propose(
     {
       drafted: true,
       change: proposal,
-      nothingChangedYet:
-        "This is a draft card shown under your answer. Nothing changes until a Manager presses Confirm on it.",
+      nothingChangedYet: "This is a draft card shown under your answer. Nothing has changed.",
     },
     proposal,
   );
