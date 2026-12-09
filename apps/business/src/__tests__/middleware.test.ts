@@ -83,7 +83,7 @@ describe("a brand session", () => {
   });
 
   it("is sent home from the landing page, the sign-in page and any page not listed", async () => {
-    for (const path of ["/", "/signin", "/dashboard", "/agents/7", "/mesh"]) {
+    for (const path of ["/", "/signin", "/dashboard", "/agent/7", "/mesh"]) {
       const res = await hit(path);
       expect(res.status, path).toBe(307);
       expect(to(res), path).toBe("/home");
