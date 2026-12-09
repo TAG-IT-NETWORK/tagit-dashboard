@@ -1,4 +1,4 @@
-import type { BrandSale } from "@/lib/brand-numbers";
+import type { BrandSale, SalesPage } from "@/lib/brand-numbers";
 
 /**
  * The home dashboard's arithmetic, kept apart from the page so it can be
@@ -99,4 +99,29 @@ export function todayWords(now: Date): string {
     month: "long",
     timeZone: "UTC",
   }).format(now);
+}
+
+/**
+ * The brand's sales back to `since`, newest first, following the API's pages
+ * (50 a page) up to `maxPages`. `complete` is false when it stopped before
+ * reaching `since`, so totals can say they cover the most recent sales only.
+ * Null when the first page could not be read.
+ */
+export async function salesSince(
+  fetchPage: (before: string | undefined) => Promise<SalesPage | null>,
+  since: Date,
+  maxPages = 6,
+): Promise<{ sales: BrandSale[]; complete: boolean } | null> {
+  const sales: BrandSale[] = [];
+  let before: string | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const result = await fetchPage(before);
+    if (result === null) return page === 0 ? null : { sales, complete: false };
+    sales.push(...result.sales);
+    const oldest = result.sales.at(-1);
+    const reached = oldest !== undefined && Date.parse(oldest.at) < since.getTime();
+    if (result.next === null || reached) return { sales, complete: true };
+    before = result.next;
+  }
+  return { sales, complete: false };
 }
