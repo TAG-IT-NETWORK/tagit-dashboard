@@ -13,8 +13,10 @@ import {
   Users,
 } from "lucide-react";
 
+import { AskSuggestions } from "@/components/assistant-panel";
 import { ColumnChart, PageHeader, Panel, Pill, ProductPhoto, StatCard } from "@/components/ui-kit";
 import { SIGN_IN_PATH } from "@/lib/access";
+import { assistantEnabled } from "@/lib/assistant/config";
 import { activeProductCount, countWords, tileNumber, type Product } from "@/lib/brand-catalog";
 import {
   priceWords,
@@ -142,6 +144,15 @@ export default async function BrandHomePage() {
           hint={taps ? `${countWords(taps.taps7, "tap", "taps")} this week` : "Not loaded"}
         />
       </dl>
+
+      {assistantEnabled() ? (
+        <Panel
+          title="Ask TAG IT"
+          description="Ask about your products, items, sales and taps in plain words. Answers come from your own data."
+        >
+          <AskSuggestions />
+        </Panel>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Panel

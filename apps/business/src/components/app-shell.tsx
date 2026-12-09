@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Menu, Search, X } from "lucide-react";
 
+import { AssistantPanel } from "@/components/assistant-panel";
 import { BrandNav, sectionFor } from "@/components/brand-nav";
 import { SignOutButton } from "@/components/sign-out-button";
 
@@ -109,10 +110,13 @@ function TopSearch() {
  */
 export function AppShell({
   brand,
+  assistant = false,
   actions,
   children,
 }: {
   brand: ShellBrand;
+  /** Show Ask TAG IT: true only when the server has it switched on. */
+  assistant?: boolean;
   /** Extra controls on the right of the top bar (server-rendered). */
   actions?: ReactNode;
   children: ReactNode;
@@ -177,6 +181,7 @@ export function AppShell({
             {section?.label ?? brand.name}
           </p>
           <TopSearch />
+          {assistant ? <AssistantPanel manager={brand.manager} /> : null}
           {actions}
         </header>
         <main className="min-h-[calc(100vh-4rem)] bg-white">

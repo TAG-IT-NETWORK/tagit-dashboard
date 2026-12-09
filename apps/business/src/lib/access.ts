@@ -63,6 +63,13 @@ const BRAND_PREFIXES = [
   "/settings",
 ] as const;
 
+/**
+ * API routes a brand session may call, under the same rules as the brand
+ * pages. Never a place to land after sign-in (see safeCallbackPath). Each
+ * route reads the session again and works on that brand only.
+ */
+const BRAND_API_PREFIXES = ["/api/assistant"] as const;
+
 /** Where a brand session lands. */
 export const BRAND_HOME = "/home";
 export const SIGN_IN_PATH = "/signin";
@@ -110,6 +117,10 @@ export function isBrandPath(pathname: string): boolean {
 
 export function isApiPath(pathname: string): boolean {
   return matchesPrefix(pathname, "/api");
+}
+
+export function isBrandApiPath(pathname: string): boolean {
+  return BRAND_API_PREFIXES.some((p) => matchesPrefix(pathname, p));
 }
 
 export function requiredRoleFor(pathname: string, method?: string): Role {
@@ -162,7 +173,9 @@ export function evaluateAccess(
   if (isPublicPage(pathname)) return brand ? "home" : "allow";
   if (!session.authenticated) return "signin";
   if (!brand) return "no-access";
-  if (!isBrandPath(pathname)) return isApiPath(pathname) ? "forbidden" : "home";
+  if (!isBrandPath(pathname) && !isBrandApiPath(pathname)) {
+    return isApiPath(pathname) ? "forbidden" : "home";
+  }
   return hasRole(session.role, requiredRoleFor(pathname, method)) ? "allow" : "forbidden";
 }
 

@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Confirming a change Ask TAG IT drafted: the same checks as the Items page,
+ * and nothing reaches tagit-services when the answer is no.
+ */
+
+const services = vi.hoisted(() => ({
+  getBrandProduct: vi.fn(),
+  setBrandItemSale: vi.fn(),
+}));
+const request = vi.hoisted(() => ({ loadBrand: vi.fn() }));
+const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+
+vi.mock("@/auth", () => ({ auth: vi.fn() }));
+vi.mock("@/lib/brand-services", () => services);
+vi.mock("@/lib/brand-request", () => request);
+vi.mock("next/cache", () => cache);
+
+const { confirmSaleProposal } = await import("@/app/(brand)/products/assistant-actions");
+
+const signedIn = (role: "viewer" | "operator" | "admin" | null, brandId = "visora") => {
+  const session = { email: "boss@visora.test", role, brandId };
+  request.loadBrand.mockResolvedValue({
+    session,
+    profile: { name: "Visora", nameKnown: true, logoUrl: null },
+  });
+  return session;
+};
+
+const draft = (over: Record<string, unknown> = {}) => ({
+  intent: "reprice",
+  item: "69",
+  productId: "tpl_1",
+  productName: "Visora One",
+  price: "449.00",
+  currentPrice: "$499.00",
+  ...over,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  services.getBrandProduct.mockResolvedValue({ id: "tpl_1", values: { name: "Visora One" } });
+  services.setBrandItemSale.mockResolvedValue({ kind: "done" });
+  signedIn("admin");
+});
+
+describe("who may confirm", () => {
+  it("refuses someone who is not signed in, and sends nothing", async () => {
+    request.loadBrand.mockResolvedValue(null);
+    expect(await confirmSaleProposal(draft())).toMatchObject({ ok: false });
+    expect(services.setBrandItemSale).not.toHaveBeenCalled();
+  });
+
+  it.each([["operator"], ["viewer"], [null]] as const)("refuses the role %s", async (role) => {
+    signedIn(role);
+    expect(await confirmSaleProposal(draft())).toEqual({
+      ok: false,
+      message: "Only a Manager of your brand can change what is on sale.",
+    });
+    expect(services.getBrandProduct).not.toHaveBeenCalled();
+    expect(services.setBrandItemSale).not.toHaveBeenCalled();
+  });
+});
+
+describe("what a draft must hold", () => {
+  it("refuses a draft that was tampered with, and sends nothing", async () => {
+    const bad: unknown[] = [
+      null,
+      "reprice 69",
+      draft({ intent: "transfer" }),
+      draft({ item: "69; DROP" }),
+      draft({ item: 69 }),
+      draft({ productId: "../admin" }),
+      draft({ price: "0.00" }),
+      draft({ price: "-5" }),
+      draft({ price: "1e9" }),
+      draft({ price: undefined }),
+    ];
+    for (const raw of bad) {
+      const out = await confirmSaleProposal(raw);
+      expect(out.ok, JSON.stringify(raw)).toBe(false);
+    }
+    expect(services.setBrandItemSale).not.toHaveBeenCalled();
+  });
+
+  it("refuses a product that is not the session brand's", async () => {
+    services.getBrandProduct.mockResolvedValue(null);
+    expect(await confirmSaleProposal(draft())).toEqual({
+      ok: false,
+      message: "This product could not be found.",
+    });
+    expect(services.setBrandItemSale).not.toHaveBeenCalled();
+  });
+});
+
+describe("a confirmed change", () => {
+  it("is made for the session's brand, with the checked values only", async () => {
+    const session = signedIn("admin");
+    const out = await confirmSaleProposal(draft({ brandId: "halvern", extra: "ignored" }));
+    expect(out).toEqual({ ok: true, message: "Item 69 is now on sale at $449.00." });
+    expect(services.getBrandProduct).toHaveBeenCalledWith(session, "tpl_1");
+    expect(services.setBrandItemSale).toHaveBeenCalledWith(session, "69", "reprice", "449.00");
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/products/tpl_1/items");
+  });
+
+  it("takes an item off sale without a price", async () => {
+    const out = await confirmSaleProposal(draft({ intent: "delist", price: "anything" }));
+    expect(out).toEqual({ ok: true, message: "Item 69 is off sale." });
+    expect(services.setBrandItemSale).toHaveBeenCalledWith(expect.anything(), "69", "delist", null);
+  });
+
+  it("says plainly when the change could not be made", async () => {
+    services.setBrandItemSale.mockResolvedValue({ kind: "not-ours" });
+    const out = await confirmSaleProposal(draft());
+    expect(out.ok).toBe(false);
+    expect(out.message).toMatch(/no longer your brand's to sell/);
+    expect(cache.revalidatePath).not.toHaveBeenCalled();
+  });
+});
