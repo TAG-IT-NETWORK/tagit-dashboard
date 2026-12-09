@@ -11,11 +11,13 @@ const services = vi.hoisted(() => ({
 }));
 const request = vi.hoisted(() => ({ loadBrand: vi.fn() }));
 const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+const preference = vi.hoisted(() => ({ confirmPreferred: vi.fn() }));
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/brand-services", () => services);
 vi.mock("@/lib/brand-request", () => request);
 vi.mock("next/cache", () => cache);
+vi.mock("@/lib/assistant/preference", () => preference);
 
 const { confirmSaleProposal } = await import("@/app/(brand)/products/assistant-actions");
 
@@ -41,6 +43,7 @@ const draft = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("ASSISTANT_CONFIRM", "on");
+  preference.confirmPreferred.mockResolvedValue(true);
   services.getBrandProduct.mockResolvedValue({ id: "tpl_1", values: { name: "Visora One" } });
   services.setBrandItemSale.mockResolvedValue({ kind: "done" });
   signedIn("admin");
@@ -62,6 +65,16 @@ describe("the switch", () => {
       expect(services.setBrandItemSale).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("the Manager's own switch", () => {
+  it("refuses while it is off, and sends nothing", async () => {
+    preference.confirmPreferred.mockResolvedValue(false);
+    const out = await confirmSaleProposal(draft());
+    expect(out.ok).toBe(false);
+    expect(out.message).toMatch(/Settings/);
+    expect(services.setBrandItemSale).not.toHaveBeenCalled();
+  });
 });
 
 describe("who may confirm", () => {

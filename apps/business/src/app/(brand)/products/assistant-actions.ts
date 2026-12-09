@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { assistantConfirmEnabled } from "@/lib/assistant/config";
+import { confirmPreferred } from "@/lib/assistant/preference";
 import { doneWords } from "@/lib/assistant/proposal";
 import { parseProductId } from "@/lib/brand-product-form";
 import { loadBrand } from "@/lib/brand-request";
@@ -38,6 +39,8 @@ export interface ConfirmResult {
 
 const MANAGERS_ONLY = "Only a Manager of your brand can change what is on sale.";
 const STALE = "This draft could not be used. Ask again and confirm the new card.";
+const SWITCHED_OFF =
+  "Confirm from the chat is off for you. Turn it on in Settings, or make this change on the product's Items page.";
 const CONFIRM_OFF =
   "Confirming from Ask TAG IT is not switched on. Make this change on the product's Items page.";
 
@@ -48,6 +51,8 @@ export async function confirmSaleProposal(raw: unknown): Promise<ConfirmResult> 
   if (!assistantConfirmEnabled()) return { ok: false, message: CONFIRM_OFF };
   const { session } = brand;
   if (!canSellItems(session.role)) return { ok: false, message: MANAGERS_ONLY };
+  // The Manager's own switch in Settings.
+  if (!(await confirmPreferred())) return { ok: false, message: SWITCHED_OFF };
 
   if (typeof raw !== "object" || raw === null) return { ok: false, message: STALE };
   const draft = raw as Record<string, unknown>;

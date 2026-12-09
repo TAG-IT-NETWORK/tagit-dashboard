@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { assistantEffort, assistantEnabled, assistantModel } from "@/lib/assistant/config";
+import {
+  assistantEffort,
+  assistantEnabled,
+  assistantModel,
+  confirmAllowed,
+  confirmPreferredFrom,
+} from "@/lib/assistant/config";
 import {
   AskLimiter,
   fromThisApp,
@@ -176,5 +182,36 @@ describe("one answer at a time, and a capped body", () => {
     expect(await readCapped(body("hello"), 10)).toBe("hello");
     expect(await readCapped(body("x".repeat(11)), 10)).toBeNull();
     expect(await readCapped(null, 10)).toBe("");
+  });
+});
+
+describe("when Confirm shows in the chat", () => {
+  it("needs TAG IT's switch, a Manager, and the Manager's own switch", () => {
+    const roles = ["viewer", "operator", "admin"] as const;
+    for (const available of [true, false]) {
+      for (const role of roles) {
+        for (const preferred of [true, false]) {
+          expect(
+            confirmAllowed({ available, role, preferred }),
+            `${available} ${role} ${preferred}`,
+          ).toBe(available && role === "admin" && preferred);
+        }
+      }
+    }
+  });
+
+  it("reads the Manager's own switch from the cookie, exactly", () => {
+    expect(confirmPreferredFrom("a=1; tagit_ask_confirm=on; b=2")).toBe(true);
+    expect(confirmPreferredFrom("tagit_ask_confirm=on")).toBe(true);
+    for (const header of [
+      null,
+      "",
+      "tagit_ask_confirm=off",
+      "tagit_ask_confirm=onx",
+      "x_tagit_ask_confirm=on",
+      "tagit_ask_confirm=",
+    ]) {
+      expect(confirmPreferredFrom(header), String(header)).toBe(false);
+    }
   });
 });

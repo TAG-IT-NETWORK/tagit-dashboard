@@ -24,8 +24,10 @@ const MAX_QUESTION = 2_000;
 /** What the person may do with a drafted change. */
 interface Access {
   manager: boolean;
-  /** Confirming from the chat is switched on. */
+  /** Confirm shows: TAG IT's switch, a Manager, and their own switch in Settings. */
   confirm: boolean;
+  /** TAG IT's switch is on, so a Manager can turn Confirm on in Settings. */
+  available: boolean;
 }
 
 /** Open the panel from anywhere on the page, optionally asking a question. */
@@ -169,6 +171,16 @@ function ProposalCard({ proposal, access }: { proposal: SaleProposal; access: Ac
           </Link>
           <p className="text-xs text-muted-foreground">
             Make this change there. Nothing has changed yet.
+            {access.available ? (
+              <>
+                {" "}
+                To confirm from the chat instead, turn it on in{" "}
+                <Link href="/settings" className="font-medium text-brand hover:underline">
+                  Settings
+                </Link>
+                .
+              </>
+            ) : null}
           </p>
         </div>
       ) : (
@@ -224,8 +236,8 @@ function TurnView({ turn, access }: { turn: Turn; access: Access }) {
  * The top-bar button and the panel. Rendered by the app shell only when the
  * server has the assistant switched on.
  */
-export function AssistantPanel({ manager, confirm }: Access) {
-  const access: Access = { manager, confirm };
+export function AssistantPanel({ manager, confirm, available }: Access) {
+  const access: Access = { manager, confirm, available };
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);

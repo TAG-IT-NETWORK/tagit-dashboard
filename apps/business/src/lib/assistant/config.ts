@@ -6,11 +6,14 @@
  *                     with a monthly spend limit, not a copy of another one.
  * ASSISTANT_MODEL     one of MODELS; anything else falls back to the default.
  * ASSISTANT_EFFORT    one of EFFORTS; anything else falls back to the default.
- * ASSISTANT_CONFIRM   "on" lets a Manager confirm a drafted change from the chat.
- *                     Off by default: a draft then links to the Items page. Turn
- *                     it on only once the assistant's STRIDE is signed off
- *                     (SEC-RESET-002 section 9: an agent-started change).
+ * ASSISTANT_CONFIRM   "on" makes Confirm AVAILABLE: TAG IT's switch. Each Manager
+ *                     then turns it on for themselves in Settings (a cookie on
+ *                     their browser). Off: a draft links to the Items page.
+ *                     STRIDE signed off 2026-12-09 (SEC-RESET-002 section 9:
+ *                     an agent-drafted change, confirmed by a Manager).
  */
+
+import type { Role } from "@/lib/access";
 
 export const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5"] as const;
 export type AssistantModel = (typeof MODELS)[number];
@@ -40,4 +43,25 @@ export function assistantEffort(env: Env = process.env): AssistantEffort {
 
 export function assistantConfirmEnabled(env: Env = process.env): boolean {
   return env.ASSISTANT_CONFIRM?.trim() === "on";
+}
+
+/** Each Manager's own switch, set on the Settings page. */
+export const CONFIRM_COOKIE = "tagit_ask_confirm";
+
+/** Whether a Cookie header carries this person's switch, turned on. */
+export function confirmPreferredFrom(cookieHeader: string | null): boolean {
+  if (!cookieHeader) return false;
+  return cookieHeader.split(";").some((part) => part.trim() === `${CONFIRM_COOKIE}=on`);
+}
+
+/**
+ * Confirm shows in the chat only when all three hold: TAG IT's switch is on,
+ * the person is a Manager, and they turned it on for themselves in Settings.
+ */
+export function confirmAllowed(input: {
+  available: boolean;
+  role: Role;
+  preferred: boolean;
+}): boolean {
+  return input.available && input.role === "admin" && input.preferred;
 }

@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { ConfirmSwitch } from "@/components/confirm-switch";
 import { PageHeader, Panel, Pill } from "@/components/ui-kit";
 import { SIGN_IN_PATH } from "@/lib/access";
+import { assistantConfirmEnabled, assistantEnabled } from "@/lib/assistant/config";
+import { confirmPreferred } from "@/lib/assistant/preference";
 import { loadBrand } from "@/lib/brand-request";
 import { brandInitials, roleWords } from "@/lib/brand-view";
 
@@ -40,6 +43,9 @@ export default async function SettingsPage() {
   if (brand === null) redirect(SIGN_IN_PATH);
   const { session, profile } = brand;
   const manager = session.role === "admin";
+  const assistantOn = assistantEnabled();
+  const confirmAvailable = assistantOn && assistantConfirmEnabled();
+  const confirmOn = confirmAvailable && manager && (await confirmPreferred());
 
   return (
     <div className="space-y-6">
@@ -116,6 +122,33 @@ export default async function SettingsPage() {
             can send your customers anywhere else.
           </p>
         </Panel>
+
+        {assistantOn ? (
+          <Panel title="Ask TAG IT" description="The assistant in the top bar.">
+            <div className="flex items-start justify-between gap-4">
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">Confirm changes from the chat</span>
+                <span className="block text-xs text-muted-foreground">
+                  When on, a change Ask TAG IT drafts (putting an item on sale, a new price, taking
+                  it off sale) shows a Confirm button. When off, the draft links to the Items page.
+                  The assistant never makes a change by itself.
+                </span>
+              </span>
+              {confirmAvailable && manager ? (
+                <ConfirmSwitch on={confirmOn} />
+              ) : (
+                <OffSwitch label="Confirm changes from the chat" />
+              )}
+            </div>
+            <p className="mt-4 text-xs text-muted-foreground">
+              {!confirmAvailable
+                ? "Not available yet. Your TAG IT contact can turn it on."
+                : manager
+                  ? "This setting is yours, on this browser."
+                  : "Only a Manager of your brand can confirm changes."}
+            </p>
+          </Panel>
+        ) : null}
 
         <Panel title="Notifications" action={<Pill tone="blue">Preview</Pill>}>
           <ul className="space-y-3">
