@@ -137,6 +137,11 @@ export default async function ProductPage({
               ))}
             </dl>
           ) : null}
+          {tally.length > 0 && items.next !== null ? (
+            <p className="text-xs text-muted-foreground">
+              Counted from the first {items.items.length} items. The Items page lists them all.
+            </p>
+          ) : null}
         </div>
       </div>
 

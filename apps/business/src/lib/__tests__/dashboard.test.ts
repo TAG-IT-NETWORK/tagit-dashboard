@@ -6,6 +6,7 @@ import {
   priceCents,
   salesByWeek,
   salesInWindow,
+  salesSince,
   todayWords,
   weekdaysMondayFirst,
 } from "@/lib/dashboard";
@@ -82,5 +83,44 @@ describe("the top-bar product search", () => {
     expect(searchTerm("x".repeat(200))).toHaveLength(80);
     expect(searchTerm(undefined)).toBe("");
     expect(searchTerm(42)).toBe("");
+  });
+});
+
+describe("loading every sale of the window", () => {
+  const page = (ats: string[], next: string | null) => ({
+    sales: ats.map((at) => sale(at, "100.00")),
+    next,
+  });
+  const since = new Date("2026-11-09T12:00:00Z");
+
+  it("follows pages until a sale older than the window, then stops", async () => {
+    const pages: Record<string, ReturnType<typeof page>> = {
+      first: page(["2026-12-09T10:00:00Z", "2026-12-01T10:00:00Z"], "c1"),
+      c1: page(["2026-11-20T10:00:00Z", "2026-11-01T10:00:00Z"], "c2"),
+      c2: page(["2026-10-01T10:00:00Z"], null),
+    };
+    const asked: Array<string | undefined> = [];
+    const out = await salesSince(async (before) => {
+      asked.push(before);
+      return pages[before ?? "first"]!;
+    }, since);
+    expect(asked).toEqual([undefined, "c1"]);
+    expect(out).toMatchObject({ complete: true });
+    expect(out!.sales).toHaveLength(4);
+    // The 30-day totals then count only the sales inside the window.
+    expect(salesInWindow(out!.sales, 30, NOW).count).toBe(3);
+  });
+
+  it("says when it stopped early, and null when nothing could be read", async () => {
+    const endless = await salesSince(async () => page(["2026-12-08T10:00:00Z"], "more"), since, 3);
+    expect(endless).toMatchObject({ complete: false });
+    expect(endless!.sales).toHaveLength(3);
+    let calls = 0;
+    const broken = await salesSince(
+      async () => (calls++ === 0 ? page(["2026-12-08T10:00:00Z"], "x") : null),
+      since,
+    );
+    expect(broken).toMatchObject({ complete: false });
+    expect(await salesSince(async () => null, since)).toBeNull();
   });
 });

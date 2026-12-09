@@ -31,9 +31,12 @@ import {
   centsWords,
   salesByWeek,
   salesInWindow,
+  salesSince,
   todayWords,
   weekdaysMondayFirst,
 } from "@/lib/dashboard";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const metadata: Metadata = { title: "Home · TAG IT Business" };
 
@@ -58,8 +61,10 @@ export default async function BrandHomePage() {
   const { session, profile } = brand;
 
   const live = (products?.products ?? []).filter((p) => p.status !== "archived");
+  const now = new Date();
   const [sales, customers, details] = await Promise.all([
-    getBrandSales(session),
+    // Every sale of the last 30 days, not just the first page of 50.
+    salesSince((before) => getBrandSales(session, before), new Date(now.getTime() - 30 * DAY_MS)),
     getBrandCustomers(session),
     // Photos live on each product's own record; a brand has a handful.
     Promise.all(live.slice(0, 6).map((p) => getBrandProduct(session, p.id))),
@@ -69,7 +74,6 @@ export default async function BrandHomePage() {
   const photoByName = new Map<string, string | null>();
   live.forEach((p) => photoByName.set(p.name, photoOf.get(p.id) ?? null));
 
-  const now = new Date();
   const saleList = sales?.sales ?? [];
   const month = salesInWindow(saleList, 30, now);
   const weeks = salesByWeek(saleList, now, 4);
@@ -150,7 +154,7 @@ export default async function BrandHomePage() {
           description={
             sales === null
               ? "Sales could not be loaded just now."
-              : `${countWords(month.count, "sale", "sales")} · ${centsWords(month.cents)} in the last 30 days`
+              : `${countWords(month.count, "sale", "sales")} · ${centsWords(month.cents)} in the last 30 days${sales.complete ? "" : ` (from the latest ${saleList.length})`}`
           }
           action={
             <Link href="/sales" className="text-xs font-medium text-brand hover:underline">
@@ -199,6 +203,11 @@ export default async function BrandHomePage() {
             <p className="text-sm text-muted-foreground">Not loaded just now.</p>
           ) : taps.taps30 === 0 ? (
             <p className="text-sm text-muted-foreground">No taps in the last 30 days yet.</p>
+          ) : !taps.detailsKnown ? (
+            <p className="text-sm text-muted-foreground">
+              {countWords(taps.taps30, "tap", "taps")} in 30 days. The day-by-day view is not
+              available yet.
+            </p>
           ) : (
             <ColumnChart
               label="Taps by day of the week"
