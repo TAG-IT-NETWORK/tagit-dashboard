@@ -26,6 +26,12 @@
     --input: 220 13% 88%;
     --ring: 220 13% 7%;
     --radius: 0.75rem;
+    /* One accent, for charts, active navigation and the assistant. The rest stays
+       black and white. */
+    --brand: 214 88% 46%;
+    --brand-foreground: 0 0% 100%;
+    --brand-soft: 214 100% 97%;
+    --sidebar: 220 20% 98%;
   }
 }
 

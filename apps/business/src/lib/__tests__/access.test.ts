@@ -147,6 +147,12 @@ describe("evaluateAccess", () => {
     expect(evaluateAccess("/home", as("viewer"), "POST")).toBe("allow");
   });
 
+  it("lets a brand session into the dashboard sections added for the new look", () => {
+    for (const path of ["/insights", "/agents", "/integrations", "/settings", "/settings/x"]) {
+      expect(evaluateAccess(path, brand), path).toBe("allow");
+    }
+  });
+
   it("keeps a brand session out of every path that is not listed", () => {
     // The old wallet prototype addresses, and a few look-alikes of /home.
     for (const path of [
@@ -155,12 +161,16 @@ describe("evaluateAccess", () => {
       "/productss",
       "/products-admin",
       "/Products",
-      "/agents",
+      "/agent",
+      "/agents-admin",
       "/mesh",
       "/metrics",
       "/lifecycle",
       "/provenance",
-      "/settings",
+      "/setting",
+      "/settingss",
+      "/insight",
+      "/integration",
       "/homes",
       "/home-admin",
     ]) {

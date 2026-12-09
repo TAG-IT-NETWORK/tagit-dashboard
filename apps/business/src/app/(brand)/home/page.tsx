@@ -1,49 +1,51 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-
-import { SIGN_IN_PATH } from "@/lib/access";
-import { activeProductCount, countWords, tileNumber } from "@/lib/brand-catalog";
 import {
-  browserWords,
-  busiestHourWords,
-  CITY_MIN_PHONES,
-  countryWords,
-  hourWords,
-  shareWords,
+  ArrowRight,
+  BarChart3,
+  Box,
+  Plus,
+  Receipt,
+  ShoppingBag,
+  Smartphone,
+  Tag,
+  Users,
+} from "lucide-react";
+
+import { ColumnChart, PageHeader, Panel, Pill, ProductPhoto, StatCard } from "@/components/ui-kit";
+import { SIGN_IN_PATH } from "@/lib/access";
+import { activeProductCount, countWords, tileNumber, type Product } from "@/lib/brand-catalog";
+import {
+  priceWords,
+  saleMethodWords,
+  saleStateWords,
+  saleTimeWords,
   WEEKDAY_WORDS,
+  type BrandSale,
 } from "@/lib/brand-numbers";
-import type { TapNumbers } from "@/lib/brand-numbers";
+import { canEditProducts } from "@/lib/brand-product-form";
 import { loadBrand, loadItemCounts, loadProducts, loadTaps } from "@/lib/brand-request";
-import { roleWords } from "@/lib/brand-view";
+import { getBrandCustomers, getBrandProduct, getBrandSales } from "@/lib/brand-services";
+import {
+  centsWords,
+  salesByWeek,
+  salesInWindow,
+  todayWords,
+  weekdaysMondayFirst,
+} from "@/lib/dashboard";
 
 export const metadata: Metadata = { title: "Home · TAG IT Business" };
 
-/** One row of a small bar list: a label, a bar as wide as its share, and the number. */
-function BarRow({ label, value, most }: { label: string; value: number; most: number }) {
-  const width = most > 0 && value > 0 ? Math.max(2, Math.round((value / most) * 100)) : 0;
-  return (
-    <li className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-3">
-      <span className="truncate">{label}</span>
-      <span aria-hidden className="h-2 rounded-full bg-muted">
-        <span className="block h-2 rounded-full bg-foreground/70" style={{ width: `${width}%` }} />
-      </span>
-      <span className="tabular-nums text-muted-foreground">{value.toLocaleString("en-US")}</span>
-    </li>
-  );
-}
+const SALE_TONE: Record<BrandSale["state"], "green" | "blue" | "amber" | "gray" | "red"> = {
+  sold: "green",
+  processing: "blue",
+  refund_due: "amber",
+  refunded: "gray",
+  problem: "red",
+};
 
-function Tile({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <div className="rounded-xl border p-5">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-2 text-3xl font-semibold tabular-nums tracking-tight">{value}</dd>
-      <dd className="mt-1 text-xs text-muted-foreground">{hint}</dd>
-    </div>
-  );
-}
-
-/** The brand home (TAP-T17, slice 2: the brand's own numbers). */
+/** The brand home: the brand's own numbers at a glance (TAP-T17, TAP-T18). */
 export default async function BrandHomePage() {
   // All the reads start together: a slow services answer is waited for once.
   const [brand, products, counts, taps] = await Promise.all([
@@ -55,303 +57,324 @@ export default async function BrandHomePage() {
   if (brand === null) redirect(SIGN_IN_PATH);
   const { session, profile } = brand;
 
+  const live = (products?.products ?? []).filter((p) => p.status !== "archived");
+  const [sales, customers, details] = await Promise.all([
+    getBrandSales(session),
+    getBrandCustomers(session),
+    // Photos live on each product's own record; a brand has a handful.
+    Promise.all(live.slice(0, 6).map((p) => getBrandProduct(session, p.id))),
+  ]);
+  const photoOf = new Map<string, string | null>();
+  live.slice(0, 6).forEach((p, i) => photoOf.set(p.id, details[i]?.photoUrl ?? null));
+  const photoByName = new Map<string, string | null>();
+  live.forEach((p) => photoByName.set(p.name, photoOf.get(p.id) ?? null));
+
+  const now = new Date();
+  const saleList = sales?.sales ?? [];
+  const month = salesInWindow(saleList, 30, now);
+  const weeks = salesByWeek(saleList, now, 4);
   const productCount = products ? activeProductCount(products) : null;
-  const missing = productCount === null || counts === null;
-  const nothingYet = productCount === 0 && counts !== null && counts.items === 0;
+  const editor = canEditProducts(session.role);
+  const first = live[0] ?? null;
 
   return (
     <div className="space-y-8">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Welcome, {profile.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          Signed in as {session.email} · {roleWords(session.role)}
-        </p>
-      </div>
-
-      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Tile label="Products" value={tileNumber(productCount)} hint="In your catalog" />
-        <Tile label="Items" value={tileNumber(counts?.items ?? null)} hint="Made so far" />
-        <Tile
-          label="For sale"
-          value={tileNumber(counts?.forSale ?? null)}
-          hint="Listed with a price"
-        />
-        <Tile
-          label="With customers"
-          value={tileNumber(counts?.withCustomers ?? null)}
-          hint="Claimed by their owner"
-        />
-      </dl>
-
-      {missing ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Some numbers could not be loaded just now. Refresh the page in a moment.
-        </p>
-      ) : null}
+      <PageHeader
+        title={`Welcome back, ${profile.name}`}
+        description={todayWords(now)}
+        actions={
+          <>
+            <Link
+              href="/insights"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border bg-white px-3 text-sm font-medium hover:bg-muted"
+            >
+              <BarChart3 aria-hidden className="h-4 w-4" /> Insights
+            </Link>
+            {editor ? (
+              <Link
+                href="/products/new"
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+              >
+                <Plus aria-hidden className="h-4 w-4" /> New product
+              </Link>
+            ) : null}
+          </>
+        }
+      />
 
       {counts !== null && counts.flagged > 0 ? (
         <p
           role="status"
-          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
         >
           {countWords(counts.flagged, "item is", "items are")} flagged as lost, stolen or under
           review. Your TAG IT contact can tell you more.
         </p>
       ) : null}
 
-      <section className="space-y-4" aria-labelledby="taps-heading">
-        <div className="space-y-1">
-          <h2 id="taps-heading" className="text-lg font-semibold">
-            Taps
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            How often shoppers tapped your items with a phone.
-          </p>
-        </div>
-        {taps === null ? (
-          <p role="status" className="rounded-xl border p-4 text-sm text-muted-foreground">
-            The tap numbers could not be loaded just now. Refresh the page in a moment.
-          </p>
-        ) : (
-          <>
-            <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <Tile label="Taps, 7 days" value={tileNumber(taps.taps7)} hint="New taps this week" />
-              <Tile
-                label="Taps, 30 days"
-                value={tileNumber(taps.taps30)}
-                hint="New taps this month"
-              />
-              <Tile
-                label="Links reused, 7 days"
-                value={tileNumber(taps.usedLinks7)}
-                hint="A tap link opened again"
-              />
-              <Tile
-                label="Links reused, 30 days"
-                value={tileNumber(taps.usedLinks30)}
-                hint="Copied, forwarded or old"
-              />
-            </dl>
-            {taps.capped ? (
-              <p role="status" className="text-xs text-muted-foreground">
-                There were more taps than this page counts. The numbers shown are the most recent.
-              </p>
-            ) : null}
-            {taps.taps30 === 0 ? (
-              <p className="rounded-xl border p-4 text-sm text-muted-foreground">
-                No taps in the last 30 days. Taps are counted from 28 November 2026.
-              </p>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-xl border p-5">
-                  <h3 className="text-sm font-medium">Most tapped items, 30 days</h3>
-                  <ol className="mt-3 space-y-2 text-sm">
-                    {taps.topItems.map((row) => (
-                      <li key={row.item} className="flex items-baseline justify-between gap-4">
-                        <span className="min-w-0 break-words">
-                          {row.name ?? "Item"}{" "}
-                          <span className="text-muted-foreground">· item {row.item}</span>
-                        </span>
-                        <span className="shrink-0 tabular-nums">
-                          {countWords(row.taps, "tap", "taps")}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-                <div className="rounded-xl border p-5">
-                  <h3 className="text-sm font-medium">Where taps came from, 30 days</h3>
-                  {taps.topCountries.length === 0 ? (
-                    <p className="mt-3 text-sm text-muted-foreground">Not known yet.</p>
-                  ) : (
-                    <ol className="mt-3 space-y-2 text-sm">
-                      {taps.topCountries.map((row) => (
-                        <li key={row.country} className="flex items-baseline justify-between gap-4">
-                          <span>{countryWords(row.country)}</span>
-                          <span className="shrink-0 tabular-nums">
-                            {countWords(row.taps, "tap", "taps")}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </div>
-              </div>
-            )}
-            {/* Only when the answer really carried them: missing is not zero. */}
-            {taps.taps30 > 0 && taps.detailsKnown ? <TapDetails taps={taps} /> : null}
-          </>
-        )}
-      </section>
+      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard
+          icon={Box}
+          label="Items made"
+          value={tileNumber(counts?.items ?? null)}
+          hint={
+            productCount === null
+              ? "Products not loaded"
+              : `Across ${countWords(productCount, "product", "products")}`
+          }
+        />
+        <StatCard
+          icon={Tag}
+          label="For sale"
+          value={tileNumber(counts?.forSale ?? null)}
+          hint="Listed with a price"
+        />
+        <StatCard
+          icon={Users}
+          label="With customers"
+          value={tileNumber(counts?.withCustomers ?? null)}
+          hint="Registered to their owner"
+        />
+        <StatCard
+          icon={Smartphone}
+          label="Taps, 30 days"
+          value={tileNumber(taps?.taps30 ?? null)}
+          hint={taps ? `${countWords(taps.taps7, "tap", "taps")} this week` : "Not loaded"}
+        />
+      </dl>
 
-      <section className="rounded-xl border p-6">
-        <h2 className="text-lg font-semibold">Your products</h2>
-        <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-          {nothingYet
-            ? "Nothing is set up yet. Add your first product on the Products page."
-            : "See every product in your catalog, its price and how many items were made."}
-        </p>
-        <Link
-          href="/products"
-          className="mt-4 inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Panel
+          className="lg:col-span-2"
+          title="Sales, last 4 weeks"
+          description={
+            sales === null
+              ? "Sales could not be loaded just now."
+              : `${countWords(month.count, "sale", "sales")} · ${centsWords(month.cents)} in the last 30 days`
+          }
+          action={
+            <Link href="/sales" className="text-xs font-medium text-brand hover:underline">
+              All sales
+            </Link>
+          }
         >
-          View products
-        </Link>
-      </section>
+          <ColumnChart
+            label="Sales per week, last four weeks"
+            data={weeks.map((w) => ({ label: `Wk of ${w.label}`, value: w.value }))}
+            highlightLast
+          />
+        </Panel>
+        <Panel title="Customers" description="People who bought one of your items.">
+          {customers === null ? (
+            <p className="text-sm text-muted-foreground">Not loaded just now.</p>
+          ) : (
+            <dl className="space-y-4">
+              <div>
+                <dt className="text-xs text-muted-foreground">Buyers</dt>
+                <dd className="text-3xl font-semibold tabular-nums">{customers.buyers}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Bought again</dt>
+                <dd className="text-3xl font-semibold tabular-nums">{customers.repeatBuyers}</dd>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Counted, never identified. Each tap brings the owner back to your own site.
+              </p>
+            </dl>
+          )}
+        </Panel>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Panel
+          title="When people tap"
+          description="Taps by day of the week, last 30 days."
+          action={
+            <Link href="/insights" className="text-xs font-medium text-brand hover:underline">
+              Details
+            </Link>
+          }
+        >
+          {taps === null ? (
+            <p className="text-sm text-muted-foreground">Not loaded just now.</p>
+          ) : taps.taps30 === 0 ? (
+            <p className="text-sm text-muted-foreground">No taps in the last 30 days yet.</p>
+          ) : (
+            <ColumnChart
+              label="Taps by day of the week"
+              data={weekdaysMondayFirst(taps.byWeekday, WEEKDAY_WORDS)}
+              height={120}
+            />
+          )}
+        </Panel>
+        <Panel className="lg:col-span-2" title="Most tapped items" description="Last 30 days.">
+          {taps === null || taps.topItems.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No taps yet.</p>
+          ) : (
+            <ol className="divide-y">
+              {taps.topItems.slice(0, 5).map((row) => (
+                <li key={row.item} className="flex items-center gap-3 py-2.5">
+                  <ProductPhoto
+                    src={row.name ? (photoByName.get(row.name) ?? null) : null}
+                    alt=""
+                    className="h-10 w-10 shrink-0 rounded-lg"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{row.name ?? "Item"}</span>
+                    <span className="block text-xs text-muted-foreground">Item {row.item}</span>
+                  </span>
+                  <span className="shrink-0 text-sm tabular-nums">
+                    {countWords(row.taps, "tap", "taps")}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Panel>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Panel
+          className="lg:col-span-2"
+          title="Your products"
+          action={
+            <Link href="/products" className="text-xs font-medium text-brand hover:underline">
+              All products
+            </Link>
+          }
+        >
+          {live.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nothing is set up yet. Add your first product to get started.
+            </p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {live.slice(0, 3).map((product) => (
+                <ProductTile
+                  key={product.id}
+                  product={product}
+                  photo={photoOf.get(product.id) ?? null}
+                />
+              ))}
+            </ul>
+          )}
+        </Panel>
+        <Panel
+          title="Recent sales"
+          action={
+            <Link href="/sales" className="text-xs font-medium text-brand hover:underline">
+              View all
+            </Link>
+          }
+        >
+          {saleList.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No sales yet.</p>
+          ) : (
+            <ul className="divide-y">
+              {saleList.slice(0, 5).map((sale) => (
+                <li key={sale.key} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">
+                      {sale.name ?? `Item ${sale.item}`}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {saleMethodWords(sale.method)} · {saleTimeWords(sale.at)}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="text-sm font-medium tabular-nums">
+                      {priceWords(sale.price)}
+                    </span>
+                    <Pill tone={SALE_TONE[sale.state]}>{saleStateWords(sale.state)}</Pill>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
+      {first ? (
+        <Panel title="Next steps">
+          <ul className="grid gap-3 sm:grid-cols-3">
+            <QuickLink
+              href={`/products/${first.id}/make`}
+              icon={Box}
+              title="Make items"
+              text="Add a run of tagged items for a product."
+            />
+            <QuickLink
+              href={`/products/${first.id}/items`}
+              icon={ShoppingBag}
+              title="Put items on sale"
+              text="Set a price and sell from the tap page."
+            />
+            <QuickLink
+              href="/sales"
+              icon={Receipt}
+              title="Check sales"
+              text="Every sale with its price and how it was paid."
+            />
+          </ul>
+        </Panel>
+      ) : null}
     </div>
   );
 }
 
-/**
- * The finer tap numbers (TAP-T18 follow-up): phones, places and times. All of
- * it is counts. Nothing here can single out a shopper: a city is named only
- * when several different phones tapped from it, and a phone is only ever
- * counted.
- */
-function TapDetails({ taps }: { taps: TapNumbers }) {
-  const phoneTotal = taps.phones.ios + taps.phones.android + taps.phones.other;
-  const busiest = busiestHourWords(taps.byHour);
-  const hourMost = Math.max(...taps.byHour);
-  const dayMost = Math.max(...taps.byWeekday);
-  // Sixteen waking hours read better than twenty-four thin bars; the quiet
-  // night hours are added only when someone tapped then.
-  const nightTaps = taps.byHour.slice(0, 6).reduce((a, b) => a + b, 0);
-  const hours = taps.byHour.map((n, h) => ({ h, n })).filter(({ h }) => nightTaps > 0 || h >= 6);
-
+function ProductTile({ product, photo }: { product: Product; photo: string | null }) {
   return (
-    <>
-      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Tile
-          label="Different phones, 7 days"
-          value={tileNumber(taps.distinctPhones7)}
-          hint="Counted, never identified"
-        />
-        <Tile
-          label="Different phones, 30 days"
-          value={tileNumber(taps.distinctPhones30)}
-          hint="About: counted month by month"
-        />
-        <Tile
-          label="Phones that came back"
-          value={tileNumber(taps.returningPhones30)}
-          hint="Tapped on two or more days"
-        />
-        <Tile
-          label="Items tapped again"
-          value={tileNumber(taps.itemsTappedAgain30)}
-          hint="More than once in 30 days"
-        />
-      </dl>
+    <li>
+      <Link
+        href={`/products/${product.id}`}
+        className="group block overflow-hidden rounded-xl border bg-white transition-shadow hover:shadow-md"
+      >
+        <ProductPhoto src={photo} alt={product.name} className="aspect-square w-full" />
+        <span className="block p-3">
+          <span className="block truncate text-sm font-medium group-hover:underline">
+            {product.name}
+          </span>
+          <span className="mt-0.5 flex items-center justify-between text-xs text-muted-foreground">
+            <span>{product.price ?? "No price"}</span>
+            <span>{product.items === null ? "" : countWords(product.items, "item", "items")}</span>
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border p-5">
-          <h3 className="text-sm font-medium">Phones, 30 days</h3>
-          {phoneTotal === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">Not known yet.</p>
-          ) : (
-            <ul className="mt-3 space-y-2 text-sm">
-              {(
-                [
-                  ["iPhone", taps.phones.ios],
-                  ["Android", taps.phones.android],
-                  ["Other", taps.phones.other],
-                ] as const
-              )
-                .filter(([, n]) => n > 0)
-                .map(([label, n]) => (
-                  <li key={label} className="flex items-baseline justify-between gap-4">
-                    <span>{label}</span>
-                    <span className="shrink-0 tabular-nums">{shareWords(n, phoneTotal)}</span>
-                  </li>
-                ))}
-            </ul>
-          )}
-          {taps.browsers.length > 0 ? (
-            <>
-              <h4 className="mt-4 text-xs font-medium text-muted-foreground">Opened with</h4>
-              <ul className="mt-2 space-y-1 text-sm">
-                {taps.browsers.slice(0, 4).map((row) => (
-                  <li key={row.browser} className="flex items-baseline justify-between gap-4">
-                    <span>{browserWords(row.browser)}</span>
-                    <span className="shrink-0 tabular-nums text-muted-foreground">
-                      {countWords(row.taps, "tap", "taps")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </div>
-
-        <div className="rounded-xl border p-5">
-          <h3 className="text-sm font-medium">Regions and cities, 30 days</h3>
-          {taps.topRegions.length === 0 && taps.topCities.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">Not known yet.</p>
-          ) : (
-            <>
-              <ol className="mt-3 space-y-2 text-sm">
-                {taps.topRegions.map((row) => (
-                  <li
-                    key={`${row.country}-${row.region}`}
-                    className="flex items-baseline justify-between gap-4"
-                  >
-                    <span className="min-w-0 break-words">
-                      {countryWords(row.country)}{" "}
-                      <span className="text-muted-foreground">· {row.region}</span>
-                    </span>
-                    <span className="shrink-0 tabular-nums">
-                      {countWords(row.taps, "tap", "taps")}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              {taps.topCities.length > 0 ? (
-                <ol className="mt-4 space-y-1 text-sm">
-                  {taps.topCities.map((row) => (
-                    <li
-                      key={`${row.country}-${row.city}`}
-                      className="flex items-baseline justify-between gap-4"
-                    >
-                      <span className="min-w-0 break-words">{row.city}</span>
-                      <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {countWords(row.taps, "tap", "taps")}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              ) : null}
-              <p className="mt-3 text-xs text-muted-foreground">
-                A city is listed once {CITY_MIN_PHONES} or more different phones tapped from it.
-              </p>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="rounded-xl border p-5">
-        <h3 className="text-sm font-medium">When people tap, 30 days</h3>
-        {busiest === null ? (
-          <p className="mt-3 text-sm text-muted-foreground">Not known yet.</p>
-        ) : (
-          <>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Busiest hour: {busiest}, in the shopper&apos;s own time.
-            </p>
-            <div className="mt-4 grid gap-6 md:grid-cols-2">
-              <ul className="space-y-1 text-xs" aria-label="Taps by hour of the day">
-                {hours.map(({ h, n }) => (
-                  <BarRow key={h} label={hourWords(h)} value={n} most={hourMost} />
-                ))}
-              </ul>
-              <ul className="space-y-1 text-xs" aria-label="Taps by day of the week">
-                {WEEKDAY_WORDS.map((day, i) => (
-                  <BarRow key={day} label={day} value={taps.byWeekday[i] ?? 0} most={dayMost} />
-                ))}
-              </ul>
-            </div>
-          </>
-        )}
-      </div>
-    </>
+function QuickLink({
+  href,
+  icon: Icon,
+  title,
+  text,
+}: {
+  href: string;
+  icon: typeof Box;
+  title: string;
+  text: string;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="group flex h-full items-start gap-3 rounded-xl border p-4 transition-colors hover:border-brand/40 hover:bg-brand-soft/50"
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+          <Icon aria-hidden className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1 text-sm font-medium">
+            {title}
+            <ArrowRight
+              aria-hidden
+              className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100"
+            />
+          </span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">{text}</span>
+        </span>
+      </Link>
+    </li>
   );
 }
