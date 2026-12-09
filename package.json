@@ -56,7 +56,8 @@
       "@graphprotocol/graph-cli>glob": "-",
       "caniuse-lite": "1.0.30001806",
       "@peculiar/asn1-schema": "2.6.0",
-      "baseline-browser-mapping": "2.11.7"
+      "baseline-browser-mapping": "2.11.7",
+      "standardwebhooks": "1.3.0"
     }
   },
   "packageManager": "pnpm@9.15.0",

@@ -313,3 +313,29 @@ describe("the matcher mirror", () => {
     }
   });
 });
+
+describe("the brand API routes (Ask TAG IT)", () => {
+  it("lets every brand role reach /api/assistant, and nobody else", () => {
+    for (const role of ["viewer", "operator", "admin"] as const) {
+      expect(evaluateAccess("/api/assistant", { ...brand, role }, "POST")).toBe("allow");
+    }
+    expect(evaluateAccess("/api/assistant", nobody, "POST")).toBe("signin");
+    expect(evaluateAccess("/api/assistant", staff, "POST")).toBe("no-access");
+    expect(evaluateAccess("/api/assistant", unknown, "POST")).toBe("no-access");
+    expect(evaluateAccess("/api/assistant", removed, "POST")).toBe("no-access");
+  });
+
+  it("matches whole path segments only", () => {
+    for (const path of ["/api/assistants", "/api/assistant-admin", "/api/assist"]) {
+      expect(evaluateAccess(path, brand, "POST"), path).toBe("forbidden");
+    }
+  });
+
+  it("is never a place to land after sign-in", () => {
+    expect(safeCallbackPath("/api/assistant")).toBe(BRAND_HOME);
+  });
+
+  it("stays closed when sign-in is not configured", () => {
+    expect(evaluateWithoutAuth("/api/assistant")).toBe("closed");
+  });
+});
