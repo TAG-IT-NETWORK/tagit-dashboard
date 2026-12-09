@@ -11,11 +11,12 @@ import {
 } from "@/app/(brand)/products/actions";
 import { FIELD_LABELS, type ProductField, type ProductValues } from "@/lib/brand-product-form";
 
-const HINTS: Partial<Record<ProductField, string>> = {
+export const PRODUCT_FIELD_HINTS: Partial<Record<ProductField, string>> = {
   sku: "Your own stock code.",
   origin: "Where it is made, for example France.",
   description: "One paragraph. Line breaks are turned into spaces.",
-  price: "In US dollars, like 29.99. Leave empty for no price.",
+  price:
+    "In US dollars, like 29.99. Leave empty for no price. The starting price for items you put on sale. Items already on sale keep their price. Change it on the Items page.",
 };
 
 function Field({
@@ -29,7 +30,7 @@ function Field({
   error?: string;
   required?: boolean;
 }) {
-  const hint = HINTS[field];
+  const hint = PRODUCT_FIELD_HINTS[field];
   const describedBy =
     [error ? `${field}-error` : null, hint ? `${field}-hint` : null].filter(Boolean).join(" ") ||
     undefined;
