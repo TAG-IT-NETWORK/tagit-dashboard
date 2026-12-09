@@ -16,6 +16,8 @@ export const MAX_QUESTION_CHARS = 2_000;
 export const MAX_ANSWER_CHARS = 8_000;
 /** Everything together. */
 export const MAX_TOTAL_CHARS = 40_000;
+/** The request body, in bytes (UTF-8): the route refuses anything larger. */
+export const MAX_BODY_BYTES = 64_000;
 
 /**
  * The conversation from a request body, or null when it is not one we accept.

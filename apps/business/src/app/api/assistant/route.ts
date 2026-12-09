@@ -9,6 +9,7 @@ import {
 import {
   AskLimiter,
   fromThisApp,
+  MAX_BODY_BYTES,
   OneAtATime,
   parseConversation,
   readCapped,
@@ -38,7 +39,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const MAX_BODY_BYTES = 64_000;
 /** 20 questions per person and 60 per brand in ten minutes; one answer at a time per person. */
 const perPerson = new AskLimiter(20);
 const perBrand = new AskLimiter(60);

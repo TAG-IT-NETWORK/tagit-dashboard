@@ -9,7 +9,7 @@ import {
   parseConversation,
 } from "@/lib/assistant/limits";
 import { conversationToSend } from "@/lib/assistant/history";
-import { OneAtATime, readCapped } from "@/lib/assistant/limits";
+import { MAX_BODY_BYTES, OneAtATime, readCapped } from "@/lib/assistant/limits";
 import { doneWords, dollars, proposalWords } from "@/lib/assistant/proposal";
 
 const q = (text: string) => ({ role: "user", text });
@@ -147,6 +147,17 @@ describe("what the panel sends", () => {
     expect(conversationToSend([{ question: "q", answer: "   " }], "next")).toEqual([
       { role: "user", text: "next" },
     ]);
+
+    // Text that takes three bytes a character (the review's example).
+    const wide = Array.from({ length: 4 }, () => ({
+      question: "漢".repeat(2_000),
+      answer: "字".repeat(7_000),
+    }));
+    const wideSent = conversationToSend(wide, "漢".repeat(2_000));
+    const body = JSON.stringify({ messages: wideSent });
+    expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(MAX_BODY_BYTES);
+    expect(parseConversation({ messages: wideSent })).not.toBeNull();
+    expect(wideSent.length).toBeGreaterThan(1); // still keeps what fits
   });
 });
 
