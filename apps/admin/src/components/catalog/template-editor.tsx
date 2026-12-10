@@ -17,6 +17,7 @@ import { Button } from "@tagit/ui";
 import { AlertTriangle, ArrowLeft, GitFork, Layers, Loader2 } from "lucide-react";
 
 import { upstreamErrorMessage } from "@/lib/upstream-error";
+import { NextStep } from "@/components/next-step";
 import { DetailsTab } from "@/components/catalog/details-tab";
 import { ItemsTab } from "@/components/catalog/items-tab";
 import { MediaTab } from "@/components/catalog/media-tab";
@@ -29,6 +30,7 @@ import {
   computePublishState,
   type CatalogRole,
 } from "@/lib/catalog/template-logic";
+import { templateNextStep } from "@/lib/catalog/next-step";
 import type {
   TemplateDto,
   TemplateUpdateResponse,
@@ -110,6 +112,8 @@ export function TemplateEditor({ id, role }: TemplateEditorProps) {
   const writable = canMutateCatalog(role);
   const canPublish = canPublishCatalog(role);
   const editable = writable && template?.status !== "archived";
+  // ADMIN-UX-1: what to do after this page (publish, then make items).
+  const next = template && publishState ? templateNextStep(template, publishState) : null;
 
   if (loading && !template) {
     return (
@@ -160,7 +164,7 @@ export function TemplateEditor({ id, role }: TemplateEditorProps) {
         <Button variant="outline" size="sm" asChild className="ml-auto">
           <Link href={`/catalog/${id}/batch`}>
             <Layers className="h-4 w-4 mr-2" />
-            Batch mint
+            Make items
           </Link>
         </Button>
       </div>
@@ -183,6 +187,24 @@ export function TemplateEditor({ id, role }: TemplateEditorProps) {
             keeps serving items until you publish again.
           </span>
         </div>
+      )}
+
+      {next && (
+        <NextStep
+          id={next.kind}
+          title={next.title}
+          detail={next.detail}
+          action={next.action}
+          href={next.kind === "publish" ? undefined : `/catalog/${id}/batch`}
+          onClick={
+            next.kind === "publish"
+              ? () =>
+                  document
+                    .getElementById("publish-rail")
+                    ?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+              : undefined
+          }
+        />
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr),340px]">
@@ -219,17 +241,19 @@ export function TemplateEditor({ id, role }: TemplateEditorProps) {
         </div>
 
         {/* Publish rail */}
-        <PublishRail
-          template={template}
-          versions={versions}
-          publishState={publishState}
-          writable={writable}
-          canPublish={canPublish}
-          onChanged={() => {
-            setForkNotice(false);
-            void load();
-          }}
-        />
+        <div id="publish-rail" className="scroll-mt-4">
+          <PublishRail
+            template={template}
+            versions={versions}
+            publishState={publishState}
+            writable={writable}
+            canPublish={canPublish}
+            onChanged={() => {
+              setForkNotice(false);
+              void load();
+            }}
+          />
+        </div>
       </div>
     </div>
   );

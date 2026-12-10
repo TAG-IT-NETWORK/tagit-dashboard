@@ -60,6 +60,9 @@ const STEP_LABELS: Record<WizardStep, string> = {
   export: "3 · Labels",
 };
 
+/** What happens after the labels, at the binding station (shown, not run, here). */
+const STATION_STAGES = ["4 · Bind tags", "5 · Activate & list"] as const;
+
 interface BatchWizardProps {
   templateId: string;
   role: CatalogRole | null;
@@ -279,7 +282,7 @@ export function BatchWizard({ templateId, role, initialBatchId }: BatchWizardPro
       </div>
 
       {/* Step rail */}
-      <ol className="flex items-center gap-2 text-sm">
+      <ol className="flex flex-wrap items-center gap-2 text-sm">
         {WIZARD_STEPS.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
             {i > 0 && <span className="text-muted-foreground">→</span>}
@@ -296,6 +299,29 @@ export function BatchWizard({ templateId, role, initialBatchId }: BatchWizardPro
             </span>
           </li>
         ))}
+        {/* ADMIN-UX-1: the flow does not end at the labels. Binding and
+            activating happen at the station; once the items are minted the
+            next stage is a link there. */}
+        {STATION_STAGES.map((label, i) => {
+          const isNext = i === 0 && batch !== null && step === "export";
+          return (
+            <li key={label} className="flex items-center gap-2" data-station-stage={i + 4}>
+              <span className="text-muted-foreground">→</span>
+              {isNext ? (
+                <Link
+                  href={`/catalog/${templateId}/batch/bind?batch=${batch.id}`}
+                  className="rounded-full border border-primary px-3 py-1 text-primary hover:bg-primary/10"
+                >
+                  {label}
+                </Link>
+              ) : (
+                <span className="rounded-full border border-dashed px-3 py-1 text-muted-foreground">
+                  {label}
+                </span>
+              )}
+            </li>
+          );
+        })}
         {batch && (
           <li className="ml-2 font-mono text-xs text-muted-foreground">
             {batch.id} · {batch.state}

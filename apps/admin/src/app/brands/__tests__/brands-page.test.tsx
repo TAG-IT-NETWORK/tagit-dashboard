@@ -156,7 +156,9 @@ describe("/brands: a card never keeps text older than its record", () => {
     const fetchMock = vi.mocked(fetch);
     const before = fetchMock.mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() => expect(fetchMock.mock.calls.length).toBe(before + 3));
+    // Brands, no-brand products, the acting choice, and for the set-up
+    // checklists (ADMIN-UX-1) the team roster and the product list.
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBe(before + 5));
     await waitFor(() =>
       expect((screen.getByRole("button", { name: "Refresh" }) as HTMLButtonElement).disabled).toBe(
         false,
@@ -206,5 +208,111 @@ describe("/brands: Save waits for a logo upload", () => {
     fireEvent.click(save);
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ name: "Aurora Skin", logoUrl: SM });
+  });
+});
+
+describe("/brands: the set-up checklist (ADMIN-UX-1)", () => {
+  const VISORA = { ...AURORA, id: "visora", name: "Visora" };
+  const roster = (users: { email: string; businessId: string | null }[]) =>
+    json({ ok: true, users });
+  const products = (list: unknown[]) => json({ ok: true, templates: list });
+  const withExtras =
+    (extras: { team?: Response; catalog?: Response; acting?: string | null }) => (url: string) => {
+      if (url === "/api/team-proxy") return extras.team ?? roster([]);
+      if (url === "/api/catalog-proxy/templates") return extras.catalog ?? products([]);
+      if (url === "/api/brand-proxy/acting")
+        return json({ ok: true, acting: extras.acting ?? null });
+      return base()(url);
+    };
+
+  it("a brand with no wallets is told to start with the wallets, and the button goes there", async () => {
+    serve(withExtras({}));
+    render(<BrandsPage />);
+    const next = await screen.findByRole("region", { name: "Next for Aurora: both wallets" });
+    fireEvent.click(within(next).getByRole("button", { name: "Fill in the wallets" }));
+    expect(document.activeElement?.id).toBe("brand-aurora-treasury");
+  });
+
+  it("with wallets and links saved, the next step is the brand's first team member", async () => {
+    serve((url) => {
+      if (url === "/api/brand-proxy") {
+        return json({
+          ok: true,
+          businesses: [
+            {
+              ...AURORA,
+              treasuryWallet: WALLET,
+              defaultMintRecipient: WALLET,
+              linkDomains: ["aurora.example"],
+              returnUrl: "https://aurora.example/returns",
+            },
+          ],
+        });
+      }
+      return withExtras({ team: roster([{ email: "staff@example", businessId: null }]) })(url);
+    });
+    render(<BrandsPage />);
+    const next = await screen.findByRole("region", {
+      name: "Next for Aurora: a team member for the brand",
+    });
+    expect(
+      within(next).getByRole("link", { name: "Open the Team page" }).getAttribute("href"),
+    ).toBe("/team");
+  });
+
+  it("a roster that cannot be read is 'not known', never 'to do'", async () => {
+    serve(withExtras({ team: json({ ok: false, error: "UPSTREAM_FAILED" }, 502) }));
+    render(<BrandsPage />);
+    await screen.findByRole("region", { name: "Next for Aurora: both wallets" });
+    const row = document.querySelector('[data-brand="aurora"] [data-check="team"]');
+    expect(row?.getAttribute("data-check-state")).toBe("unknown");
+  });
+
+  it("while creating for another brand, this brand's products are 'not known'", async () => {
+    serve((url) => {
+      if (url === "/api/brand-proxy") return json({ ok: true, businesses: [AURORA, VISORA] });
+      return withExtras({
+        acting: "visora",
+        catalog: products([
+          {
+            id: "tpl_V",
+            name: "Visora One",
+            businessId: "visora",
+            status: "published",
+            version: 1,
+          },
+        ]),
+      })(url);
+    });
+    render(<BrandsPage />);
+    await screen.findByRole("region", { name: "Next for Aurora: both wallets" });
+    const state = (brand: string, key: string) =>
+      document
+        .querySelector(`[data-brand="${brand}"] [data-check="${key}"]`)
+        ?.getAttribute("data-check-state");
+    expect(state("aurora", "product")).toBe("unknown");
+    expect(state("visora", "product")).toBe("done");
+  });
+
+  it("after Add, says the checklist is on the new brand's card", async () => {
+    let added = false;
+    serve((url, init) => {
+      if (url === "/api/brand-proxy" && init?.method === "POST") {
+        added = true;
+        return json({ ok: true }, 201);
+      }
+      if (url === "/api/brand-proxy") {
+        return json({ ok: true, businesses: added ? [AURORA, VISORA] : [AURORA] });
+      }
+      return withExtras({})(url);
+    });
+    render(<BrandsPage />);
+    await screen.findByRole("region", { name: "Next for Aurora: both wallets" });
+    fireEvent.change(document.getElementById("brand-name") as HTMLInputElement, {
+      target: { value: "Visora" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await screen.findByText("Visora was added. Its set-up checklist is on its card below.");
+    await screen.findByRole("region", { name: "Next for Visora: both wallets" });
   });
 });
