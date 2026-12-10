@@ -15,7 +15,17 @@ import {
   parseConversation,
 } from "@/lib/assistant/limits";
 import { conversationToSend } from "@/lib/assistant/history";
-import { MAX_BODY_BYTES, OneAtATime, readCapped } from "@/lib/assistant/limits";
+import {
+  cleanFileText,
+  fileNameAccepted,
+  MAX_BODY_BYTES,
+  MAX_CONVERSATION_BYTES,
+  MAX_FILE_BYTES,
+  MAX_FILE_LINES,
+  OneAtATime,
+  parseFile,
+  readCapped,
+} from "@/lib/assistant/limits";
 import { doneWords, dollars, proposalWords } from "@/lib/assistant/proposal";
 
 const q = (text: string) => ({ role: "user", text });
@@ -161,7 +171,7 @@ describe("what the panel sends", () => {
     }));
     const wideSent = conversationToSend(wide, "漢".repeat(2_000));
     const body = JSON.stringify({ messages: wideSent });
-    expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(MAX_BODY_BYTES);
+    expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(MAX_CONVERSATION_BYTES);
     expect(parseConversation({ messages: wideSent })).not.toBeNull();
     expect(wideSent.length).toBeGreaterThan(1); // still keeps what fits
   });
@@ -213,5 +223,83 @@ describe("when Confirm shows in the chat", () => {
     ]) {
       expect(confirmPreferredFrom(header), String(header)).toBe(false);
     }
+  });
+});
+
+describe("a file added to a question", () => {
+  const csv = { name: "run.csv", text: "product,quantity\nWayfarer,40\n" };
+
+  it("accepts one plain-text file on a question, cleaned", () => {
+    expect(parseConversation({ messages: [{ role: "user", text: "Look", file: csv }] })).toEqual([
+      { role: "user", text: "Look", file: csv },
+    ]);
+    expect(parseFile({ name: " list.TSV ", text: "\uFEFFa\tb\r\nc\td\r\n" })).toEqual({
+      name: "list.TSV",
+      text: "a\tb\nc\td\n",
+    });
+    expect(fileNameAccepted("notes.txt")).toBe(true);
+  });
+
+  it("refuses a file anywhere else, a second file, or one that is not plain text", () => {
+    const one = { role: "user", text: "Look", file: csv };
+    expect(parseConversation({ messages: [one, { ...a("Hi"), file: csv }, q("And?")] })).toBeNull();
+    // On an answer, even as the only file.
+    expect(
+      parseConversation({ messages: [q("Hi"), { ...a("Hello"), file: csv }, q("And?")] }),
+    ).toBeNull();
+    expect(parseConversation({ messages: [one, a("Hi"), { ...one }] })).toBeNull();
+    for (const name of ["run.xlsx", "run.csv.exe", "", "x".repeat(97) + ".csv", "a\nb.csv"]) {
+      expect(parseFile({ name, text: "a,b" }), name).toBeNull();
+    }
+    for (const text of ["", "   \n ", "a\u0000b", "a\u001bb"]) {
+      expect(parseFile({ name: "run.csv", text }), JSON.stringify(text)).toBeNull();
+    }
+    expect(parseFile({ name: "run.csv" })).toBeNull();
+    expect(parseFile("run.csv")).toBeNull();
+    expect(
+      parseConversation({ messages: [{ ...q("Look"), file: { name: "x.pdf", text: "a" } }] }),
+    ).toBeNull();
+  });
+
+  it("refuses a file over the size or line limits, by bytes, not characters", () => {
+    expect(cleanFileText("a".repeat(MAX_FILE_BYTES))).not.toBeNull();
+    expect(cleanFileText("a".repeat(MAX_FILE_BYTES + 1))).toBeNull();
+    // Three bytes a character: a third of the characters fills it.
+    expect(cleanFileText("漢".repeat(Math.floor(MAX_FILE_BYTES / 3)))).not.toBeNull();
+    expect(cleanFileText("漢".repeat(Math.floor(MAX_FILE_BYTES / 3) + 1))).toBeNull();
+    expect(cleanFileText("a\n".repeat(MAX_FILE_LINES - 1))).not.toBeNull();
+    expect(cleanFileText("a\n".repeat(MAX_FILE_LINES))).toBeNull();
+  });
+
+  it("fits the largest file and conversation under the body cap, even with escaping", () => {
+    const worst = '"'.repeat(MAX_FILE_BYTES); // each one escapes to two bytes
+    const pairs = Array.from({ length: 9 }, () => ({
+      question: "漢".repeat(2_000),
+      answer: "字".repeat(7_000),
+    }));
+    const sent = conversationToSend(pairs, "漢".repeat(2_000), { name: "w.csv", text: worst });
+    const bytes = new TextEncoder().encode(JSON.stringify({ messages: sent })).length;
+    expect(bytes).toBeLessThanOrEqual(MAX_BODY_BYTES);
+    expect(parseConversation({ messages: sent })).not.toBeNull();
+  });
+
+  it("sends only the newest file: the one added now, or else the newest earlier one", () => {
+    const older = { name: "old.csv", text: "a\n" };
+    const newer = { name: "new.csv", text: "b\n" };
+    const pairs = [
+      { question: "q1", answer: "a1", file: older },
+      { question: "q2", answer: "a2", file: newer },
+      { question: "q3", answer: "a3" },
+    ];
+    const later = conversationToSend(pairs, "next");
+    expect(later.filter((t) => t.file).map((t) => [t.text, t.file!.name])).toEqual([
+      ["q2", "new.csv"],
+    ]);
+    expect(parseConversation({ messages: later })).not.toBeNull();
+
+    const now = conversationToSend(pairs, "this one", csv);
+    expect(now.filter((t) => t.file).map((t) => t.text)).toEqual(["this one"]);
+    expect(now.at(-1)).toEqual({ role: "user", text: "this one", file: csv });
+    expect(parseConversation({ messages: now })).not.toBeNull();
   });
 });

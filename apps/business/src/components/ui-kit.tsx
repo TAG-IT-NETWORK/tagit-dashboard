@@ -168,7 +168,13 @@ export function PreviewNote({ children }: { children: ReactNode }) {
   );
 }
 
-/** A product photo, or a quiet placeholder when there is none. */
+/**
+ * A product photo, or a quiet placeholder when there is none.
+ *
+ * The whole product always shows: the photo is fitted inside the box with
+ * some room around it, never cut. It sits on a soft light background; a
+ * cut-out photo floats on it, and a photo shot on white blends into it.
+ */
 export function ProductPhoto({
   src,
   alt,
@@ -179,9 +185,18 @@ export function ProductPhoto({
   className?: string;
 }) {
   return src ? (
-    // Our own media host only: lib/brand-product-form.ts accepts no other address.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={alt} loading="lazy" className={`bg-muted object-cover ${className}`} />
+    <span
+      className={`block overflow-hidden bg-gradient-to-b from-slate-50 to-slate-100 ${className}`}
+    >
+      {/* Our own media host only: lib/brand-product-form.ts accepts no other address. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        className="h-full w-full object-contain p-[8%] mix-blend-multiply"
+      />
+    </span>
   ) : (
     <div
       className={`flex items-center justify-center bg-muted text-xs text-muted-foreground ${className}`}
