@@ -328,7 +328,51 @@ describe("a drafted run of new items: press 1 sets it up, press 2 starts it", ()
     const result = await startMadeRun({ productId: "tpl_1", runId: "bat_01ABC" });
     expect(result.ok).toBe(false);
     expect(result.message).toContain("Nothing was made");
+    // A lost set-up answer may still have filed a waiting run: check first.
     services.createBrandRun.mockResolvedValue(null);
-    expect((await setUpMakeProposal(run())).message).toContain("Nothing was made");
+    const setUp = await setUpMakeProposal(run());
+    expect(setUp.message).toContain("Nothing was made");
+    expect(setUp.message).toContain("could not confirm");
+    expect(setUp.message).toContain("Check the runs");
+  });
+
+  it("never says nothing was made when the start answer is lost, and reads the run again", async () => {
+    const start = () => startMadeRun({ productId: "tpl_1", runId: "bat_01ABC" });
+    services.startBrandRun.mockResolvedValue({ kind: "failed" });
+
+    // Read again, it is still waiting, failed or gone: it is unclear.
+    for (const again of [madeRun(), madeRun({ state: "failed" }), null]) {
+      services.getBrandRun.mockReset();
+      services.getBrandRun.mockResolvedValueOnce(madeRun()).mockResolvedValueOnce(again);
+      const result = await start();
+      expect(result.ok, JSON.stringify(again)).toBe(false);
+      expect(result.message).toContain("could not confirm that it started");
+      expect(result.message).not.toContain("Nothing was made");
+      expect(services.getBrandRun).toHaveBeenCalledTimes(2);
+      expect(services.getBrandRun).toHaveBeenLastCalledWith(
+        expect.objectContaining({ brandId: "visora" }),
+        "tpl_1",
+        "bat_01ABC",
+      );
+    }
+
+    // Read again, it shows that it did start.
+    services.getBrandRun.mockReset();
+    services.getBrandRun
+      .mockResolvedValueOnce(madeRun())
+      .mockResolvedValueOnce(madeRun({ state: "making" }));
+    expect(await start()).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("Making 40"),
+    });
+    services.getBrandRun.mockReset();
+    services.getBrandRun
+      .mockResolvedValueOnce(madeRun())
+      .mockResolvedValueOnce(madeRun({ state: "made" }));
+    expect(await start()).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("already made"),
+    });
+    expect(cache.revalidatePath).toHaveBeenCalled();
   });
 });

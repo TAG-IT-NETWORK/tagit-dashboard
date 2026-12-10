@@ -103,6 +103,12 @@ const MAKE_SWITCHED_OFF =
 const MAKE_CONFIRM_OFF =
   "Confirming from Ask TAG IT is not switched on. Make these items on the product's Make items page.";
 const NOTHING_MADE = "Nothing was made.";
+/** A set-up whose answer was lost may still have filed a waiting run. */
+const SET_UP_UNSURE =
+  "We could not confirm that the run was set up. Nothing was made. Check the runs on the product's Make items page before pressing again.";
+/** A start whose answer was lost may have started: never say that nothing was made. */
+const START_UNSURE =
+  "We could not confirm that it started. Open the run page to check before you press Start again or set up another run.";
 
 const START_ELSEWHERE =
   "The run is already set up and waiting: start it on the product's Make items page, under its runs. Nothing was made.";
@@ -182,12 +188,7 @@ export async function setUpMakeProposal(raw: unknown): Promise<SetUpResult> {
   }
 
   const runId = await createBrandRun(session, product.id, quantity, facts);
-  if (runId === null) {
-    return {
-      ok: false,
-      message: `That could not be set up just now. ${NOTHING_MADE} Try again in a moment.`,
-    };
-  }
+  if (runId === null) return { ok: false, message: SET_UP_UNSURE };
   revalidatePath(`/products/${product.id}`);
   return {
     ok: true,
@@ -219,16 +220,28 @@ export async function startMadeRun(raw: unknown): Promise<ConfirmResult> {
   if (product === null || run === null) {
     return { ok: false, message: "This run could not be found." };
   }
-  if (run.state === "waiting" || run.state === "failed") {
+  let state = run.state;
+  if (state === "waiting" || state === "failed") {
     const result = await startBrandRun(session, run.id);
-    if (result.kind !== "started") return { ok: false, message: startProblem(result, run.size) };
+    if (result.kind === "failed") {
+      // No clear answer: the run may have started anyway. Read it again and
+      // say it started only if it shows so; never say that nothing was made,
+      // or the Manager may set up a second run of the same items.
+      const again = await getBrandRun(session, product.id, run.id);
+      if (again === null || again.state === "waiting" || again.state === "failed") {
+        return { ok: false, message: START_UNSURE };
+      }
+      state = again.state;
+    } else if (result.kind !== "started") {
+      return { ok: false, message: startProblem(result, run.size) };
+    }
   }
   revalidatePath(`/products/${product.id}`);
   revalidatePath(`/products/${product.id}/make/${run.id}`);
   return {
     ok: true,
     message:
-      run.state === "made"
+      state === "made"
         ? `These ${itemCount(run.size)} are already made.`
         : `Making ${itemCount(run.size)} now. It can take a few minutes.`,
   };

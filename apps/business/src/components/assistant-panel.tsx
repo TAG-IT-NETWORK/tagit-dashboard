@@ -247,6 +247,8 @@ export interface RunProgress {
   note: string | null;
   problem: string | null;
   dismissed: boolean;
+  /** A press is waiting for its answer: no button works until it comes back. */
+  busy: boolean;
 }
 
 const NO_PROGRESS: RunProgress = {
@@ -255,6 +257,7 @@ const NO_PROGRESS: RunProgress = {
   note: null,
   problem: null,
   dismissed: false,
+  busy: false,
 };
 
 function MakeCard({
@@ -270,40 +273,54 @@ function MakeCard({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const { runId, started, note, problem, dismissed } = progress;
+  const { runId, started, note, problem, dismissed, busy } = progress;
   if (dismissed) return null;
+  // The card is drawn again whenever the chat opens, which forgets its own
+  // pending state; `busy` is kept by the chat, so a press still waiting for
+  // its answer cannot be made a second time.
+  const working = pending || busy;
 
   const count = itemCount(proposal.quantity);
   const product = encodeURIComponent(proposal.productId);
   const runPage = runId ? `/products/${product}/make/${encodeURIComponent(runId)}` : null;
 
-  const setUp = () =>
+  const setUp = () => {
+    if (working) return;
+    onProgress({ busy: true, problem: null });
     start(async () => {
+      // If the answer is lost, a run may have been set up anyway (nothing is
+      // made until it is started): point to the runs before a second press.
       const answer = await setUpMakeProposal(proposal).catch(() => ({
         ok: false,
-        message: "That could not be done just now. Nothing was made.",
+        message:
+          "We could not confirm that the run was set up. Nothing was made. Check the runs on the product's Make items page before pressing again.",
       }));
       if (answer.ok && "runId" in answer && typeof answer.runId === "string") {
-        onProgress({ runId: answer.runId, note: answer.message, problem: null });
+        onProgress({ busy: false, runId: answer.runId, note: answer.message, problem: null });
       } else {
-        onProgress({ problem: answer.message });
+        onProgress({ busy: false, problem: answer.message });
       }
     });
-  const go = () =>
+  };
+  const go = () => {
+    if (working) return;
+    onProgress({ busy: true, problem: null });
     start(async () => {
       // If the answer is lost, the run may have started anyway: never say
       // that nothing was made; point to the run page, which knows.
       const answer = await startMadeRun({ productId: proposal.productId, runId }).catch(() => ({
         ok: false,
-        message: "We could not confirm that it started. Check the run page before pressing again.",
+        message:
+          "We could not confirm that it started. Open the run page to check before you press Start again or set up another run.",
       }));
       if (answer.ok) {
-        onProgress({ started: true, note: answer.message, problem: null });
+        onProgress({ busy: false, started: true, note: answer.message, problem: null });
         router.refresh();
       } else {
-        onProgress({ problem: answer.message });
+        onProgress({ busy: false, problem: answer.message });
       }
     });
+  };
 
   const facts = proposal.facts;
   return (
@@ -364,13 +381,13 @@ function MakeCard({
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {runId === null ? (
             <>
-              <button type="button" disabled={pending} onClick={setUp} className={primaryButton}>
-                {pending ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null}
+              <button type="button" disabled={working} onClick={setUp} className={primaryButton}>
+                {working ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null}
                 Set up the run
               </button>
               <button
                 type="button"
-                disabled={pending}
+                disabled={working}
                 onClick={() => onProgress({ dismissed: true })}
                 className={quietButton}
               >
@@ -378,8 +395,8 @@ function MakeCard({
               </button>
             </>
           ) : !started ? (
-            <button type="button" disabled={pending} onClick={go} className={primaryButton}>
-              {pending ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null}
+            <button type="button" disabled={working} onClick={go} className={primaryButton}>
+              {working ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null}
               Start making {count}
             </button>
           ) : null}
