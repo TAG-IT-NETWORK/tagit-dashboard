@@ -78,6 +78,9 @@ export async function POST(req: Request): Promise<Response> {
   }
   const turns = parseConversation(body);
   if (turns === null) return refuse(400, "BAD_REQUEST");
+  // Logged as a size only: never the file's name or content.
+  const attached = turns.find((turn) => turn.file)?.file;
+  const fileBytes = attached ? new TextEncoder().encode(attached.text).length : 0;
 
   const who = `${session.brandId}:${session.email}`;
   if (!perPerson.take(who) || !perBrand.take(session.brandId)) {
@@ -133,6 +136,7 @@ export async function POST(req: Request): Promise<Response> {
             outcome,
             ms: Date.now() - started,
             turns: turns.length,
+            fileBytes,
             ...(stats ?? {}),
           }),
         );

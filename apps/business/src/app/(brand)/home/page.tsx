@@ -349,7 +349,7 @@ function ProductTile({ product, photo }: { product: Product; photo: string | nul
         href={`/products/${product.id}`}
         className="group block overflow-hidden rounded-xl border bg-white transition-shadow hover:shadow-md"
       >
-        <ProductPhoto src={photo} alt={product.name} className="aspect-square w-full" />
+        <ProductPhoto src={photo} alt={product.name} className="aspect-[4/3] w-full" />
         <span className="block p-3">
           <span className="block truncate text-sm font-medium group-hover:underline">
             {product.name}

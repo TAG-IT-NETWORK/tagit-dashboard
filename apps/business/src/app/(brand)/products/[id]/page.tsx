@@ -250,7 +250,7 @@ export default async function ProductPage({
                 src={product.photoUrl}
                 alt="Product photo"
                 referrerPolicy="no-referrer"
-                className="h-32 w-32 rounded-lg border object-cover"
+                className="h-32 w-32 rounded-lg border bg-muted object-contain p-1.5"
               />
             </div>
           ) : null}

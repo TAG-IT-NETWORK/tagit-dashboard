@@ -2,17 +2,36 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Check, Loader2, Sparkles, Square, X } from "lucide-react";
+import {
+  ArrowUp,
+  Check,
+  FileSpreadsheet,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Paperclip,
+  Sparkles,
+  Square,
+  SquarePen,
+  X,
+} from "lucide-react";
 
 import { confirmSaleProposal } from "@/app/(brand)/products/assistant-actions";
 import { conversationToSend } from "@/lib/assistant/history";
+import {
+  cleanFileText,
+  fileNameAccepted,
+  MAX_FILE_BYTES,
+  MAX_FILE_LINES,
+  type ChatFile,
+} from "@/lib/assistant/limits";
 import { dollars, type SaleProposal } from "@/lib/assistant/proposal";
 
 /**
- * Ask TAG IT, the chat panel (Claude). The answers come from
- * /api/assistant, which reads only the signed-in brand's data. A drafted
+ * Ask TAG IT, the chat (Claude). The answers come from /api/assistant, which
+ * reads only the signed-in brand's data and any text file the person adds. A drafted
  * change shows as a card. With confirming switched on (ASSISTANT_CONFIRM),
  * only a Manager's Confirm makes it, through the same checks as the Items
  * page; with it off, the card links to the Items page instead.
@@ -47,6 +66,8 @@ type Status = "streaming" | "done" | "stopped" | "error";
 interface Turn {
   id: number;
   question: string;
+  /** The file added to this question, if any. */
+  file?: ChatFile;
   answer: string;
   steps: string[];
   proposals: SaleProposal[];
@@ -192,56 +213,266 @@ function ProposalCard({ proposal, access }: { proposal: SaleProposal; access: Ac
   );
 }
 
-function TurnView({ turn, access }: { turn: Turn; access: Access }) {
+/** An attached file, as a small card: on a question, or in the composer. */
+function FileChip({
+  file,
+  lines,
+  onRemove,
+}: {
+  file: ChatFile;
+  lines: number;
+  onRemove?: () => void;
+}) {
+  return (
+    <div className="flex w-fit max-w-full items-center gap-2.5 rounded-xl border bg-white py-1.5 pl-1.5 pr-2.5 text-left">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+        <FileSpreadsheet aria-hidden className="h-4 w-4" />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium">{file.name}</span>
+        <span className="block text-xs text-muted-foreground">
+          {kindOf(file.name)} · {lines} {lines === 1 ? "line" : "lines"}
+        </span>
+      </span>
+      {onRemove ? (
+        <button
+          type="button"
+          aria-label={`Remove ${file.name}`}
+          onClick={onRemove}
+          className="ml-1 rounded-md p-1 text-muted-foreground hover:bg-muted"
+        >
+          <X aria-hidden className="h-3.5 w-3.5" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Lines with something on them: a CSV's header counts as one. */
+function linesIn(file: ChatFile): number {
+  return file.text.split("\n").filter((line) => line.trim().length > 0).length;
+}
+
+function kindOf(name: string): string {
+  const lower = name.toLowerCase();
+  return lower.endsWith(".csv") ? "CSV" : lower.endsWith(".tsv") ? "TSV" : "Text";
+}
+
+function TurnView({ turn, access, wide }: { turn: Turn; access: Access; wide: boolean }) {
   return (
     <li className="space-y-3">
-      <p className="ml-auto w-fit max-w-[85%] whitespace-pre-line rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm text-primary-foreground">
-        {turn.question}
-      </p>
-      <div className="space-y-3">
-        {turn.steps.length > 0 ? (
-          <ul className="space-y-1">
-            {turn.steps.map((step, i) => (
-              <li key={i} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Check aria-hidden className="h-3.5 w-3.5 text-emerald-600" />
-                {step}
-              </li>
-            ))}
-          </ul>
+      <div className="ml-auto flex w-fit max-w-[85%] flex-col items-end gap-2">
+        {turn.file ? <FileChip file={turn.file} lines={linesIn(turn.file)} /> : null}
+        <p className="whitespace-pre-line rounded-2xl rounded-br-md bg-muted px-4 py-2.5 text-sm text-foreground">
+          {turn.question}
+        </p>
+      </div>
+      <div className="flex gap-3">
+        {wide ? (
+          <span className="mt-0.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand sm:flex">
+            <Sparkles aria-hidden className="h-3.5 w-3.5" />
+          </span>
         ) : null}
-        {turn.answer ? <AnswerText text={turn.answer} /> : null}
-        {turn.status === "streaming" && !turn.answer ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
-            {turn.steps.length > 0 ? "Putting it together…" : "Looking at your data…"}
-          </p>
-        ) : null}
-        {turn.proposals.map((proposal, i) => (
-          <ProposalCard key={i} proposal={proposal} access={access} />
-        ))}
-        {turn.status === "stopped" ? (
-          <p className="text-xs text-muted-foreground">Stopped.</p>
-        ) : null}
-        {turn.problem ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-            {turn.problem}
-          </p>
-        ) : null}
+        <div className="min-w-0 flex-1 space-y-3">
+          {turn.steps.length > 0 ? (
+            <ul className="space-y-1">
+              {turn.steps.map((step, i) => (
+                <li key={i} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Check aria-hidden className="h-3.5 w-3.5 text-emerald-600" />
+                  {step}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {turn.answer ? <AnswerText text={turn.answer} /> : null}
+          {turn.status === "streaming" && !turn.answer ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+              {turn.steps.length > 0 ? "Putting it together…" : "Looking at your data…"}
+            </p>
+          ) : null}
+          {turn.proposals.map((proposal, i) => (
+            <ProposalCard key={i} proposal={proposal} access={access} />
+          ))}
+          {turn.status === "stopped" ? (
+            <p className="text-xs text-muted-foreground">Stopped.</p>
+          ) : null}
+          {turn.problem ? (
+            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+              {turn.problem}
+            </p>
+          ) : null}
+        </div>
       </div>
     </li>
   );
 }
 
+const ACCEPT = ".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain";
+const FILE_HELP = `Ask TAG IT reads CSV, TSV and plain-text files up to ${Math.round(MAX_FILE_BYTES / 1000)} KB and ${MAX_FILE_LINES.toLocaleString("en-US")} lines.`;
+
+/** Reads a file the person picked or dropped. Never throws. */
+async function readPicked(picked: File): Promise<{ file: ChatFile } | { problem: string }> {
+  if (!fileNameAccepted(picked.name)) {
+    return { problem: `That is not a CSV, TSV or plain-text file. ${FILE_HELP}` };
+  }
+  // A byte-order mark and Windows line breaks are dropped, so allow a little over.
+  if (picked.size > MAX_FILE_BYTES * 1.1)
+    return { problem: `That file is too large. ${FILE_HELP}` };
+  const raw = await picked.text().catch(() => null);
+  const text = raw === null ? null : cleanFileText(raw);
+  if (text === null) {
+    return { problem: `That file could not be read as plain text. ${FILE_HELP}` };
+  }
+  return { file: { name: picked.name.trim(), text } };
+}
+
+interface ComposerProps {
+  draft: string;
+  onDraft: (value: string) => void;
+  onSend: () => void;
+  busy: boolean;
+  onStop: () => void;
+  attached: ChatFile | null;
+  onRemoveFile: () => void;
+  onPickFile: (picked: File) => void;
+  fileProblem: string | null;
+  inputRef: React.RefObject<HTMLTextAreaElement | null>;
+}
+
+/** The box at the bottom: a growing text field, add a file, send or stop. */
+function Composer({
+  draft,
+  onDraft,
+  onSend,
+  busy,
+  onStop,
+  attached,
+  onRemoveFile,
+  onPickFile,
+  fileProblem,
+  inputRef,
+}: ComposerProps) {
+  const pickerRef = useRef<HTMLInputElement | null>(null);
+
+  useLayoutEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = `${Math.min(field.scrollHeight, 208)}px`;
+  }, [draft, inputRef]);
+
+  const canSend = !busy && (draft.trim().length > 0 || attached !== null);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canSend) onSend();
+      }}
+    >
+      <div className="rounded-3xl border bg-white shadow-sm transition focus-within:border-brand/40 focus-within:shadow-md">
+        {attached ? (
+          <div className="px-3 pt-3">
+            <FileChip file={attached} lines={linesIn(attached)} onRemove={onRemoveFile} />
+          </div>
+        ) : null}
+        <label htmlFor="ask-tagit" className="sr-only">
+          Your question
+        </label>
+        <textarea
+          id="ask-tagit"
+          ref={inputRef}
+          rows={1}
+          value={draft}
+          maxLength={MAX_QUESTION}
+          onChange={(event) => onDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              if (canSend) onSend();
+            }
+          }}
+          placeholder={
+            attached ? "Ask about this file" : "Ask about your products, items, sales or taps"
+          }
+          className="block max-h-52 min-h-[52px] w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-base outline-none placeholder:text-muted-foreground sm:text-[15px]"
+        />
+        <div className="flex items-center justify-between px-2.5 pb-2.5">
+          <button
+            type="button"
+            aria-label="Add a file"
+            title="Add a CSV or text file"
+            onClick={() => pickerRef.current?.click()}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Paperclip aria-hidden className="h-[18px] w-[18px]" />
+          </button>
+          <input
+            ref={pickerRef}
+            type="file"
+            accept={ACCEPT}
+            className="hidden"
+            tabIndex={-1}
+            onChange={(event) => {
+              const picked = event.target.files?.[0];
+              event.target.value = "";
+              if (picked) onPickFile(picked);
+            }}
+          />
+          {busy ? (
+            <button
+              type="button"
+              aria-label="Stop"
+              onClick={onStop}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background hover:bg-foreground/85"
+            >
+              <Square aria-hidden className="h-3.5 w-3.5 fill-current" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              aria-label="Ask"
+              disabled={!canSend}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-brand-foreground hover:bg-brand/90 disabled:bg-muted disabled:text-muted-foreground"
+            >
+              <ArrowUp aria-hidden className="h-[18px] w-[18px]" />
+            </button>
+          )}
+        </div>
+      </div>
+      {fileProblem ? (
+        <p role="alert" className="mt-2 px-2 text-xs text-red-700">
+          {fileProblem}
+        </p>
+      ) : null}
+      <p className="mt-2 px-2 text-center text-[11px] text-muted-foreground">
+        {attached
+          ? "The file is read to answer you; TAG IT does not keep it. Leave out customer names and contact details."
+          : "Powered by Claude. Answers can be wrong; nothing changes unless a Manager confirms."}
+      </p>
+    </form>
+  );
+}
+
+type View = "full" | "side";
+const VIEW_KEY = "tagit:ask-view";
+
 /**
- * The top-bar button and the panel. Rendered by the app shell only when the
- * server has the assistant switched on.
+ * The top-bar button and the chat. Rendered by the app shell only when the
+ * server has the assistant switched on. It opens full screen, like a chat
+ * app, with the question box at the bottom; it can dock to the side instead,
+ * so the page stays in view. A file can be added with the clip or dropped in.
  */
 export function AssistantPanel({ manager, confirm, available }: Access) {
   const access: Access = { manager, confirm, available };
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<View>("full");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
+  const [attached, setAttached] = useState<ChatFile | null>(null);
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const turnsRef = useRef<Turn[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -251,31 +482,71 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
   turnsRef.current = turns;
   const busy = turns.some((t) => t.status === "streaming");
 
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+    try {
+      const saved = window.localStorage.getItem(VIEW_KEY);
+      if (saved === "full" || saved === "side") setView(saved);
+    } catch {
+      // No storage in this browser: full screen it is.
+    }
+  }, []);
+
+  const changeView = useCallback((next: View) => {
+    setView(next);
+    try {
+      window.localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Remembering is a convenience only.
+    }
+  }, []);
 
   const update = useCallback((id: number, change: (turn: Turn) => Turn) => {
     setTurns((all) => all.map((t) => (t.id === id ? change(t) : t)));
   }, []);
 
+  const pickFile = useCallback(async (picked: File) => {
+    const read = await readPicked(picked);
+    if ("problem" in read) {
+      setFileProblem(read.problem);
+      return;
+    }
+    setFileProblem(null);
+    setAttached(read.file);
+    inputRef.current?.focus();
+  }, []);
+
   const ask = useCallback(
-    async (raw: string) => {
-      const question = raw.trim().slice(0, MAX_QUESTION);
+    async (raw: string, file?: ChatFile) => {
+      const typed = raw.trim().slice(0, MAX_QUESTION);
+      const question = typed || (file ? "Take a look at this file." : "");
       if (!question || turnsRef.current.some((t) => t.status === "streaming")) return;
       const id = nextId.current++;
       const messages = conversationToSend(
         turnsRef.current
           .filter((t) => t.status === "done")
-          .map((t) => ({ question: t.question, answer: t.answer })),
+          .map((t) => ({ question: t.question, answer: t.answer, file: t.file })),
         question,
+        file,
       );
       setTurns((all) => [
         ...all,
-        { id, question, answer: "", steps: [], proposals: [], status: "streaming", problem: null },
+        {
+          id,
+          question,
+          file,
+          answer: "",
+          steps: [],
+          proposals: [],
+          status: "streaming",
+          problem: null,
+        },
       ]);
       setDraft("");
+      setAttached(null);
+      setFileProblem(null);
       const controller = new AbortController();
       abortRef.current = controller;
-
       let ended = false;
       try {
         const res = await fetch("/api/assistant", {
@@ -379,49 +650,131 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
-  }, [open]);
+  }, [open, view]);
 
   useEffect(() => {
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
   }, [turns]);
 
+  const newChat = () => {
+    abortRef.current?.abort();
+    setTurns([]);
+    setDraft("");
+    setAttached(null);
+    setFileProblem(null);
+    inputRef.current?.focus();
+  };
+
+  const full = view === "full";
+  const empty = turns.length === 0;
+  const composer = (
+    <Composer
+      draft={draft}
+      onDraft={setDraft}
+      onSend={() => void ask(draft, attached ?? undefined)}
+      busy={busy}
+      onStop={() => abortRef.current?.abort()}
+      attached={attached}
+      onRemoveFile={() => setAttached(null)}
+      onPickFile={(picked) => void pickFile(picked)}
+      fileProblem={fileProblem}
+      inputRef={inputRef}
+    />
+  );
+  const headerButton =
+    "flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground";
+
   const panel = open ? (
     <div
       role="dialog"
       aria-label="Ask TAG IT"
-      className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l bg-white shadow-2xl sm:w-[440px]"
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) setDragging(false);
+      }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDragging(false);
+        const picked = event.dataTransfer.files[0];
+        if (picked) void pickFile(picked);
+      }}
+      className={
+        full
+          ? "fixed inset-0 z-50 flex flex-col bg-white lg:left-64 lg:border-l"
+          : "fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l bg-white shadow-2xl sm:w-[460px]"
+      }
     >
-      <div className="flex items-start justify-between gap-3 border-b px-5 py-4">
-        <div>
-          <p className="flex items-center gap-2 font-semibold">
-            <Sparkles aria-hidden className="h-4 w-4 text-brand" /> Ask TAG IT
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Answers from your brand&apos;s own data. It can draft a change; a Manager confirms it.
-          </p>
+      <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4">
+        <p className="flex items-center gap-2 font-semibold">
+          <Sparkles aria-hidden className="h-4 w-4 text-brand" /> Ask TAG IT
+        </p>
+        <div className="flex items-center gap-0.5">
+          {empty ? null : (
+            <button
+              type="button"
+              aria-label="New chat"
+              title="New chat"
+              onClick={newChat}
+              className={headerButton}
+            >
+              <SquarePen aria-hidden className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={full ? "Dock to the side" : "Full screen"}
+            title={full ? "Dock to the side" : "Full screen"}
+            onClick={() => changeView(full ? "side" : "full")}
+            className={`${headerButton} hidden sm:flex`}
+          >
+            {full ? (
+              <Minimize2 aria-hidden className="h-4 w-4" />
+            ) : (
+              <Maximize2 aria-hidden className="h-4 w-4" />
+            )}
+          </button>
+          <button
+            type="button"
+            aria-label="Close Ask TAG IT"
+            title="Close"
+            onClick={() => setOpen(false)}
+            className={headerButton}
+          >
+            <X aria-hidden className="h-4 w-4" />
+          </button>
         </div>
-        <button
-          type="button"
-          aria-label="Close Ask TAG IT"
-          onClick={() => setOpen(false)}
-          className="rounded-md p-1.5 text-muted-foreground hover:bg-muted"
-        >
-          <X className="h-4 w-4" />
-        </button>
       </div>
 
-      <div ref={logRef} className="flex-1 overflow-y-auto px-5 py-4" aria-live="polite">
-        {turns.length === 0 ? (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">Try one of these:</p>
-            <ul className="space-y-2">
+      {empty && full ? (
+        // A new chat, full screen: the question box in the middle, like a chat app.
+        <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-10">
+          <div className="w-full max-w-2xl">
+            <div className="mb-7 text-center">
+              <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                <Sparkles aria-hidden className="h-6 w-6" />
+              </span>
+              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                What can I help with?
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Ask about your products, items, sales and taps, or add a CSV file. Answers come from
+                your brand&apos;s own data.
+              </p>
+            </div>
+            {composer}
+            <ul className="mt-5 flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => (
                 <li key={s}>
                   <button
                     type="button"
                     onClick={() => void ask(s)}
-                    className="w-full rounded-xl border bg-white px-3 py-2 text-left text-sm hover:bg-muted"
+                    className="rounded-full border bg-white px-3.5 py-1.5 text-sm text-foreground/80 hover:bg-muted hover:text-foreground"
                   >
                     {s}
                   </button>
@@ -429,66 +782,53 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
               ))}
             </ul>
           </div>
-        ) : (
-          <ul className="space-y-6">
-            {turns.map((turn) => (
-              <TurnView key={turn.id} turn={turn} access={access} />
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <form
-        className="border-t p-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void ask(draft);
-        }}
-      >
-        <div className="flex items-end gap-2 rounded-xl border bg-white p-2 focus-within:ring-2 focus-within:ring-brand/30">
-          <label htmlFor="ask-tagit" className="sr-only">
-            Your question
-          </label>
-          <textarea
-            id="ask-tagit"
-            ref={inputRef}
-            rows={2}
-            value={draft}
-            maxLength={MAX_QUESTION}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                void ask(draft);
-              }
-            }}
-            placeholder="Ask about your products, items, sales or taps"
-            className="max-h-40 min-h-[2.5rem] flex-1 resize-none bg-transparent px-1 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
-          />
-          {busy ? (
-            <button
-              type="button"
-              aria-label="Stop"
-              onClick={() => abortRef.current?.abort()}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border hover:bg-muted"
-            >
-              <Square aria-hidden className="h-3.5 w-3.5" />
-            </button>
-          ) : (
-            <button
-              type="submit"
-              aria-label="Ask"
-              disabled={!draft.trim()}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 disabled:opacity-40"
-            >
-              <ArrowUp aria-hidden className="h-4 w-4" />
-            </button>
-          )}
         </div>
-        <p className="mt-2 px-1 text-[11px] text-muted-foreground">
-          Powered by Claude. Answers can be wrong; nothing changes unless a Manager confirms.
-        </p>
-      </form>
+      ) : (
+        <>
+          <div ref={logRef} className="flex-1 overflow-y-auto" aria-live="polite">
+            <div className={full ? "mx-auto max-w-3xl px-4 py-8 sm:px-6" : "px-5 py-4"}>
+              {empty ? (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Answers from your brand&apos;s own data. It can draft a change; a Manager
+                    confirms it. Try one of these:
+                  </p>
+                  <ul className="space-y-2">
+                    {SUGGESTIONS.map((s) => (
+                      <li key={s}>
+                        <button
+                          type="button"
+                          onClick={() => void ask(s)}
+                          className="w-full rounded-xl border bg-white px-3 py-2 text-left text-sm hover:bg-muted"
+                        >
+                          {s}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <ul className="space-y-8">
+                  {turns.map((turn) => (
+                    <TurnView key={turn.id} turn={turn} access={access} wide={full} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+          <div className={full ? "mx-auto w-full max-w-3xl px-4 pb-4 sm:px-6" : "px-3 pb-3"}>
+            {composer}
+          </div>
+        </>
+      )}
+
+      {dragging ? (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-brand-soft/80">
+          <p className="rounded-2xl border-2 border-dashed border-brand bg-white px-6 py-4 text-sm font-medium text-brand">
+            Drop a CSV or text file to add it
+          </p>
+        </div>
+      ) : null}
     </div>
   ) : null;
 

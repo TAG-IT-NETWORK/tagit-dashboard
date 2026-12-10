@@ -16,6 +16,7 @@ vi.mock("@/lib/assistant/run", async (importActual) => ({
 }));
 
 const { POST } = await import("@/app/api/assistant/route");
+const { MAX_BODY_BYTES } = await import("@/lib/assistant/limits");
 
 const SESSION = { email: "boss@visora.test", role: "viewer", brandId: "visora" };
 
@@ -98,7 +99,9 @@ describe("what is accepted", () => {
     for (const body of ["not json", { messages: [{ role: "system", text: "x" }] }, {}]) {
       expect((await ask(body)).status, JSON.stringify(body)).toBe(400);
     }
-    expect((await ask(QUESTION, { "content-length": "100000" })).status).toBe(413);
+    expect((await ask(QUESTION, { "content-length": String(MAX_BODY_BYTES + 1) })).status).toBe(
+      413,
+    );
     expect(loop.runAssistant).not.toHaveBeenCalled();
   });
 });
@@ -224,7 +227,9 @@ describe("more limits", () => {
 
   it("refuses an over-size body that does not say its length", async () => {
     as("big@visora.test");
-    const big = JSON.stringify({ messages: [{ role: "user", text: "x".repeat(70_000) }] });
+    const big = JSON.stringify({
+      messages: [{ role: "user", text: "x".repeat(MAX_BODY_BYTES + 10) }],
+    });
     const res = await POST(
       new Request("https://pro.tagit.network/api/assistant", {
         method: "POST",
@@ -239,6 +244,39 @@ describe("more limits", () => {
       } as RequestInit),
     );
     expect(res.status).toBe(413);
+    expect(loop.runAssistant).not.toHaveBeenCalled();
+  });
+});
+
+describe("a file added to a question", () => {
+  it("passes the file on and logs its size, never its name or content", async () => {
+    request.loadBrand.mockResolvedValue({
+      session: { ...SESSION, email: "files@visora.test" },
+      profile: { name: "Visora", nameKnown: true, logoUrl: null },
+    });
+    const file = { name: "secret-plan.csv", text: "product,quantity\nHidden Wayfarer,40\n" };
+    const res = await ask({ messages: [{ role: "user", text: "Look", file }] });
+    expect(res.status).toBe(200);
+    await events(res);
+    expect(loop.runAssistant).toHaveBeenCalledWith(
+      expect.objectContaining({ turns: [{ role: "user", text: "Look", file }] }),
+    );
+    const line = JSON.parse(String(vi.mocked(console.info).mock.calls.at(-1)![0]));
+    expect(line).toMatchObject({ msg: "assistant", fileBytes: file.text.length });
+    const logged = JSON.stringify(vi.mocked(console.info).mock.calls);
+    expect(logged).not.toContain("secret-plan");
+    expect(logged).not.toContain("Hidden Wayfarer");
+  });
+
+  it("refuses a file it does not accept", async () => {
+    request.loadBrand.mockResolvedValue({
+      session: { ...SESSION, email: "files2@visora.test" },
+      profile: { name: "Visora", nameKnown: true, logoUrl: null },
+    });
+    const res = await ask({
+      messages: [{ role: "user", text: "Look", file: { name: "run.xlsx", text: "x" } }],
+    });
+    expect(res.status).toBe(400);
     expect(loop.runAssistant).not.toHaveBeenCalled();
   });
 });
