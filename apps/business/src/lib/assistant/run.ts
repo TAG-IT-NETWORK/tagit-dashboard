@@ -5,7 +5,7 @@ import type { BrandSession } from "@/lib/brand-session";
 import type { AssistantEffort, AssistantModel } from "./config";
 import type { ChatFile, ChatTurn } from "./limits";
 import { ASSISTANT_RULES, sessionContext } from "./prompt";
-import type { SaleProposal } from "./proposal";
+import type { Proposal } from "./proposal";
 import { ASSISTANT_TOOLS, runTool, TOOL_NAMES, type ToolOutcome } from "./tools";
 
 /**
@@ -27,7 +27,7 @@ import { ASSISTANT_TOOLS, runTool, TOOL_NAMES, type ToolOutcome } from "./tools"
 export type AssistantEvent =
   | { t: "text"; v: string }
   | { t: "step"; v: string }
-  | { t: "proposal"; v: SaleProposal }
+  | { t: "proposal"; v: Proposal }
   | { t: "done" }
   | { t: "error"; v: string };
 

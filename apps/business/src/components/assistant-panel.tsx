@@ -18,7 +18,11 @@ import {
   X,
 } from "lucide-react";
 
-import { confirmSaleProposal } from "@/app/(brand)/products/assistant-actions";
+import {
+  confirmSaleProposal,
+  setUpMakeProposal,
+  startMadeRun,
+} from "@/app/(brand)/products/assistant-actions";
 import { conversationToSend } from "@/lib/assistant/history";
 import {
   cleanFileText,
@@ -27,7 +31,16 @@ import {
   MAX_FILE_LINES,
   type ChatFile,
 } from "@/lib/assistant/limits";
-import { dollars, type SaleProposal } from "@/lib/assistant/proposal";
+import {
+  dollars,
+  isMakeProposal,
+  itemCount,
+  readProposal,
+  type MakeProposal,
+  type Proposal,
+  type SaleProposal,
+} from "@/lib/assistant/proposal";
+import { factDayWords } from "@/lib/brand-make-items";
 
 /**
  * Ask TAG IT, the chat (Claude). The answers come from /api/assistant, which
@@ -70,7 +83,7 @@ interface Turn {
   file?: ChatFile;
   answer: string;
   steps: string[];
-  proposals: SaleProposal[];
+  proposals: Proposal[];
   status: Status;
   problem: string | null;
 }
@@ -213,6 +226,214 @@ function ProposalCard({ proposal, access }: { proposal: SaleProposal; access: Ac
   );
 }
 
+const primaryButton =
+  "inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-60";
+const quietButton =
+  "inline-flex h-8 items-center rounded-lg border bg-white px-3 text-sm font-medium hover:bg-muted";
+
+/**
+ * A drafted run of new items. Items cannot be un-made, so it takes two
+ * presses, each checked on the server like the Make items page: Set up the
+ * run (nothing is made), then Start making.
+ */
+/**
+ * Where one drafted run stands. Kept by the chat, not by the card: the card
+ * is drawn again whenever the chat opens, and a used draft must never come
+ * back looking unpressed.
+ */
+export interface RunProgress {
+  runId: string | null;
+  started: boolean;
+  note: string | null;
+  problem: string | null;
+  dismissed: boolean;
+  /** A press is waiting for its answer: no button works until it comes back. */
+  busy: boolean;
+}
+
+const NO_PROGRESS: RunProgress = {
+  runId: null,
+  started: false,
+  note: null,
+  problem: null,
+  dismissed: false,
+  busy: false,
+};
+
+function MakeCard({
+  proposal,
+  access,
+  progress,
+  onProgress,
+}: {
+  proposal: MakeProposal;
+  access: Access;
+  progress: RunProgress;
+  onProgress: (change: Partial<RunProgress>) => void;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const { runId, started, note, problem, dismissed, busy } = progress;
+  if (dismissed) return null;
+  // The card is drawn again whenever the chat opens, which forgets its own
+  // pending state; `busy` is kept by the chat, so a press still waiting for
+  // its answer cannot be made a second time.
+  const working = pending || busy;
+
+  const count = itemCount(proposal.quantity);
+  const product = encodeURIComponent(proposal.productId);
+  const runPage = runId ? `/products/${product}/make/${encodeURIComponent(runId)}` : null;
+
+  const setUp = () => {
+    if (working) return;
+    onProgress({ busy: true, problem: null });
+    start(async () => {
+      // If the answer is lost, a run may have been set up anyway (nothing is
+      // made until it is started): point to the runs before a second press.
+      const answer = await setUpMakeProposal(proposal).catch(() => ({
+        ok: false,
+        message:
+          "We could not confirm that the run was set up. Nothing was made. Check the runs on the product's Make items page before pressing again.",
+      }));
+      if (answer.ok && "runId" in answer && typeof answer.runId === "string") {
+        onProgress({ busy: false, runId: answer.runId, note: answer.message, problem: null });
+      } else {
+        onProgress({ busy: false, problem: answer.message });
+      }
+    });
+  };
+  const go = () => {
+    if (working) return;
+    onProgress({ busy: true, problem: null });
+    start(async () => {
+      // If the answer is lost, the run may have started anyway: never say
+      // that nothing was made; point to the run page, which knows.
+      const answer = await startMadeRun({ productId: proposal.productId, runId }).catch(() => ({
+        ok: false,
+        message:
+          "We could not confirm that it started. Open the run page to check before you press Start again or set up another run.",
+      }));
+      if (answer.ok) {
+        onProgress({ busy: false, started: true, note: answer.message, problem: null });
+        router.refresh();
+      } else {
+        onProgress({ busy: false, problem: answer.message });
+      }
+    });
+  };
+
+  const facts = proposal.facts;
+  return (
+    <div className="rounded-xl border border-brand/30 bg-brand-soft p-3">
+      <p className="text-xs font-medium uppercase tracking-wide text-brand">
+        {started ? "Run started" : runId ? "Run set up" : "Draft run"}
+      </p>
+      <p className="mt-1 text-sm font-semibold">Make new items</p>
+      <dl className="mt-2 space-y-1 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">Product</dt>
+          <dd className="truncate text-right">{proposal.productName}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="text-muted-foreground">Items</dt>
+          <dd className="text-lg font-semibold">{proposal.quantity}</dd>
+        </div>
+        {facts?.lot ? (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Lot</dt>
+            <dd className="truncate text-right">{facts.lot}</dd>
+          </div>
+        ) : null}
+        {facts?.madeOn ? (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Made on</dt>
+            <dd>{factDayWords(facts.madeOn)}</dd>
+          </div>
+        ) : null}
+        {facts?.bestBefore ? (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Best before</dt>
+            <dd>{factDayWords(facts.bestBefore)}</dd>
+          </div>
+        ) : null}
+      </dl>
+      {proposal.factsLeftOut ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Lot and dates are kept only for cosmetics products, so they are left out.
+        </p>
+      ) : null}
+      <p className="mt-2 text-xs text-muted-foreground">
+        Each item gets its own tag and page. Items cannot be un-made.
+      </p>
+      {note ? (
+        <p role="status" className="mt-3 flex items-start gap-2 text-sm text-emerald-700">
+          <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+          {note}
+        </p>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          {problem}
+        </p>
+      ) : null}
+
+      {access.manager && access.confirm ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {runId === null ? (
+            <>
+              <button type="button" disabled={working} onClick={setUp} className={primaryButton}>
+                {working ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null}
+                Set up the run
+              </button>
+              <button
+                type="button"
+                disabled={working}
+                onClick={() => onProgress({ dismissed: true })}
+                className={quietButton}
+              >
+                Not now
+              </button>
+            </>
+          ) : !started ? (
+            <button type="button" disabled={working} onClick={go} className={primaryButton}>
+              {working ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null}
+              Start making {count}
+            </button>
+          ) : null}
+          {runPage ? (
+            <Link href={runPage} className="text-sm font-medium text-brand hover:underline">
+              {started ? "Follow it on the run page" : "Open the run"}
+            </Link>
+          ) : null}
+        </div>
+      ) : access.manager ? (
+        <div className="mt-3 space-y-2">
+          <Link href={`/products/${product}/make`} className={primaryButton}>
+            Open Make items
+          </Link>
+          <p className="text-xs text-muted-foreground">
+            Make these items there. Nothing has been made.
+            {access.available ? (
+              <>
+                {" "}
+                To set them up from the chat instead, turn it on in{" "}
+                <Link href="/settings" className="font-medium text-brand hover:underline">
+                  Settings
+                </Link>
+                .
+              </>
+            ) : null}
+          </p>
+        </div>
+      ) : (
+        <p className="mt-3 text-xs text-muted-foreground">
+          A Manager of your brand can make these items.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** An attached file, as a small card: on a question, or in the composer. */
 function FileChip({
   file,
@@ -258,7 +479,19 @@ function kindOf(name: string): string {
   return lower.endsWith(".csv") ? "CSV" : lower.endsWith(".tsv") ? "TSV" : "Text";
 }
 
-function TurnView({ turn, access, wide }: { turn: Turn; access: Access; wide: boolean }) {
+function TurnView({
+  turn,
+  access,
+  wide,
+  runs,
+  onRun,
+}: {
+  turn: Turn;
+  access: Access;
+  wide: boolean;
+  runs: Record<string, RunProgress>;
+  onRun: (key: string, change: Partial<RunProgress>) => void;
+}) {
   return (
     <li className="space-y-3">
       <div className="ml-auto flex w-fit max-w-[85%] flex-col items-end gap-2">
@@ -291,9 +524,19 @@ function TurnView({ turn, access, wide }: { turn: Turn; access: Access; wide: bo
               {turn.steps.length > 0 ? "Putting it together…" : "Looking at your data…"}
             </p>
           ) : null}
-          {turn.proposals.map((proposal, i) => (
-            <ProposalCard key={i} proposal={proposal} access={access} />
-          ))}
+          {turn.proposals.map((proposal, i) =>
+            isMakeProposal(proposal) ? (
+              <MakeCard
+                key={i}
+                proposal={proposal}
+                access={access}
+                progress={runs[`${turn.id}:${i}`] ?? NO_PROGRESS}
+                onProgress={(change) => onRun(`${turn.id}:${i}`, change)}
+              />
+            ) : (
+              <ProposalCard key={i} proposal={proposal} access={access} />
+            ),
+          )}
           {turn.status === "stopped" ? (
             <p className="text-xs text-muted-foreground">Stopped.</p>
           ) : null}
@@ -475,6 +718,11 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("full");
   const [turns, setTurns] = useState<Turn[]>([]);
+  // Where each drafted run stands, by "turn:card", for as long as the chat lasts.
+  const [runs, setRuns] = useState<Record<string, RunProgress>>({});
+  const onRun = useCallback((key: string, change: Partial<RunProgress>) => {
+    setRuns((all) => ({ ...all, [key]: { ...(all[key] ?? NO_PROGRESS), ...change } }));
+  }, []);
   const [draft, setDraft] = useState("");
   const [attached, setAttached] = useState<ChatFile | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
@@ -594,9 +842,11 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
             } else if (event.t === "step" && typeof event.v === "string") {
               const step = event.v;
               update(id, (t) => ({ ...t, steps: [...t.steps, step] }));
-            } else if (event.t === "proposal" && typeof event.v === "object" && event.v !== null) {
-              const proposal = event.v as SaleProposal;
-              update(id, (t) => ({ ...t, proposals: [...t.proposals, proposal] }));
+            } else if (event.t === "proposal") {
+              const proposal = readProposal(event.v);
+              if (proposal !== null) {
+                update(id, (t) => ({ ...t, proposals: [...t.proposals, proposal] }));
+              }
             } else if (event.t === "error" && typeof event.v === "string") {
               const problem = event.v;
               ended = true;
@@ -676,6 +926,7 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
   const newChat = () => {
     abortRef.current?.abort();
     setTurns([]);
+    setRuns({});
     setDraft("");
     setAttached(null);
     setFileProblem(null);
@@ -827,7 +1078,14 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
               ) : (
                 <ul className="space-y-8">
                   {turns.map((turn) => (
-                    <TurnView key={turn.id} turn={turn} access={access} wide={full} />
+                    <TurnView
+                      key={turn.id}
+                      turn={turn}
+                      access={access}
+                      wide={full}
+                      runs={runs}
+                      onRun={onRun}
+                    />
                   ))}
                 </ul>
               )}

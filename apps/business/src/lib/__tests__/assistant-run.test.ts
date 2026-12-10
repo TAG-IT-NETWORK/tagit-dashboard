@@ -390,10 +390,16 @@ describe("bounds the review asked for", () => {
   it("tells the model how a Manager makes a drafted change", async () => {
     const off = await run([{ text: "Hi." }]);
     expect(off.requests[0]!.system[1].text).toContain("Items page");
-    expect(off.requests[0]!.system[1].text).toContain("Do not mention a Confirm button");
+    expect(off.requests[0]!.system[1].text).toContain(
+      "Do not mention a Confirm, Set up or Start button",
+    );
+    expect(off.requests[0]!.system[1].text).toContain("Make items page");
     const on = await run([{ text: "Hi." }], { confirm: true });
     expect(on.requests[0]!.system[1].text).toContain(
       "Confirm button, and nothing changes until they press it",
+    );
+    expect(on.requests[0]!.system[1].text).toContain(
+      "Set up the run (nothing is made), then Start making",
     );
   });
 });

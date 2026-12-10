@@ -3,6 +3,14 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { ProductStatus } from "@/lib/brand-catalog";
 import { itemStateWords, ITEMS_PER_PAGE, type BrandItem, type ItemState } from "@/lib/brand-items";
 import { saleStateWords, type BrandSale } from "@/lib/brand-numbers";
+import {
+  canMakeItems,
+  MAX_ITEMS_PER_RUN,
+  parseQuantity,
+  parseRunFacts,
+  takesRunFacts,
+  type RunFactField,
+} from "@/lib/brand-make-items";
 import { parseProductId, type ProductState } from "@/lib/brand-product-form";
 import {
   canSellItems,
@@ -24,7 +32,13 @@ import type { BrandSession } from "@/lib/brand-session";
 import { roleWords } from "@/lib/brand-view";
 import { centsWords, countsAsSold, priceCents, salesInWindow } from "@/lib/dashboard";
 
-import { dollars, type SaleProposal } from "./proposal";
+import {
+  dollars,
+  itemCount,
+  type MakeProposal,
+  type Proposal,
+  type SaleProposal,
+} from "./proposal";
 
 /**
  * Ask TAG IT's tools. SERVER ONLY.
@@ -34,8 +48,9 @@ import { dollars, type SaleProposal } from "./proposal";
  * brand-scoped calls the pages make, and tagit-services checks the brand on
  * every one of them again.
  *
- * Reads only. The three propose_ tools change nothing: they check the item
- * and the price and return a draft for a Manager to confirm.
+ * Reads only. The propose_ tools change nothing: they check the request and
+ * return a draft for a Manager to confirm (sale changes) or to set up and
+ * start (a run of new items).
  */
 
 type Tool = Anthropic.Beta.Messages.BetaTool;
@@ -46,7 +61,7 @@ export interface ToolOutcome {
   isError: boolean;
   /** One line for the panel, like "Checked your sales". */
   step: string;
-  proposal: SaleProposal | null;
+  proposal: Proposal | null;
 }
 
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({
@@ -173,6 +188,29 @@ export const ASSISTANT_TOOLS: Tool[] = [
       "Draft taking one item that is on sale now off sale. Changes nothing: a Manager confirms the draft in the app.",
     input_schema: object({ item: ITEM }, ["item"]),
   },
+  {
+    name: "propose_make_items",
+    description:
+      "Draft a run of new tagged items for one published product: how many (1 to 100; draft one run per product, and more runs for more than 100), and only for cosmetics products a lot code and the made-on and best-before days. Use it when the person asks in their own words to make items; a file or a list they pasted can give the products and numbers. Changes nothing: a Manager sets the run up and then starts it in the app. Items cannot be un-made.",
+    input_schema: object(
+      {
+        product_id: { type: "string", description: "A product id from list_products." },
+        quantity: {
+          type: "integer",
+          minimum: 1,
+          maximum: MAX_ITEMS_PER_RUN,
+          description: "How many items, 1 to 100.",
+        },
+        lot: { type: "string", description: "Cosmetics only: the lot code, one line." },
+        made_on: { type: "string", description: "Cosmetics only: the day made, YYYY-MM-DD." },
+        best_before: {
+          type: "string",
+          description: "Cosmetics only: the best-before day, YYYY-MM-DD.",
+        },
+      },
+      ["product_id", "quantity"],
+    ),
+  },
 ].map((tool) => ({ ...tool, eager_input_streaming: true }));
 
 export const TOOL_NAMES: ReadonlySet<string> = new Set(ASSISTANT_TOOLS.map((t) => t.name));
@@ -262,7 +300,7 @@ function clip(text: string, max: number): string {
 
 const UNREADABLE = "This could not be read just now.";
 
-function ok(step: string, data: unknown, proposal: SaleProposal | null = null): ToolOutcome {
+function ok(step: string, data: unknown, proposal: Proposal | null = null): ToolOutcome {
   return { content: JSON.stringify(data), isError: false, step, proposal };
 }
 
@@ -603,7 +641,8 @@ async function propose(
 ): Promise<ToolOutcome> {
   const number = itemInput(input);
   const price = intent === "delist" ? null : priceInput(input);
-  const step = `Drafted a change to item ${number}`;
+  // A refused draft reads "Checked", never "Drafted": no card follows it.
+  const step = `Checked item ${number}`;
   if (!canSellItems(session.role)) {
     return fail(
       step,
@@ -637,11 +676,102 @@ async function propose(
     currentPrice: item.price,
   };
   return ok(
-    step,
+    `Drafted a change to item ${number}`,
     {
       drafted: true,
       change: proposal,
       nothingChangedYet: "This is a draft card shown under your answer. Nothing has changed.",
+    },
+    proposal,
+  );
+}
+
+const FACT_INPUTS: Record<RunFactField, string> = {
+  lot: "lot",
+  madeOn: "made_on",
+  bestBefore: "best_before",
+};
+
+/** 1 to 100, as a whole number or its digits; anything else is refused. */
+function quantityInput(input: Record<string, unknown>): number {
+  const raw = input.quantity;
+  const text = typeof raw === "number" && Number.isSafeInteger(raw) ? String(raw) : raw;
+  const quantity = parseQuantity(typeof text === "string" ? text.trim() : null);
+  if (quantity === null) {
+    throw new BadInput(
+      `quantity must be a whole number from 1 to ${MAX_ITEMS_PER_RUN}. For more, draft more runs.`,
+    );
+  }
+  return quantity;
+}
+
+/**
+ * Draft a run of new items. Checks what the Make items page checks before a
+ * run is set up (prepareItems in products/make-actions.ts): a Manager, a
+ * product of this brand that is published, 1 to 100 items, and a lot and
+ * dates only for a product that keeps them. Sets nothing up.
+ */
+async function proposeRun(
+  session: BrandSession,
+  input: Record<string, unknown>,
+): Promise<ToolOutcome> {
+  const id = productInput(input);
+  const quantity = quantityInput(input);
+  // A refused draft reads "Checked", never "Drafted": no card follows it.
+  const step = `Checked a run of ${itemCount(quantity)}`;
+  if (!canMakeItems(session.role)) {
+    return fail(
+      step,
+      "Only a Manager can make items. Nothing was drafted. Tell the person to ask a Manager of their brand.",
+    );
+  }
+  const product = await getBrandProduct(session, id);
+  if (product === null) {
+    return fail(step, "No product of this brand has that id. Nothing was drafted.");
+  }
+  const name = clip(product.values.name || "this product", 120);
+  if (product.state !== "live" && product.state !== "live-with-changes") {
+    return fail(
+      step,
+      `${name} is not published yet, and items can only be made for a published product. Nothing was drafted.`,
+    );
+  }
+
+  const given = (field: RunFactField): unknown => input[FACT_INPUTS[field]];
+  const named = (Object.keys(FACT_INPUTS) as RunFactField[]).some((field) => {
+    const value = given(field);
+    return typeof value === "string" && value.trim() !== "";
+  });
+  let facts = null;
+  if (takesRunFacts(product.publishedCategory)) {
+    const parsed = parseRunFacts(given);
+    if (!parsed.ok) {
+      const problems = Object.entries(parsed.errors).map(
+        ([field, words]) => `${FACT_INPUTS[field as RunFactField]}: ${words}`,
+      );
+      return fail(step, `${problems.join(" ")} Nothing was drafted.`);
+    }
+    facts = parsed.facts;
+  }
+
+  const proposal: MakeProposal = {
+    kind: "make",
+    productId: product.id,
+    productName: name,
+    quantity,
+    facts,
+    factsLeftOut: facts === null && named && !takesRunFacts(product.publishedCategory),
+  };
+  return ok(
+    `Drafted a run of ${itemCount(quantity)} of ${clip(name, 40)}`,
+    {
+      drafted: true,
+      run: { product: name, quantity, ...(facts ?? {}) },
+      ...(proposal.factsLeftOut
+        ? { leftOut: "Lot and dates are kept only for cosmetics products, so they were left out." }
+        : {}),
+      nothingChangedYet:
+        "This is a draft card shown under your answer. Nothing is set up or made until a Manager presses Set up and then Start. Items cannot be un-made.",
     },
     proposal,
   );
@@ -684,6 +814,8 @@ export async function runTool(
         return await propose(session, "reprice", input);
       case "propose_take_off_sale":
         return await propose(session, "delist", input);
+      case "propose_make_items":
+        return await proposeRun(session, input);
       default:
         return fail("Tried an unknown tool", `There is no tool named ${clip(name, 60)}.`);
     }
