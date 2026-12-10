@@ -116,7 +116,7 @@ export function AppShell({
 }: {
   brand: ShellBrand;
   /** Ask TAG IT, when the server has it switched on; null hides it. */
-  assistant?: { confirm: boolean } | null;
+  assistant?: { confirm: boolean; available: boolean } | null;
   /** Extra controls on the right of the top bar (server-rendered). */
   actions?: ReactNode;
   children: ReactNode;
@@ -182,7 +182,11 @@ export function AppShell({
           </p>
           <TopSearch />
           {assistant ? (
-            <AssistantPanel manager={brand.manager} confirm={assistant.confirm} />
+            <AssistantPanel
+              manager={brand.manager}
+              confirm={assistant.confirm}
+              available={assistant.available}
+            />
           ) : null}
           {actions}
         </header>

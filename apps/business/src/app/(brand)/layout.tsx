@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { SIGN_IN_PATH } from "@/lib/access";
-import { assistantConfirmEnabled, assistantEnabled } from "@/lib/assistant/config";
+import { assistantConfirmEnabled, assistantEnabled, confirmAllowed } from "@/lib/assistant/config";
+import { confirmPreferred } from "@/lib/assistant/preference";
 import { loadBrand } from "@/lib/brand-request";
 import { brandInitials, roleWords } from "@/lib/brand-view";
 
@@ -29,7 +30,18 @@ export default async function BrandLayout({ children }: { children: ReactNode })
         roleWords: roleWords(session.role),
         manager: session.role === "admin",
       }}
-      assistant={assistantEnabled() ? { confirm: assistantConfirmEnabled() } : null}
+      assistant={
+        assistantEnabled()
+          ? {
+              available: assistantConfirmEnabled(),
+              confirm: confirmAllowed({
+                available: assistantConfirmEnabled(),
+                role: session.role,
+                preferred: await confirmPreferred(),
+              }),
+            }
+          : null
+      }
     >
       {children}
     </AppShell>

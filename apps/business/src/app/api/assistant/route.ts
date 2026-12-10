@@ -5,6 +5,8 @@ import {
   assistantEffort,
   assistantEnabled,
   assistantModel,
+  confirmAllowed,
+  confirmPreferredFrom,
 } from "@/lib/assistant/config";
 import {
   AskLimiter,
@@ -110,7 +112,11 @@ export async function POST(req: Request): Promise<Response> {
           emit,
           model: assistantModel(),
           effort: assistantEffort(),
-          confirm: assistantConfirmEnabled(),
+          confirm: confirmAllowed({
+            available: assistantConfirmEnabled(),
+            role: session.role,
+            preferred: confirmPreferredFrom(req.headers.get("cookie")),
+          }),
           signal: req.signal,
         });
         emit({ t: "done" });

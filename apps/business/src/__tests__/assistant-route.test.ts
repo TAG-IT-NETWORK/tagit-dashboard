@@ -159,11 +159,29 @@ describe("more limits", () => {
       profile: { name: "Brand", nameKnown: true, logoUrl: null },
     });
 
-  it("passes the confirm switch through", async () => {
-    vi.stubEnv("ASSISTANT_CONFIRM", "on");
-    as("switch@visora.test");
-    await events(await ask(QUESTION));
-    expect(loop.runAssistant).toHaveBeenCalledWith(expect.objectContaining({ confirm: true }));
+  it("turns Confirm on only for a Manager with both switches on", async () => {
+    const cases: Array<[string, "viewer" | "admin", string | undefined, boolean]> = [
+      ["on", "admin", "tagit_ask_confirm=on", true],
+      ["on", "admin", undefined, false],
+      ["on", "viewer", "tagit_ask_confirm=on", false],
+      ["", "admin", "tagit_ask_confirm=on", false],
+    ];
+    for (const [env, role, cookie, expected] of cases) {
+      vi.clearAllMocks();
+      vi.stubEnv("ASSISTANT_CONFIRM", env);
+      request.loadBrand.mockResolvedValue({
+        session: {
+          ...SESSION,
+          email: `switch-${env}-${role}-${cookie ?? "none"}@visora.test`,
+          role,
+        },
+        profile: { name: "Visora", nameKnown: true, logoUrl: null },
+      });
+      await events(await ask(QUESTION, cookie ? { cookie } : {}));
+      expect(loop.runAssistant, `${env} ${role} ${cookie}`).toHaveBeenCalledWith(
+        expect.objectContaining({ confirm: expected }),
+      );
+    }
   });
 
   it("runs one answer at a time per person", async () => {
