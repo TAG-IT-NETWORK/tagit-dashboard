@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -355,6 +355,12 @@ function Composer({
 }: ComposerProps) {
   const pickerRef = useRef<HTMLInputElement | null>(null);
 
+  // The box moves (middle of a new chat, then the bottom), so it mounts
+  // again; keep the cursor in it each time.
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, [inputRef]);
+
   useLayoutEffect(() => {
     const field = inputRef.current;
     if (!field) return;
@@ -652,6 +658,16 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
     if (open) inputRef.current?.focus();
   }, [open, view]);
 
+  // Full screen covers the page, so going to another page (a link on a card,
+  // the sidebar) closes it; the chat is kept for when it opens again. Docked
+  // to the side, it stays open beside the new page.
+  const pathname = usePathname();
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  useEffect(() => {
+    if (viewRef.current === "full") setOpen(false);
+  }, [pathname]);
+
   useEffect(() => {
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
@@ -663,7 +679,8 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
     setDraft("");
     setAttached(null);
     setFileProblem(null);
-    inputRef.current?.focus();
+    // After React has drawn the new chat, whichever box it shows.
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
 
   const full = view === "full";
