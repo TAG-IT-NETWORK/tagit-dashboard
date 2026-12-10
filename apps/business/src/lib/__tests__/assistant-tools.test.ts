@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { MakeProposal, SaleProposal } from "@/lib/assistant/proposal";
+
 /**
  * Ask TAG IT's tools: they read only the session's brand, the propose_ tools
  * change nothing, and a bad input or a failed read never throws.
@@ -20,6 +22,7 @@ const services = vi.hoisted(() => ({
   updateBrandProduct: vi.fn(),
   publishBrandProduct: vi.fn(),
   createBrandRun: vi.fn(),
+  startBrandRun: vi.fn(),
   addBrandTeamMember: vi.fn(),
 }));
 vi.mock("@/lib/brand-services", () => services);
@@ -36,6 +39,7 @@ const WRITES = [
   "updateBrandProduct",
   "publishBrandProduct",
   "createBrandRun",
+  "startBrandRun",
   "addBrandTeamMember",
 ] as const;
 
@@ -284,9 +288,11 @@ describe("reading a price", () => {
   it("takes thousands commas and a dollar sign, and refuses a decimal comma or a rounded number", async () => {
     const draft = (price: unknown) =>
       runTool(session("admin"), "propose_price_change", { item: "69", price });
-    expect((await draft("1,449.50")).proposal?.price).toBe("1449.50");
-    expect((await draft("$ 449")).proposal?.price).toBe("449.00");
-    expect((await draft(449.5)).proposal?.price).toBe("449.50");
+    const priceOf = async (price: unknown) =>
+      ((await draft(price)).proposal as SaleProposal | null)?.price;
+    expect(await priceOf("1,449.50")).toBe("1449.50");
+    expect(await priceOf("$ 449")).toBe("449.00");
+    expect(await priceOf(449.5)).toBe("449.50");
     for (const bad of ["449,50", "4,49", "1,4490", 449.555, "449.555"]) {
       const out = await draft(bad);
       expect(out.isError, String(bad)).toBe(true);
@@ -307,5 +313,101 @@ describe("never throws", () => {
       (await runTool(session(), "list_items", { product_id: "tpl_1", state: "stolen" })).isError,
     ).toBe(true);
     expect((await runTool(session(), "list_sales", { limit: 500 })).isError).toBe(true);
+  });
+});
+
+describe("a drafted run of new items", () => {
+  const product = (over: Record<string, unknown> = {}) => ({
+    id: "tpl_1",
+    values: { name: "Visora One", category: "Eyewear" },
+    state: "live",
+    photoUrl: null,
+    missing: [],
+    publishedCategory: "Eyewear",
+    ...over,
+  });
+  const draftRun = (input: Record<string, unknown>, role: Role = "admin") =>
+    runTool(session(role), "propose_make_items", { product_id: "tpl_1", quantity: 40, ...input });
+
+  it("drafts a run for a published product of this brand and sets nothing up", async () => {
+    services.getBrandProduct.mockResolvedValue(product());
+    const out = await draftRun({});
+    expect(out.isError).toBe(false);
+    expect(out.proposal).toEqual({
+      kind: "make",
+      productId: "tpl_1",
+      productName: "Visora One",
+      quantity: 40,
+      facts: null,
+      factsLeftOut: false,
+    } satisfies MakeProposal);
+    expect(out.step).toBe("Drafted a run of 40 items of Visora One");
+    expect(out.content).toContain("Items cannot be un-made");
+    expect(services.getBrandProduct).toHaveBeenCalledWith(
+      expect.objectContaining({ brandId: "visora" }),
+      "tpl_1",
+    );
+    expect(await draftRun({ quantity: "1" })).toMatchObject({ proposal: { quantity: 1 } });
+    expect(await draftRun({ quantity: 100 })).toMatchObject({ proposal: { quantity: 100 } });
+    for (const write of WRITES) expect(services[write], write).not.toHaveBeenCalled();
+  });
+
+  it("refuses anyone but a Manager, before reading anything", async () => {
+    for (const role of ["viewer", "operator"] as const) {
+      const out = await draftRun({}, role);
+      expect(out.isError, role).toBe(true);
+      expect(out.proposal).toBeNull();
+      expect(out.content).toContain("Only a Manager");
+    }
+    expect(services.getBrandProduct).not.toHaveBeenCalled();
+  });
+
+  it("refuses a quantity outside 1 to 100, or not a whole number", async () => {
+    services.getBrandProduct.mockResolvedValue(product());
+    for (const quantity of [0, 101, 1.5, -3, "40 items", "1e2", "", null]) {
+      const out = await draftRun({ quantity });
+      expect(out.isError, String(quantity)).toBe(true);
+      expect(out.proposal).toBeNull();
+    }
+  });
+
+  it("refuses a product of another brand, or one that is not published", async () => {
+    services.getBrandProduct.mockResolvedValue(null);
+    expect(await draftRun({ product_id: "tpl_other" })).toMatchObject({
+      isError: true,
+      proposal: null,
+    });
+    for (const state of ["draft", "archived"]) {
+      services.getBrandProduct.mockResolvedValue(product({ state }));
+      const out = await draftRun({});
+      expect(out.isError, state).toBe(true);
+      expect(out.content).toContain("not published");
+    }
+    services.getBrandProduct.mockResolvedValue(product({ state: "live-with-changes" }));
+    expect((await draftRun({})).isError).toBe(false);
+  });
+
+  it("keeps a lot and dates only for a cosmetics product, checked like the Make page", async () => {
+    services.getBrandProduct.mockResolvedValue(product({ publishedCategory: "Cosmetics" }));
+    const kept = await draftRun({ lot: "VO-12", made_on: "2026-12-08", best_before: "2028-12-08" });
+    expect(kept.proposal).toMatchObject({
+      facts: { lot: "VO-12", madeOn: "2026-12-08", bestBefore: "2028-12-08" },
+      factsLeftOut: false,
+    });
+    for (const bad of [
+      { made_on: "2026-02-30" },
+      { lot: "a\u202Eb" },
+      { made_on: "2026-12-08", best_before: "2026-12-01" },
+    ]) {
+      const out = await draftRun(bad);
+      expect(out.isError, JSON.stringify(bad)).toBe(true);
+      expect(out.proposal).toBeNull();
+    }
+
+    services.getBrandProduct.mockResolvedValue(product());
+    const left = await draftRun({ lot: "VO-12", made_on: "2026-12-08" });
+    expect(left.proposal).toMatchObject({ facts: null, factsLeftOut: true });
+    expect(left.content).toContain("left out");
+    expect((await draftRun({})).proposal).toMatchObject({ factsLeftOut: false });
   });
 });

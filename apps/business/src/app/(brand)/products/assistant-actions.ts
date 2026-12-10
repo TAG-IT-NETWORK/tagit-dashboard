@@ -4,9 +4,19 @@ import { revalidatePath } from "next/cache";
 
 import { assistantConfirmEnabled } from "@/lib/assistant/config";
 import { confirmPreferred } from "@/lib/assistant/preference";
-import { doneWords } from "@/lib/assistant/proposal";
+import { doneWords, itemCount } from "@/lib/assistant/proposal";
+import {
+  canMakeItems,
+  parseQuantity,
+  parseRunFacts,
+  parseRunId,
+  startProblem,
+  takesRunFacts,
+  type RunFactField,
+} from "@/lib/brand-make-items";
 import { parseProductId } from "@/lib/brand-product-form";
 import { loadBrand } from "@/lib/brand-request";
+import type { BrandSession } from "@/lib/brand-session";
 import {
   canSellItems,
   parseItemNumber,
@@ -14,7 +24,13 @@ import {
   parseSalePrice,
   saleProblem,
 } from "@/lib/brand-selling";
-import { getBrandProduct, setBrandItemSale } from "@/lib/brand-services";
+import {
+  createBrandRun,
+  getBrandProduct,
+  getBrandRun,
+  setBrandItemSale,
+  startBrandRun,
+} from "@/lib/brand-services";
 
 /**
  * Confirm a change Ask TAG IT drafted (put on sale, new price, off sale).
@@ -72,4 +88,122 @@ export async function confirmSaleProposal(raw: unknown): Promise<ConfirmResult> 
   revalidatePath(`/products/${product.id}`);
   revalidatePath(`/products/${product.id}/items`);
   return { ok: true, message: doneWords(intent, item, price) };
+}
+
+// ── A run of new items (signed off 2026-12-10, SEC-RESET-002) ───────────────
+
+export interface SetUpResult extends ConfirmResult {
+  /** The run that was set up; nothing is made until it is started. */
+  runId?: string;
+}
+
+const MAKERS_ONLY = "Only a Manager of your brand can make items.";
+const MAKE_SWITCHED_OFF =
+  "Confirm from the chat is off for you. Turn it on in Settings, or make these items on the product's Make items page.";
+const MAKE_CONFIRM_OFF =
+  "Confirming from Ask TAG IT is not switched on. Make these items on the product's Make items page.";
+const NOTHING_MADE = "Nothing was made.";
+
+/** The same gates as every press: the session, TAG IT's switch, a Manager, their own switch. */
+async function makeGate(): Promise<{ problem: string } | { session: BrandSession }> {
+  const brand = await loadBrand();
+  if (brand === null) return { problem: "Your session ended. Sign in again." };
+  if (!assistantConfirmEnabled()) return { problem: MAKE_CONFIRM_OFF };
+  if (!canMakeItems(brand.session.role)) return { problem: MAKERS_ONLY };
+  if (!(await confirmPreferred())) return { problem: MAKE_SWITCHED_OFF };
+  return { session: brand.session };
+}
+
+/**
+ * Press 1: set up a run Ask TAG IT drafted. NOTHING is made: this is the
+ * Make items page's first step (prepareItems in ./make-actions.ts), with the
+ * same checks: a Manager, a product loaded under the brand and published,
+ * 1 to 100 items, and a lot and dates only for a product that keeps them
+ * (anything else the browser sent is ignored, not passed on).
+ */
+export async function setUpMakeProposal(raw: unknown): Promise<SetUpResult> {
+  const gate = await makeGate();
+  if ("problem" in gate) return { ok: false, message: gate.problem };
+  const { session } = gate;
+
+  if (typeof raw !== "object" || raw === null) return { ok: false, message: STALE };
+  const draft = raw as Record<string, unknown>;
+  const productId = parseProductId(draft.productId);
+  const quantity =
+    typeof draft.quantity === "number" && Number.isSafeInteger(draft.quantity)
+      ? parseQuantity(String(draft.quantity))
+      : null;
+  if (productId === null || quantity === null) return { ok: false, message: STALE };
+
+  const product = await getBrandProduct(session, productId);
+  if (product === null) return { ok: false, message: "This product could not be found." };
+  if (product.state !== "live" && product.state !== "live-with-changes") {
+    return {
+      ok: false,
+      message: `This product has to be published before items can be made. ${NOTHING_MADE}`,
+    };
+  }
+
+  let facts = null;
+  if (takesRunFacts(product.publishedCategory)) {
+    const sent =
+      typeof draft.facts === "object" && draft.facts !== null
+        ? (draft.facts as Record<string, unknown>)
+        : {};
+    const parsed = parseRunFacts((field: RunFactField) => sent[field]);
+    if (!parsed.ok) return { ok: false, message: STALE };
+    facts = parsed.facts;
+  }
+
+  const runId = await createBrandRun(session, product.id, quantity, facts);
+  if (runId === null) {
+    return {
+      ok: false,
+      message: `That could not be set up just now. ${NOTHING_MADE} Try again in a moment.`,
+    };
+  }
+  revalidatePath(`/products/${product.id}`);
+  return {
+    ok: true,
+    runId,
+    message: `A run of ${itemCount(quantity)} is set up. Nothing is made until you start it.`,
+  };
+}
+
+/**
+ * Press 2: start a run that press 1 set up. Its items are made, and that
+ * cannot be undone. The Make items page's second step (startItems): the run
+ * must be filed under this product, which is this brand's, and only a run
+ * that is waiting (or failed) is started, so a second press makes nothing
+ * more; tagit-services also claims the run before making anything.
+ */
+export async function startMadeRun(raw: unknown): Promise<ConfirmResult> {
+  const gate = await makeGate();
+  if ("problem" in gate) return { ok: false, message: gate.problem };
+  const { session } = gate;
+
+  if (typeof raw !== "object" || raw === null) return { ok: false, message: STALE };
+  const draft = raw as Record<string, unknown>;
+  const productId = parseProductId(draft.productId);
+  const runId = parseRunId(draft.runId);
+  if (productId === null || runId === null) return { ok: false, message: STALE };
+
+  const product = await getBrandProduct(session, productId);
+  const run = product !== null ? await getBrandRun(session, product.id, runId) : null;
+  if (product === null || run === null) {
+    return { ok: false, message: "This run could not be found." };
+  }
+  if (run.state === "waiting" || run.state === "failed") {
+    const result = await startBrandRun(session, run.id);
+    if (result.kind !== "started") return { ok: false, message: startProblem(result, run.size) };
+  }
+  revalidatePath(`/products/${product.id}`);
+  revalidatePath(`/products/${product.id}/make/${run.id}`);
+  return {
+    ok: true,
+    message:
+      run.state === "made"
+        ? `These ${itemCount(run.size)} are already made.`
+        : `Making ${itemCount(run.size)} now. It can take a few minutes.`,
+  };
 }

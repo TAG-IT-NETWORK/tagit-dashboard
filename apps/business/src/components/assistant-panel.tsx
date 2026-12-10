@@ -18,7 +18,11 @@ import {
   X,
 } from "lucide-react";
 
-import { confirmSaleProposal } from "@/app/(brand)/products/assistant-actions";
+import {
+  confirmSaleProposal,
+  setUpMakeProposal,
+  startMadeRun,
+} from "@/app/(brand)/products/assistant-actions";
 import { conversationToSend } from "@/lib/assistant/history";
 import {
   cleanFileText,
@@ -27,7 +31,15 @@ import {
   MAX_FILE_LINES,
   type ChatFile,
 } from "@/lib/assistant/limits";
-import { dollars, type SaleProposal } from "@/lib/assistant/proposal";
+import {
+  dollars,
+  isMakeProposal,
+  itemCount,
+  type MakeProposal,
+  type Proposal,
+  type SaleProposal,
+} from "@/lib/assistant/proposal";
+import { factDayWords } from "@/lib/brand-make-items";
 
 /**
  * Ask TAG IT, the chat (Claude). The answers come from /api/assistant, which
@@ -70,7 +82,7 @@ interface Turn {
   file?: ChatFile;
   answer: string;
   steps: string[];
-  proposals: SaleProposal[];
+  proposals: Proposal[];
   status: Status;
   problem: string | null;
 }
@@ -213,6 +225,169 @@ function ProposalCard({ proposal, access }: { proposal: SaleProposal; access: Ac
   );
 }
 
+const primaryButton =
+  "inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-60";
+const quietButton =
+  "inline-flex h-8 items-center rounded-lg border bg-white px-3 text-sm font-medium hover:bg-muted";
+
+/**
+ * A drafted run of new items. Items cannot be un-made, so it takes two
+ * presses, each checked on the server like the Make items page: Set up the
+ * run (nothing is made), then Start making.
+ */
+function MakeCard({ proposal, access }: { proposal: MakeProposal; access: Access }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [runId, setRunId] = useState<string | null>(null);
+  const [started, setStarted] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
+
+  const count = itemCount(proposal.quantity);
+  const product = encodeURIComponent(proposal.productId);
+  const runPage = runId ? `/products/${product}/make/${encodeURIComponent(runId)}` : null;
+  const failed = { ok: false, message: "That could not be done just now. Nothing was made." };
+
+  const setUp = () =>
+    start(async () => {
+      const answer = await setUpMakeProposal(proposal).catch(() => failed);
+      if (answer.ok && "runId" in answer && typeof answer.runId === "string") {
+        setRunId(answer.runId);
+        setNote(answer.message);
+        setProblem(null);
+      } else {
+        setProblem(answer.message);
+      }
+    });
+  const go = () =>
+    start(async () => {
+      const answer = await startMadeRun({ productId: proposal.productId, runId }).catch(
+        () => failed,
+      );
+      if (answer.ok) {
+        setStarted(true);
+        setNote(answer.message);
+        setProblem(null);
+        router.refresh();
+      } else {
+        setProblem(answer.message);
+      }
+    });
+
+  const facts = proposal.facts;
+  return (
+    <div className="rounded-xl border border-brand/30 bg-brand-soft p-3">
+      <p className="text-xs font-medium uppercase tracking-wide text-brand">
+        {started ? "Run started" : runId ? "Run set up" : "Draft run"}
+      </p>
+      <p className="mt-1 text-sm font-semibold">Make new items</p>
+      <dl className="mt-2 space-y-1 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">Product</dt>
+          <dd className="truncate text-right">{proposal.productName}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="text-muted-foreground">Items</dt>
+          <dd className="text-lg font-semibold">{proposal.quantity}</dd>
+        </div>
+        {facts?.lot ? (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Lot</dt>
+            <dd className="truncate text-right">{facts.lot}</dd>
+          </div>
+        ) : null}
+        {facts?.madeOn ? (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Made on</dt>
+            <dd>{factDayWords(facts.madeOn)}</dd>
+          </div>
+        ) : null}
+        {facts?.bestBefore ? (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Best before</dt>
+            <dd>{factDayWords(facts.bestBefore)}</dd>
+          </div>
+        ) : null}
+      </dl>
+      {proposal.factsLeftOut ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Lot and dates are kept only for cosmetics products, so they are left out.
+        </p>
+      ) : null}
+      <p className="mt-2 text-xs text-muted-foreground">
+        Each item gets its own tag and page. Items cannot be un-made.
+      </p>
+      {note ? (
+        <p role="status" className="mt-3 flex items-start gap-2 text-sm text-emerald-700">
+          <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+          {note}
+        </p>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          {problem}
+        </p>
+      ) : null}
+
+      {access.manager && access.confirm ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {runId === null ? (
+            <>
+              <button type="button" disabled={pending} onClick={setUp} className={primaryButton}>
+                {pending ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null}
+                Set up the run
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => setDismissed(true)}
+                className={quietButton}
+              >
+                Not now
+              </button>
+            </>
+          ) : !started ? (
+            <button type="button" disabled={pending} onClick={go} className={primaryButton}>
+              {pending ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null}
+              Start making {count}
+            </button>
+          ) : null}
+          {runPage ? (
+            <Link href={runPage} className="text-sm font-medium text-brand hover:underline">
+              {started ? "Follow it on the run page" : "Open the run"}
+            </Link>
+          ) : null}
+        </div>
+      ) : access.manager ? (
+        <div className="mt-3 space-y-2">
+          <Link href={`/products/${product}/make`} className={primaryButton}>
+            Open Make items
+          </Link>
+          <p className="text-xs text-muted-foreground">
+            Make these items there. Nothing has been made.
+            {access.available ? (
+              <>
+                {" "}
+                To set them up from the chat instead, turn it on in{" "}
+                <Link href="/settings" className="font-medium text-brand hover:underline">
+                  Settings
+                </Link>
+                .
+              </>
+            ) : null}
+          </p>
+        </div>
+      ) : (
+        <p className="mt-3 text-xs text-muted-foreground">
+          A Manager of your brand can make these items.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** An attached file, as a small card: on a question, or in the composer. */
 function FileChip({
   file,
@@ -291,9 +466,13 @@ function TurnView({ turn, access, wide }: { turn: Turn; access: Access; wide: bo
               {turn.steps.length > 0 ? "Putting it together…" : "Looking at your data…"}
             </p>
           ) : null}
-          {turn.proposals.map((proposal, i) => (
-            <ProposalCard key={i} proposal={proposal} access={access} />
-          ))}
+          {turn.proposals.map((proposal, i) =>
+            isMakeProposal(proposal) ? (
+              <MakeCard key={i} proposal={proposal} access={access} />
+            ) : (
+              <ProposalCard key={i} proposal={proposal} access={access} />
+            ),
+          )}
           {turn.status === "stopped" ? (
             <p className="text-xs text-muted-foreground">Stopped.</p>
           ) : null}
@@ -595,7 +774,7 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
               const step = event.v;
               update(id, (t) => ({ ...t, steps: [...t.steps, step] }));
             } else if (event.t === "proposal" && typeof event.v === "object" && event.v !== null) {
-              const proposal = event.v as SaleProposal;
+              const proposal = event.v as Proposal;
               update(id, (t) => ({ ...t, proposals: [...t.proposals, proposal] }));
             } else if (event.t === "error" && typeof event.v === "string") {
               const problem = event.v;

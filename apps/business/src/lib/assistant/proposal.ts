@@ -1,3 +1,4 @@
+import type { RunFacts } from "@/lib/brand-make-items";
 import type { SaleIntent } from "@/lib/brand-selling";
 
 /**
@@ -19,6 +20,35 @@ export interface SaleProposal {
   price: string | null;
   /** The price it is on sale at now, like "$499.00", when it is on sale. */
   currentPrice: string | null;
+}
+
+/**
+ * A run of new items Ask TAG IT has drafted. Making items cannot be undone,
+ * so a Manager presses twice: once to set the run up (nothing is made), once
+ * to start it. Both presses are checked on the server like the Make items
+ * page (app/(brand)/products/assistant-actions.ts).
+ */
+export interface MakeProposal {
+  kind: "make";
+  productId: string;
+  productName: string;
+  /** 1 to 100. */
+  quantity: number;
+  /** Lot and dates, only for a product that keeps them (cosmetics). */
+  facts: RunFacts | null;
+  /** The request named a lot or dates this product does not keep. */
+  factsLeftOut: boolean;
+}
+
+export type Proposal = SaleProposal | MakeProposal;
+
+export function isMakeProposal(proposal: Proposal): proposal is MakeProposal {
+  return "kind" in proposal && proposal.kind === "make";
+}
+
+/** "40 items" / "1 item". */
+export function itemCount(quantity: number): string {
+  return `${quantity} ${quantity === 1 ? "item" : "items"}`;
 }
 
 /** "$1,234.50" from "1234.50". */
