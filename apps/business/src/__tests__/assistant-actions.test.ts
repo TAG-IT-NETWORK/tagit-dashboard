@@ -282,7 +282,11 @@ describe("a drafted run of new items: press 1 sets it up, press 2 starts it", ()
 
   it("passes a lot and dates only for a product that keeps them, checked again", async () => {
     const facts = { lot: "L-12", madeOn: "2026-12-08", bestBefore: "2028-12-08" };
-    await setUpMakeProposal(run({ facts }));
+    // The card shows a lot and dates this product does not keep (its category
+    // changed after the draft): refused, not set up without them.
+    expect(await setUpMakeProposal(run({ facts }))).toMatchObject({ ok: false });
+    expect(services.createBrandRun).not.toHaveBeenCalled();
+    await setUpMakeProposal(run({ facts: { lot: "  " } }));
     expect(services.createBrandRun).toHaveBeenLastCalledWith(expect.anything(), "tpl_1", 40, null);
 
     services.getBrandProduct.mockResolvedValue(product({ publishedCategory: "Cosmetics" }));
@@ -303,6 +307,20 @@ describe("a drafted run of new items: press 1 sets it up, press 2 starts it", ()
     services.getBrandRun.mockResolvedValue(madeRun({ state: "failed" }));
     await startMadeRun({ productId: "tpl_1", runId: "bat_01ABC" });
     expect(services.startBrandRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("says where to start a run that is set up when the switch went off in between", async () => {
+    preference.confirmPreferred.mockResolvedValue(false);
+    const result = await startMadeRun({ productId: "tpl_1", runId: "bat_01ABC" });
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("already set up and waiting");
+    vi.stubEnv("ASSISTANT_CONFIRM", "");
+    preference.confirmPreferred.mockResolvedValue(true);
+    expect((await startMadeRun({ productId: "tpl_1", runId: "bat_01ABC" })).message).toContain(
+      "already set up and waiting",
+    );
+    expect((await setUpMakeProposal(run())).message).not.toContain("already set up");
+    expect(services.startBrandRun).not.toHaveBeenCalled();
   });
 
   it("says plainly when the run cannot start, and that nothing was made", async () => {

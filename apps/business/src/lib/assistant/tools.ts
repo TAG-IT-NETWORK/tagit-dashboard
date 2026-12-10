@@ -641,7 +641,8 @@ async function propose(
 ): Promise<ToolOutcome> {
   const number = itemInput(input);
   const price = intent === "delist" ? null : priceInput(input);
-  const step = `Drafted a change to item ${number}`;
+  // A refused draft reads "Checked", never "Drafted": no card follows it.
+  const step = `Checked item ${number}`;
   if (!canSellItems(session.role)) {
     return fail(
       step,
@@ -675,7 +676,7 @@ async function propose(
     currentPrice: item.price,
   };
   return ok(
-    step,
+    `Drafted a change to item ${number}`,
     {
       drafted: true,
       change: proposal,
@@ -716,7 +717,8 @@ async function proposeRun(
 ): Promise<ToolOutcome> {
   const id = productInput(input);
   const quantity = quantityInput(input);
-  const step = `Drafted a run of ${itemCount(quantity)}`;
+  // A refused draft reads "Checked", never "Drafted": no card follows it.
+  const step = `Checked a run of ${itemCount(quantity)}`;
   if (!canMakeItems(session.role)) {
     return fail(
       step,

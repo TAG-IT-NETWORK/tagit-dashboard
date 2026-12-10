@@ -46,6 +46,50 @@ export function isMakeProposal(proposal: Proposal): proposal is MakeProposal {
   return "kind" in proposal && proposal.kind === "make";
 }
 
+const SALE_INTENTS = new Set(["list", "reprice", "delist"]);
+const isText = (v: unknown, max: number): v is string =>
+  typeof v === "string" && v.length > 0 && v.length <= max;
+const isOptionalText = (v: unknown, max: number) => v === undefined || isText(v, max);
+
+/**
+ * A draft from the answer stream, or null when it is not one of ours. The
+ * stream comes from our own server, but a card is drawn only from a shape we
+ * know, so a broken draft is dropped instead of breaking the chat.
+ */
+export function readProposal(value: unknown): Proposal | null {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Record<string, unknown>;
+  if (v.kind === "make") {
+    const facts = v.facts;
+    const factsOk =
+      facts === null ||
+      (typeof facts === "object" &&
+        facts !== null &&
+        isOptionalText((facts as Record<string, unknown>).lot, 60) &&
+        isOptionalText((facts as Record<string, unknown>).madeOn, 10) &&
+        isOptionalText((facts as Record<string, unknown>).bestBefore, 10));
+    const ok =
+      isText(v.productId, 100) &&
+      isText(v.productName, 200) &&
+      typeof v.quantity === "number" &&
+      Number.isInteger(v.quantity) &&
+      v.quantity >= 1 &&
+      v.quantity <= 100 &&
+      factsOk &&
+      typeof v.factsLeftOut === "boolean";
+    return ok ? (value as MakeProposal) : null;
+  }
+  const ok =
+    typeof v.intent === "string" &&
+    SALE_INTENTS.has(v.intent) &&
+    isText(v.item, 20) &&
+    isText(v.productId, 100) &&
+    isText(v.productName, 200) &&
+    (v.price === null || isText(v.price, 20)) &&
+    (v.currentPrice === null || isText(v.currentPrice, 30));
+  return ok ? (value as SaleProposal) : null;
+}
+
 /** "40 items" / "1 item". */
 export function itemCount(quantity: number): string {
   return `${quantity} ${quantity === 1 ? "item" : "items"}`;

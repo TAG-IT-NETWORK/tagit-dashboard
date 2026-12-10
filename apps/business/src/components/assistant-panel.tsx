@@ -35,6 +35,7 @@ import {
   dollars,
   isMakeProposal,
   itemCount,
+  readProposal,
   type MakeProposal,
   type Proposal,
   type SaleProposal,
@@ -235,44 +236,72 @@ const quietButton =
  * presses, each checked on the server like the Make items page: Set up the
  * run (nothing is made), then Start making.
  */
-function MakeCard({ proposal, access }: { proposal: MakeProposal; access: Access }) {
+/**
+ * Where one drafted run stands. Kept by the chat, not by the card: the card
+ * is drawn again whenever the chat opens, and a used draft must never come
+ * back looking unpressed.
+ */
+export interface RunProgress {
+  runId: string | null;
+  started: boolean;
+  note: string | null;
+  problem: string | null;
+  dismissed: boolean;
+}
+
+const NO_PROGRESS: RunProgress = {
+  runId: null,
+  started: false,
+  note: null,
+  problem: null,
+  dismissed: false,
+};
+
+function MakeCard({
+  proposal,
+  access,
+  progress,
+  onProgress,
+}: {
+  proposal: MakeProposal;
+  access: Access;
+  progress: RunProgress;
+  onProgress: (change: Partial<RunProgress>) => void;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [runId, setRunId] = useState<string | null>(null);
-  const [started, setStarted] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  const { runId, started, note, problem, dismissed } = progress;
   if (dismissed) return null;
 
   const count = itemCount(proposal.quantity);
   const product = encodeURIComponent(proposal.productId);
   const runPage = runId ? `/products/${product}/make/${encodeURIComponent(runId)}` : null;
-  const failed = { ok: false, message: "That could not be done just now. Nothing was made." };
 
   const setUp = () =>
     start(async () => {
-      const answer = await setUpMakeProposal(proposal).catch(() => failed);
+      const answer = await setUpMakeProposal(proposal).catch(() => ({
+        ok: false,
+        message: "That could not be done just now. Nothing was made.",
+      }));
       if (answer.ok && "runId" in answer && typeof answer.runId === "string") {
-        setRunId(answer.runId);
-        setNote(answer.message);
-        setProblem(null);
+        onProgress({ runId: answer.runId, note: answer.message, problem: null });
       } else {
-        setProblem(answer.message);
+        onProgress({ problem: answer.message });
       }
     });
   const go = () =>
     start(async () => {
-      const answer = await startMadeRun({ productId: proposal.productId, runId }).catch(
-        () => failed,
-      );
+      // If the answer is lost, the run may have started anyway: never say
+      // that nothing was made; point to the run page, which knows.
+      const answer = await startMadeRun({ productId: proposal.productId, runId }).catch(() => ({
+        ok: false,
+        message: "We could not confirm that it started. Check the run page before pressing again.",
+      }));
       if (answer.ok) {
-        setStarted(true);
-        setNote(answer.message);
-        setProblem(null);
+        onProgress({ started: true, note: answer.message, problem: null });
         router.refresh();
       } else {
-        setProblem(answer.message);
+        onProgress({ problem: answer.message });
       }
     });
 
@@ -342,7 +371,7 @@ function MakeCard({ proposal, access }: { proposal: MakeProposal; access: Access
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => setDismissed(true)}
+                onClick={() => onProgress({ dismissed: true })}
                 className={quietButton}
               >
                 Not now
@@ -433,7 +462,19 @@ function kindOf(name: string): string {
   return lower.endsWith(".csv") ? "CSV" : lower.endsWith(".tsv") ? "TSV" : "Text";
 }
 
-function TurnView({ turn, access, wide }: { turn: Turn; access: Access; wide: boolean }) {
+function TurnView({
+  turn,
+  access,
+  wide,
+  runs,
+  onRun,
+}: {
+  turn: Turn;
+  access: Access;
+  wide: boolean;
+  runs: Record<string, RunProgress>;
+  onRun: (key: string, change: Partial<RunProgress>) => void;
+}) {
   return (
     <li className="space-y-3">
       <div className="ml-auto flex w-fit max-w-[85%] flex-col items-end gap-2">
@@ -468,7 +509,13 @@ function TurnView({ turn, access, wide }: { turn: Turn; access: Access; wide: bo
           ) : null}
           {turn.proposals.map((proposal, i) =>
             isMakeProposal(proposal) ? (
-              <MakeCard key={i} proposal={proposal} access={access} />
+              <MakeCard
+                key={i}
+                proposal={proposal}
+                access={access}
+                progress={runs[`${turn.id}:${i}`] ?? NO_PROGRESS}
+                onProgress={(change) => onRun(`${turn.id}:${i}`, change)}
+              />
             ) : (
               <ProposalCard key={i} proposal={proposal} access={access} />
             ),
@@ -654,6 +701,11 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("full");
   const [turns, setTurns] = useState<Turn[]>([]);
+  // Where each drafted run stands, by "turn:card", for as long as the chat lasts.
+  const [runs, setRuns] = useState<Record<string, RunProgress>>({});
+  const onRun = useCallback((key: string, change: Partial<RunProgress>) => {
+    setRuns((all) => ({ ...all, [key]: { ...(all[key] ?? NO_PROGRESS), ...change } }));
+  }, []);
   const [draft, setDraft] = useState("");
   const [attached, setAttached] = useState<ChatFile | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
@@ -773,9 +825,11 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
             } else if (event.t === "step" && typeof event.v === "string") {
               const step = event.v;
               update(id, (t) => ({ ...t, steps: [...t.steps, step] }));
-            } else if (event.t === "proposal" && typeof event.v === "object" && event.v !== null) {
-              const proposal = event.v as Proposal;
-              update(id, (t) => ({ ...t, proposals: [...t.proposals, proposal] }));
+            } else if (event.t === "proposal") {
+              const proposal = readProposal(event.v);
+              if (proposal !== null) {
+                update(id, (t) => ({ ...t, proposals: [...t.proposals, proposal] }));
+              }
             } else if (event.t === "error" && typeof event.v === "string") {
               const problem = event.v;
               ended = true;
@@ -855,6 +909,7 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
   const newChat = () => {
     abortRef.current?.abort();
     setTurns([]);
+    setRuns({});
     setDraft("");
     setAttached(null);
     setFileProblem(null);
@@ -1006,7 +1061,14 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
               ) : (
                 <ul className="space-y-8">
                   {turns.map((turn) => (
-                    <TurnView key={turn.id} turn={turn} access={access} wide={full} />
+                    <TurnView
+                      key={turn.id}
+                      turn={turn}
+                      access={access}
+                      wide={full}
+                      runs={runs}
+                      onRun={onRun}
+                    />
                   ))}
                 </ul>
               )}

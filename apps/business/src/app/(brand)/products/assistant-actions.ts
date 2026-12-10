@@ -104,14 +104,36 @@ const MAKE_CONFIRM_OFF =
   "Confirming from Ask TAG IT is not switched on. Make these items on the product's Make items page.";
 const NOTHING_MADE = "Nothing was made.";
 
-/** The same gates as every press: the session, TAG IT's switch, a Manager, their own switch. */
-async function makeGate(): Promise<{ problem: string } | { session: BrandSession }> {
+const START_ELSEWHERE =
+  "The run is already set up and waiting: start it on the product's Make items page, under its runs. Nothing was made.";
+
+/**
+ * The same gates as every press: the session, TAG IT's switch, a Manager,
+ * their own switch. On press 2 a run is already set up, so the words for
+ * a switch turned off in between say where to start it instead.
+ */
+async function makeGate(
+  press: "set-up" | "start",
+): Promise<{ problem: string } | { session: BrandSession }> {
   const brand = await loadBrand();
   if (brand === null) return { problem: "Your session ended. Sign in again." };
-  if (!assistantConfirmEnabled()) return { problem: MAKE_CONFIRM_OFF };
+  if (!assistantConfirmEnabled()) {
+    return { problem: press === "start" ? START_ELSEWHERE : MAKE_CONFIRM_OFF };
+  }
   if (!canMakeItems(brand.session.role)) return { problem: MAKERS_ONLY };
-  if (!(await confirmPreferred())) return { problem: MAKE_SWITCHED_OFF };
+  if (!(await confirmPreferred())) {
+    return { problem: press === "start" ? START_ELSEWHERE : MAKE_SWITCHED_OFF };
+  }
   return { session: brand.session };
+}
+
+/** Whether the draft carried a lot or a date at all. */
+function namesFacts(facts: unknown): boolean {
+  if (typeof facts !== "object" || facts === null) return false;
+  const sent = facts as Record<string, unknown>;
+  return (["lot", "madeOn", "bestBefore"] as const).some(
+    (field) => typeof sent[field] === "string" && (sent[field] as string).trim() !== "",
+  );
 }
 
 /**
@@ -122,7 +144,7 @@ async function makeGate(): Promise<{ problem: string } | { session: BrandSession
  * (anything else the browser sent is ignored, not passed on).
  */
 export async function setUpMakeProposal(raw: unknown): Promise<SetUpResult> {
-  const gate = await makeGate();
+  const gate = await makeGate("set-up");
   if ("problem" in gate) return { ok: false, message: gate.problem };
   const { session } = gate;
 
@@ -153,6 +175,10 @@ export async function setUpMakeProposal(raw: unknown): Promise<SetUpResult> {
     const parsed = parseRunFacts((field: RunFactField) => sent[field]);
     if (!parsed.ok) return { ok: false, message: STALE };
     facts = parsed.facts;
+  } else if (namesFacts(draft.facts)) {
+    // The card shows a lot or dates this product no longer keeps: setting the
+    // run up without them would not be what the Manager read.
+    return { ok: false, message: STALE };
   }
 
   const runId = await createBrandRun(session, product.id, quantity, facts);
@@ -178,7 +204,7 @@ export async function setUpMakeProposal(raw: unknown): Promise<SetUpResult> {
  * more; tagit-services also claims the run before making anything.
  */
 export async function startMadeRun(raw: unknown): Promise<ConfirmResult> {
-  const gate = await makeGate();
+  const gate = await makeGate("start");
   if ("problem" in gate) return { ok: false, message: gate.problem };
   const { session } = gate;
 

@@ -358,7 +358,14 @@ describe("a drafted run of new items", () => {
       expect(out.isError, role).toBe(true);
       expect(out.proposal).toBeNull();
       expect(out.content).toContain("Only a Manager");
+      // No card follows, so the step never says "Drafted".
+      expect(out.step).toBe("Checked a run of 40 items");
     }
+    const sale = await runTool(session("viewer"), "propose_price_change", {
+      item: "69",
+      price: "449",
+    });
+    expect(sale.step).toBe("Checked item 69");
     expect(services.getBrandProduct).not.toHaveBeenCalled();
   });
 
@@ -409,5 +416,46 @@ describe("a drafted run of new items", () => {
     expect(left.proposal).toMatchObject({ facts: null, factsLeftOut: true });
     expect(left.content).toContain("left out");
     expect((await draftRun({})).proposal).toMatchObject({ factsLeftOut: false });
+  });
+});
+
+describe("reading a draft in the browser", () => {
+  it("keeps the drafts it knows and drops anything else", async () => {
+    const { readProposal } = await import("@/lib/assistant/proposal");
+    const make = {
+      kind: "make",
+      productId: "tpl_1",
+      productName: "Visora One",
+      quantity: 40,
+      facts: null,
+      factsLeftOut: false,
+    };
+    const sale = {
+      intent: "reprice",
+      item: "69",
+      productId: "tpl_1",
+      productName: "Visora One",
+      price: "449.00",
+      currentPrice: "$499.00",
+    };
+    expect(readProposal(make)).toEqual(make);
+    expect(readProposal({ ...make, facts: { lot: "L-1", madeOn: "2026-12-08" } })).not.toBeNull();
+    expect(readProposal(sale)).toEqual(sale);
+    expect(readProposal({ ...sale, intent: "delist", price: null })).not.toBeNull();
+    for (const bad of [
+      null,
+      "x",
+      { ...make, quantity: 0 },
+      { ...make, quantity: 101 },
+      { ...make, quantity: "40" },
+      { ...make, productName: "" },
+      { ...make, facts: { madeOn: 20261208 } },
+      { ...make, factsLeftOut: "no" },
+      { ...sale, intent: "mint" },
+      { ...sale, item: 69 },
+      { ...sale, price: 449 },
+    ]) {
+      expect(readProposal(bad), JSON.stringify(bad)).toBeNull();
+    }
   });
 });
