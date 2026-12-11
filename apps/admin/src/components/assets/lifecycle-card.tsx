@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ExternalLink,
   Flag,
@@ -425,12 +426,18 @@ export function LifecycleCard({
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               Resolve casts the relayer&apos;s approval and finishes once the quorum is met. The
-              second approval comes from another RESOLVER wallet on the{" "}
-              <Link href={`/resolve/${tokenId}`} className="underline">
-                resolve page
-              </Link>
-              .
+              second approval comes from another RESOLVER wallet on the resolve page.
             </p>
+            {/* ADMIN-UX-1: a button, not a text link. It only opens the
+                resolve page; that page asks the wallet to confirm, as before. */}
+            {!status.quorumReached && (
+              <Button asChild size="sm" className="mt-2" data-second-approval>
+                <Link href={`/resolve/${tokenId}`}>
+                  Open the resolve page for the second approval
+                  <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
           </div>
         )}
 

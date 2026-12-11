@@ -48,6 +48,7 @@ import {
   Wand2,
 } from "lucide-react";
 
+import { NextStep } from "@/components/next-step";
 import { useNfcBridge } from "@/lib/nfc-bridge";
 import { CHIP_SPECS } from "@/lib/nfc-bridge-protocol";
 import { VoidRemintWizard } from "@/components/binding/void-remint-wizard";
@@ -126,6 +127,10 @@ export function BindingStation({
   const [fixOpen, setFixOpen] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
   const [activateOpen, setActivateOpen] = useState(false);
+  // Exceptions logged for this batch (skips, reassigns, void + remint), shown
+  // on the main view so they are not only behind the tab (ADMIN-UX-1).
+  // null = not known (the read failed); the tab still works then.
+  const [exceptionCount, setExceptionCount] = useState<number | null>(null);
 
   const lastUidRef = useRef<string | null>(null);
   const pipelineBusyRef = useRef(false);
@@ -147,6 +152,19 @@ export function BindingStation({
   useEffect(() => {
     void refreshStatus();
   }, [refreshStatus]);
+
+  // ── Exception count (read only, same list as the Exception log tab) ───
+  const refreshExceptions = useCallback(async () => {
+    const res = await proxyJson(
+      `/api/catalog-proxy/binding/exceptions?batchId=${encodeURIComponent(batchId)}`,
+    );
+    const list = res.ok ? res.body?.exceptions : undefined;
+    setExceptionCount(Array.isArray(list) ? list.length : null);
+  }, [batchId]);
+
+  useEffect(() => {
+    void refreshExceptions();
+  }, [refreshExceptions]);
 
   // ── Grace countdown tick (1s while a last bind is armed) ─────────────
   useEffect(() => {
@@ -412,9 +430,24 @@ export function BindingStation({
     (tokenId: string, replacementTokenId: string | null) => {
       dispatch({ type: "VOID_DONE", tokenId, replacementTokenId, at: Date.now() });
       void refreshStatus();
+      void refreshExceptions();
     },
-    [refreshStatus],
+    [refreshStatus, refreshExceptions],
   );
+
+  // Opens the Activate & list panel and puts the cursor in its price box.
+  // It only moves the operator there: the panel's own two-press confirm runs
+  // the activation, as before.
+  const goToActivate = useCallback(() => {
+    setActivateOpen(true);
+    requestAnimationFrame(() => {
+      document.getElementById("activate-list")?.scrollIntoView?.({
+        behavior: "smooth",
+        block: "start",
+      });
+      document.getElementById("activate-price")?.focus({ preventScroll: true });
+    });
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -441,7 +474,16 @@ export function BindingStation({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {t === "station" ? "Station" : "Exception log"}
+              {t === "station" ? (
+                "Station"
+              ) : (
+                <>
+                  Exception log
+                  {exceptionCount !== null && exceptionCount > 0 && (
+                    <span data-testid="exceptions-tab-count"> · {exceptionCount}</span>
+                  )}
+                </>
+              )}
             </button>
           ))}
         </div>
@@ -473,13 +515,15 @@ export function BindingStation({
               panel for an item that has no price yet. */}
           {activateDue &&
             (activateExpanded ? (
-              <ActivateListPanel
-                templateId={templateId}
-                tokens={state.tokens}
-                writable={writable}
-                pendingCount={queue.length}
-                onDone={() => void refreshStatus()}
-              />
+              <div id="activate-list" className="scroll-mt-4">
+                <ActivateListPanel
+                  templateId={templateId}
+                  tokens={state.tokens}
+                  writable={writable}
+                  pendingCount={queue.length}
+                  onDone={() => void refreshStatus()}
+                />
+              </div>
             ) : (
               <div
                 data-testid="activate-offer"
@@ -500,8 +544,10 @@ export function BindingStation({
                     list it here.
                   </span>
                 )}
+                {/* ADMIN-UX-1: while bound items wait it is the main button
+                    here (it only opens the panel; the panel confirms). */}
                 <Button
-                  variant={activatableCount > 0 ? "outline" : "ghost"}
+                  variant={activatableCount > 0 ? "default" : "ghost"}
                   size="sm"
                   onClick={() => setActivateOpen(true)}
                 >
@@ -521,6 +567,9 @@ export function BindingStation({
             onProgram={() => void programAndRetry()}
             programming={programming}
             canProgram={canProgram}
+            activatable={activatableCount}
+            exceptionCount={exceptionCount}
+            onGoToActivate={goToActivate}
           />
 
           <LastBindCard
@@ -531,6 +580,22 @@ export function BindingStation({
             onFix={() => setFixOpen(true)}
             onVoid={() => setVoidOpen(true)}
           />
+
+          {exceptionCount !== null && exceptionCount > 0 && (
+            <div
+              data-testid="exceptions-offer"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-yellow-500/40 bg-yellow-500/5 px-4 py-3 text-sm"
+            >
+              <span className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-yellow-500" aria-hidden="true" />
+                {exceptionCount} {exceptionCount === 1 ? "exception" : "exceptions"} logged for this
+                batch: skipped chips, reassigned binds or void + remint.
+              </span>
+              <Button variant="outline" size="sm" onClick={() => setTab("exceptions")}>
+                Open the exception log
+              </Button>
+            </div>
+          )}
 
           {state.sessionLog.length > 0 && <SessionLogCard log={state.sessionLog} />}
         </>
@@ -545,6 +610,7 @@ export function BindingStation({
         onSkipped={(reason) => {
           dispatch({ type: "SKIP_RECORDED", reason, at: Date.now() });
           void refreshStatus();
+          void refreshExceptions();
         }}
       />
       <FixLastBindDialog
@@ -556,6 +622,7 @@ export function BindingStation({
         onReassigned={(targetTokenId) => {
           dispatch({ type: "REASSIGN_DONE", targetTokenId, at: Date.now() });
           void refreshStatus();
+          void refreshExceptions();
         }}
       />
       <VoidRemintWizard
@@ -618,6 +685,9 @@ function NextUpCard({
   onProgram,
   programming,
   canProgram,
+  activatable,
+  exceptionCount,
+  onGoToActivate,
 }: {
   state: StationState;
   next: StationToken | null;
@@ -630,6 +700,12 @@ function NextUpCard({
   onProgram: () => void;
   programming: boolean;
   canProgram: boolean;
+  /** Bound items still waiting for activation (awaitingActivation). */
+  activatable: number;
+  /** Exceptions logged for this batch; null = not known. */
+  exceptionCount: number | null;
+  /** Opens the Activate & list panel (it keeps its own confirm). */
+  onGoToActivate: () => void;
 }) {
   if (state.phase === "loading") {
     return (
@@ -641,17 +717,55 @@ function NextUpCard({
     );
   }
 
+  // A batch that did not load has no items: that is not "complete".
+  if (next === null && state.tokens.length === 0) {
+    return (
+      <Card>
+        <CardContent className="pt-6 text-sm text-muted-foreground" data-testid="station-empty">
+          No items to bind for this batch.
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (state.phase === "complete" || next === null) {
+    const exceptionsNote =
+      exceptionCount === null
+        ? "Check the exception log for skips and fixes."
+        : exceptionCount === 0
+          ? "No exceptions logged."
+          : `${exceptionCount} ${exceptionCount === 1 ? "exception" : "exceptions"} logged; see below.`;
     return (
       <Card className="border-green-500/50">
-        <CardContent className="flex items-center gap-3 pt-6">
-          <CheckCircle2 className="h-6 w-6 text-green-500" />
-          <div>
-            <p className="font-medium">Batch complete — every token is bound.</p>
-            <p className="text-sm text-muted-foreground">
-              {state.boundCount} bound in this session. Check the exception log for skips and fixes.
-            </p>
+        <CardContent className="space-y-4 pt-6">
+          <div className="flex items-center gap-3">
+            <CheckCircle2 className="h-6 w-6 shrink-0 text-green-500" />
+            <div>
+              <p className="font-medium">Batch complete — every token is bound.</p>
+              <p className="text-sm text-muted-foreground">
+                {state.boundCount} bound in this session. {exceptionsNote}
+              </p>
+            </div>
           </div>
+          {/* ADMIN-UX-1: the next step after binding, as one large button. */}
+          {activatable > 0 ? (
+            <NextStep
+              id="activate"
+              title={`Next: activate & list ${activatable === 1 ? "the bound item" : `the ${activatable} bound items`}`}
+              detail="Set the price in the Activate & list panel, then press its button twice to confirm. Leave the price empty to activate without listing."
+              action="Go to Activate & list"
+              onClick={onGoToActivate}
+              disabled={!writable}
+            />
+          ) : (
+            <NextStep
+              id="next-batch"
+              title="Next: bind another batch"
+              detail="Nothing in this batch waits for activation."
+              action="Open the Binding Station"
+              href="/station"
+            />
+          )}
         </CardContent>
       </Card>
     );

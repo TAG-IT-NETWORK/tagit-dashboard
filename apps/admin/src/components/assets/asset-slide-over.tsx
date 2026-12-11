@@ -146,6 +146,29 @@ export function AssetSlideOver({ tokenId, onClose }: { tokenId: string; onClose:
                 </div>
               )}
 
+              {/* ADMIN-UX-1: what to do with this item comes first, not after
+                  the overrides editor at the bottom of the panel. */}
+              <section className="flex flex-wrap items-center gap-3" data-asset-actions>
+                {/^\d+$/.test(tokenId) && (
+                  <Button asChild className="w-full sm:w-auto">
+                    <Link href={`/assets/${tokenId}`}>
+                      <Shield className="mr-2 h-4 w-4" />
+                      Manage lifecycle (activate, list, flag, recycle…)
+                    </Link>
+                  </Button>
+                )}
+                <Button variant="outline" size="sm" asChild>
+                  <a
+                    href={`${VERIFY_URL}/asset/${tokenId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink className="mr-2 h-3.5 w-3.5" />
+                    Public provenance
+                  </a>
+                </Button>
+              </section>
+
               {detail.image && !restricted ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -259,25 +282,6 @@ export function AssetSlideOver({ tokenId, onClose }: { tokenId: string; onClose:
                   />
                 </Section>
               )}
-
-              <section className="flex flex-wrap items-center gap-3 pt-1">
-                <Button size="sm" asChild>
-                  <Link href={`/assets/${tokenId}`}>
-                    <Shield className="mr-2 h-3.5 w-3.5" />
-                    Manage lifecycle (activate, list, flag, recycle…)
-                  </Link>
-                </Button>
-                <Button variant="outline" size="sm" asChild>
-                  <a
-                    href={`${VERIFY_URL}/asset/${tokenId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <ExternalLink className="mr-2 h-3.5 w-3.5" />
-                    Public provenance
-                  </a>
-                </Button>
-              </section>
             </>
           )}
         </div>
