@@ -139,6 +139,19 @@ export function nextCheck(rows: readonly CheckRow[]): CheckRow | null {
   return rows.find((r) => r.state === "todo") ?? null;
 }
 
+/**
+ * True only when every row that counts is done. A row that could not be read
+ * ("unknown") is not done: a brand is never shown as set up on a guess.
+ */
+export function setupComplete(rows: readonly CheckRow[]): boolean {
+  return rows.every((r) => r.state === "done" || r.state === "optional");
+}
+
+/** The rows that could not be read, for "could not be checked here" notes. */
+export function unknownRows(rows: readonly CheckRow[]): CheckRow[] {
+  return rows.filter((r) => r.state === "unknown");
+}
+
 /** Rows done out of the rows that count (optional rows that are off do not count). */
 export function checklistProgress(rows: readonly CheckRow[]): { done: number; of: number } {
   const counted = rows.filter((r) => r.state !== "optional");

@@ -7,6 +7,8 @@ import {
   countTeamByBrand,
   nextCheck,
   parseProductSummaries,
+  setupComplete,
+  unknownRows,
   type ProductSummary,
 } from "../brand-checklist";
 import type { Brand } from "../brands";
@@ -125,6 +127,23 @@ describe("brandChecklist", () => {
     const rows = brandChecklist(READY, { teamCount: 2, products: [product()] });
     expect(nextCheck(rows)).toBeNull();
     expect(checklistProgress(rows)).toEqual({ done: 7, of: 7 });
+    expect(setupComplete(rows)).toBe(true);
+    expect(unknownRows(rows)).toEqual([]);
+  });
+
+  it("nothing left to do is not 'set up' while some rows are unknown (Codex, #126)", () => {
+    const rows = brandChecklist(READY, { teamCount: null, products: null });
+    expect(nextCheck(rows)).toBeNull();
+    expect(setupComplete(rows)).toBe(false);
+    expect(unknownRows(rows).map((r) => r.key)).toEqual(["team", "product", "items"]);
+  });
+
+  it("card payments left off do not stop a brand from being set up", () => {
+    const rows = brandChecklist(
+      { ...READY, cardCheckout: false },
+      { teamCount: 1, products: [product()] },
+    );
+    expect(setupComplete(rows)).toBe(true);
   });
 });
 

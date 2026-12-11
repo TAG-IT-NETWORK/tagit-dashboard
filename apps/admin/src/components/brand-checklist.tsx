@@ -8,6 +8,8 @@ import { NextStep } from "@/components/next-step";
 import {
   checklistProgress,
   nextCheck,
+  setupComplete,
+  unknownRows,
   type CheckRow,
   type CheckState,
 } from "@/lib/brand-checklist";
@@ -87,6 +89,8 @@ export function BrandChecklist({
 }) {
   const next = nextCheck(rows);
   const progress = checklistProgress(rows);
+  const complete = setupComplete(rows);
+  const notKnown = unknownRows(rows);
 
   const run = (action: RowAction) => {
     if (action.targetId) goTo(action.targetId);
@@ -107,13 +111,23 @@ export function BrandChecklist({
           onClick={nextAction.href ? undefined : () => run(nextAction)}
           disabled={nextAction.act ? !idle : false}
         />
-      ) : next === null ? (
+      ) : next === null && complete ? (
         <p
           className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm"
           data-brand-ready
         >
           <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
           {brand.name} is set up.
+        </p>
+      ) : next === null && notKnown.length > 0 ? (
+        // Nothing known is left to do, but some parts could not be read (staff
+        // are creating for another brand, or a read failed): never "set up".
+        <p
+          className="flex items-center gap-2 rounded-lg border border-border px-4 py-3 text-sm text-muted-foreground"
+          data-brand-not-known
+        >
+          <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          Could not be checked from here: {notKnown.map((r) => r.label.toLowerCase()).join(", ")}.
         </p>
       ) : null}
 
