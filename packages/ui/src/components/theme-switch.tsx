@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 
 import { cn } from "../lib/utils";
@@ -45,33 +45,82 @@ export function applyTheme(choice: ThemeChoice): void {
   root.style.colorScheme = dark ? "dark" : "light";
 }
 
-export function ThemeSwitch({ className }: { className?: string }) {
-  // Unknown until mounted: the server cannot see the saved choice.
-  const [choice, setChoice] = useState<ThemeChoice | null>(null);
+/*
+ * One choice per page, shared by every ThemeSwitch on it (the console has one
+ * in the sidebar and one in the phone drawer): a small store, so all switches
+ * show the same choice, and only one device-setting listener exists, active
+ * only while the choice is System (Codex review on #128).
+ */
+let current: ThemeChoice = "system";
+const subscribers = new Set<() => void>();
+let stopFollowingDevice: (() => void) | null = null;
 
-  useEffect(() => {
-    setChoice(readThemeChoice());
-  }, []);
+function followDevice() {
+  stopFollowingDevice?.();
+  stopFollowingDevice = null;
+  if (current !== "system" || typeof window.matchMedia !== "function") return;
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  const onChange = () => applyTheme("system");
+  media.addEventListener?.("change", onChange);
+  stopFollowingDevice = () => media.removeEventListener?.("change", onChange);
+}
 
-  // With System, follow the device when its setting changes.
-  useEffect(() => {
-    if (choice !== "system" || typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => applyTheme("system");
-    media.addEventListener?.("change", onChange);
-    return () => media.removeEventListener?.("change", onChange);
-  }, [choice]);
+function notify() {
+  subscribers.forEach((fn) => fn());
+}
 
-  const pick = (next: ThemeChoice) => {
-    setChoice(next);
-    try {
-      if (next === "system") window.localStorage.removeItem(THEME_STORAGE_KEY);
-      else window.localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-      /* private mode: the choice lasts for this page only */
+// A choice made in another tab of this site.
+function onStorage(event: StorageEvent) {
+  if (event.key !== null && event.key !== THEME_STORAGE_KEY) return;
+  current = readThemeChoice();
+  applyTheme(current);
+  followDevice();
+  notify();
+}
+
+function subscribe(fn: () => void): () => void {
+  if (subscribers.size === 0) {
+    // First switch on the page: start from what this browser has saved.
+    current = readThemeChoice();
+    followDevice();
+    window.addEventListener("storage", onStorage);
+  }
+  subscribers.add(fn);
+  return () => {
+    subscribers.delete(fn);
+    if (subscribers.size === 0) {
+      stopFollowingDevice?.();
+      stopFollowingDevice = null;
+      window.removeEventListener("storage", onStorage);
     }
-    applyTheme(next);
   };
+}
+
+export function setThemeChoice(next: ThemeChoice): void {
+  current = next;
+  try {
+    if (next === "system") window.localStorage.removeItem(THEME_STORAGE_KEY);
+    else window.localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch {
+    /* private mode: the choice lasts for this page only */
+  }
+  applyTheme(next);
+  followDevice();
+  notify();
+}
+
+export function ThemeSwitch({ className }: { className?: string }) {
+  // Unknown on the server (it cannot see the saved choice): nothing is shown
+  // as chosen until the page is running.
+  const [mounted, setMounted] = useState(false);
+  const choice = useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => current,
+  );
+  useEffect(() => setMounted(true), []);
+  const shown: ThemeChoice | null = mounted ? choice : null;
+  const pick = setThemeChoice;
 
   return (
     <div
@@ -84,7 +133,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
       )}
     >
       {CHOICES.map(({ value, label, Icon }) => {
-        const selected = choice === value;
+        const selected = shown === value;
         return (
           <button
             key={value}

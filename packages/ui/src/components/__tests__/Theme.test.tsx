@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { THEME_STORAGE_KEY, ThemeScript } from "../theme-script";
@@ -89,6 +89,47 @@ describe("ThemeSwitch", () => {
     systemDark = true;
     act(() => listeners.forEach((fn) => fn()));
     expect(root()).toHaveClass("dark");
+  });
+
+  it("two switches on one page share the choice, and an explicit choice ignores device changes (Codex, #128)", () => {
+    // The console mounts one in the sidebar and one in the phone drawer.
+    render(
+      <>
+        <ThemeSwitch className="first" />
+        <ThemeSwitch className="second" />
+      </>,
+    );
+    const [first, second] = screen.getAllByRole("radiogroup", { name: "Theme" });
+    fireEvent.click(within(first!).getByRole("radio", { name: "Dark" }));
+    expect(within(second!).getByRole("radio", { name: "Dark" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(root()).toHaveClass("dark");
+    // No device-setting listener is left behind by either switch.
+    expect(listeners.size).toBe(0);
+    systemDark = false;
+    act(() => listeners.forEach((fn) => fn()));
+    expect(root()).toHaveClass("dark");
+
+    // Back to System: exactly one listener, and the page follows the device.
+    fireEvent.click(within(second!).getByRole("radio", { name: "System" }));
+    expect(listeners.size).toBe(1);
+    expect(within(first!).getByRole("radio", { name: "System" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(root()).not.toHaveClass("dark");
+  });
+
+  it("a choice made in another tab reaches this page", () => {
+    render(<ThemeSwitch />);
+    window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: THEME_STORAGE_KEY }));
+    });
+    expect(root()).toHaveClass("dark");
+    expect(screen.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
   });
 
   it("shows a saved choice as chosen", async () => {
