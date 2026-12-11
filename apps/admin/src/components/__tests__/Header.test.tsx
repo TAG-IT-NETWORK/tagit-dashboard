@@ -40,9 +40,10 @@ describe("Header", () => {
     });
   });
 
-  it("renders the Admin Console title", () => {
+  it("names the page in the top bar, and says Staff console off the menu (ADMIN-UX-2)", () => {
     render(<Header />);
-    expect(screen.getByText("Admin Console")).toBeInTheDocument();
+    // The test setup's pathname is "/", which is no menu entry.
+    expect(screen.getByText("Staff console")).toBeInTheDocument();
   });
 
   it("renders the connect button", () => {
@@ -50,16 +51,12 @@ describe("Header", () => {
     expect(screen.getByTestId("connect-button")).toBeInTheDocument();
   });
 
-  it("renders the notification bell", () => {
-    render(<Header />);
-    const bellButton = screen.getByRole("button", { name: "" });
-    expect(bellButton).toBeInTheDocument();
-  });
-
-  it("shows notification indicator dot", () => {
+  it("has no notification bell: it did nothing, and its red dot claimed news that did not exist (ADMIN-UX-2)", () => {
     const { container } = render(<Header />);
-    const notificationDot = container.querySelector(".bg-destructive");
-    expect(notificationDot).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent),
+    ).toEqual(["Open menu", "Connect"]);
+    expect(container.querySelector(".bg-destructive")).toBeNull();
   });
 
   it("does not show badges when not connected", () => {
@@ -143,6 +140,7 @@ describe("Header", () => {
     const header = container.querySelector("header");
     expect(header).toHaveClass("flex");
     expect(header).toHaveClass("items-center");
-    expect(header).toHaveClass("justify-between");
+    // Pro's top bar (ADMIN-UX-2): stays on screen while the page scrolls.
+    expect(header).toHaveClass("sticky");
   });
 });

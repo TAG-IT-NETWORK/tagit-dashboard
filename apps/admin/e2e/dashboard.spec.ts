@@ -33,8 +33,8 @@ test.describe("Dashboard", () => {
     await expect(sidebar).toBeVisible();
   });
 
-  test("admin console title is shown in header", async ({ page }) => {
-    // "Admin Console" appears in both the desktop and mobile headers — match the first.
-    await expect(page.locator("text=Admin Console").first()).toBeVisible();
+  test("the top bar names the page", async ({ page }) => {
+    // Pro's top bar (ADMIN-UX-2): the page's name, not a fixed "Admin Console".
+    await expect(page.locator("[data-page-title]")).toHaveText("Dashboard");
   });
 });

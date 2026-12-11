@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { cn } from "@tagit/ui";
+import { ThemeSwitch, cn } from "@tagit/ui";
 import {
   Building2,
   LayoutDashboard,
@@ -47,10 +47,8 @@ interface NavItem {
 
 interface NavGroup {
   name: string;
-  /** Tailwind bg-* class for the section dot. */
+  /** Tailwind bg-* class for the group marker when the sidebar is collapsed. */
   dot: string;
-  /** Tailwind border-* class for the active-item accent bar. */
-  accent: string;
   items: NavItem[];
   /** Testing / scratch tools — rendered dimmed. */
   muted?: boolean;
@@ -73,8 +71,7 @@ export function visibleNavGroups<T>(groups: readonly T[], tenant: string | null)
 export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
   {
     name: "Operations",
-    dot: "bg-emerald-500",
-    accent: "border-emerald-500",
+    dot: "bg-success",
     items: [
       { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       // TAP-T16: brand records and "create for a brand". Platform admins only
@@ -95,8 +92,7 @@ export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
   },
   {
     name: "Identity & Access",
-    dot: "bg-sky-500",
-    accent: "border-sky-500",
+    dot: "bg-info",
     items: [
       // META-T32: admin_users roster CRUD. Visible to everyone; the role
       // middleware sends non-admins to /403. First here: a new brand's first
@@ -109,8 +105,7 @@ export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
   },
   {
     name: "Token & Governance",
-    dot: "bg-violet-500",
-    accent: "border-violet-500",
+    dot: "bg-highlight",
     items: [
       { name: "Governance", href: "/governance", icon: Vote, platformOnly: true },
       { name: "Treasury", href: "/treasury", icon: Wallet, platformOnly: true },
@@ -120,8 +115,7 @@ export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
   },
   {
     name: "AI & Analytics",
-    dot: "bg-amber-500",
-    accent: "border-amber-500",
+    dot: "bg-warning",
     items: [
       { name: "AI Agents", href: "/agents", icon: BrainCircuit, platformOnly: true },
       {
@@ -137,8 +131,7 @@ export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
   },
   {
     name: "Testing",
-    dot: "bg-zinc-500",
-    accent: "border-zinc-500",
+    dot: "bg-muted-foreground",
     muted: true,
     items: [
       { name: "Lifecycle Console", href: "/test/console", icon: FlaskConical, platformOnly: true },
@@ -149,6 +142,22 @@ export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
 function isItemActive(item: NavItem, pathname: string): boolean {
   if (pathname === item.href || pathname.startsWith(`${item.href}/`)) return true;
   return item.match ? item.match(pathname) : false;
+}
+
+/**
+ * The menu entry for a page, for the top bar's title (ADMIN-UX-2). The most
+ * specific match wins (/agents/catalog is "Agent Catalog", not "AI Agents").
+ */
+export function navItemFor(pathname: string): { name: string } | null {
+  let best: NavItem | null = null;
+  for (const group of NAV_GROUPS) {
+    for (const item of group.items) {
+      if (isItemActive(item, pathname) && (!best || item.href.length > best.href.length)) {
+        best = item;
+      }
+    }
+  }
+  return best ? { name: best.name } : null;
 }
 
 interface SidebarProps {
@@ -170,21 +179,36 @@ export function Sidebar({ tenant = null, mobileOpen = false, onMobileClose }: Si
   function NavContent({ isDrawer = false }: { isDrawer?: boolean }) {
     return (
       <>
-        {/* Logo */}
-        <div className="flex items-center h-16 px-4 border-b border-border flex-shrink-0">
+        {/* Logo (pro's sidebar header, ADMIN-UX-2) */}
+        <div className="flex h-16 flex-shrink-0 items-center px-4 pt-1">
           {(!collapsed || isDrawer) && (
             <Link
               href="/dashboard"
-              className="flex items-center gap-2"
+              className="flex min-w-0 items-center gap-3 px-1"
               onClick={isDrawer ? onMobileClose : undefined}
             >
-              <Image src="/tagit_logo.png" alt="TAG IT" width={32} height={32} className="invert" />
-              <span className="font-semibold text-lg">TAG IT Admin</span>
+              <Image
+                src="/tagit_logo.png"
+                alt=""
+                width={32}
+                height={32}
+                className="shrink-0 dark:invert"
+              />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold tracking-tight">TAG IT</span>
+                <span className="block text-xs text-muted-foreground">Staff console</span>
+              </span>
             </Link>
           )}
           {collapsed && !isDrawer && (
             <Link href="/dashboard" className="mx-auto">
-              <Image src="/tagit_logo.png" alt="TAG IT" width={32} height={32} className="invert" />
+              <Image
+                src="/tagit_logo.png"
+                alt="TAG IT staff console"
+                width={32}
+                height={32}
+                className="dark:invert"
+              />
             </Link>
           )}
           {/* Close button — drawer only */}
@@ -199,22 +223,16 @@ export function Sidebar({ tenant = null, mobileOpen = false, onMobileClose }: Si
           )}
         </div>
 
-        {/* Navigation — grouped by workflow, color-coded per group */}
-        <nav className="flex-1 px-2 py-3 overflow-y-auto">
+        {/* Navigation — grouped by workflow, in pro's menu style (ADMIN-UX-2) */}
+        <nav aria-label="Sections" className="flex-1 overflow-y-auto px-3 py-3">
           {groups.map((group, gi) => {
             const groupActive = group.items.some((item) => isItemActive(item, pathname));
             return (
-              <div key={group.name} className={cn(gi > 0 && "mt-4", group.muted && "opacity-70")}>
+              <div key={group.name} className={cn(gi > 0 && "mt-6", group.muted && "opacity-70")}>
                 {!collapsed || isDrawer ? (
-                  <div className="flex items-center gap-2 px-3 pb-1.5">
-                    <span
-                      className={cn("h-1.5 w-1.5 rounded-full", group.dot)}
-                      aria-hidden="true"
-                    />
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      {group.name}
-                    </span>
-                  </div>
+                  <p className="px-3 pb-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    {group.name}
+                  </p>
                 ) : (
                   <div className="mx-3 mb-2 flex items-center justify-center" title={group.name}>
                     <span
@@ -234,17 +252,21 @@ export function Sidebar({ tenant = null, mobileOpen = false, onMobileClose }: Si
                         key={item.name}
                         href={item.href}
                         onClick={isDrawer ? onMobileClose : undefined}
+                        aria-current={isActive ? "page" : undefined}
                         className={cn(
-                          "flex items-center gap-3 rounded-lg border-l-2 px-3 py-2 text-sm font-medium transition-colors",
+                          "flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
                           isActive
-                            ? cn("bg-primary/10 text-primary", group.accent)
-                            : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+                            ? "bg-card font-medium text-foreground shadow-sm ring-1 ring-border"
+                            : "text-muted-foreground hover:bg-background/70 hover:text-foreground",
                           collapsed && !isDrawer && "justify-center",
                         )}
                         title={collapsed && !isDrawer ? item.name : undefined}
                       >
-                        <item.icon className="h-5 w-5 flex-shrink-0" />
-                        {(!collapsed || isDrawer) && <span>{item.name}</span>}
+                        <item.icon
+                          aria-hidden="true"
+                          className={cn("h-4 w-4 flex-shrink-0", isActive && "text-brand")}
+                        />
+                        {(!collapsed || isDrawer) && <span className="truncate">{item.name}</span>}
                       </Link>
                     );
                   })}
@@ -253,6 +275,14 @@ export function Sidebar({ tenant = null, mobileOpen = false, onMobileClose }: Si
             );
           })}
         </nav>
+
+        {/* Theme (Light / Dark / System), ADMIN-UX-2 */}
+        {(!collapsed || isDrawer) && (
+          <div className="flex flex-shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3">
+            <span className="text-xs text-muted-foreground">Theme</span>
+            <ThemeSwitch />
+          </div>
+        )}
 
         {/* Collapse Toggle — desktop only */}
         {!isDrawer && (
@@ -282,7 +312,7 @@ export function Sidebar({ tenant = null, mobileOpen = false, onMobileClose }: Si
       {/* ── Desktop sidebar (md and above) ─────────────────────────────── */}
       <aside
         className={cn(
-          "hidden md:flex flex-col h-screen bg-card border-r border-border transition-all duration-300 flex-shrink-0",
+          "hidden md:flex flex-col h-screen bg-sidebar border-r border-border transition-all duration-300 flex-shrink-0",
           collapsed ? "w-16" : "w-64",
         )}
       >
@@ -303,7 +333,7 @@ export function Sidebar({ tenant = null, mobileOpen = false, onMobileClose }: Si
       {/* Drawer panel */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col w-72 bg-card border-r border-border transition-transform duration-300 md:hidden",
+          "fixed inset-y-0 left-0 z-50 flex flex-col w-72 bg-sidebar border-r border-border shadow-xl transition-transform duration-300 md:hidden",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >

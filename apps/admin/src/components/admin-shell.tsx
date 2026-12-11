@@ -28,13 +28,15 @@ export function AdminShell({ children, tenant = null, actingBrand = null }: Admi
   const e2eBypass = process.env.NEXT_PUBLIC_E2E === "true";
 
   return (
-    <div className="flex h-screen bg-background">
+    // Pro's frame (ADMIN-UX-2): a grey sidebar beside the page; the page scrolls
+    // under a sticky top bar.
+    <div className="flex h-screen bg-sidebar">
       <Sidebar tenant={tenant} mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-background">
         <Header onMenuClick={() => setMobileOpen(true)} />
         {actingBrand && <ActingBrandBanner brandId={actingBrand} />}
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
-          <div className="max-w-7xl mx-auto">
+        <main className="flex-1">
+          <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-6 md:py-8 lg:px-8">
             {isConnecting ? (
               <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
