@@ -15,6 +15,8 @@ import {
 } from "@tagit/ui";
 import { Loader2, Plus } from "lucide-react";
 
+import type { ProductDraft } from "@/lib/assistant/draft";
+import { actingBrandNow, offerDraft, useDraftFor } from "@/lib/assistant/fill";
 import { canMutateCatalog, type CatalogRole } from "@/lib/catalog/template-logic";
 
 import { upstreamErrorMessage } from "@/lib/upstream-error";
@@ -31,6 +33,20 @@ export function NewTemplateButton({ role }: { role: CatalogRole | null }) {
   const [slug, setSlug] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fromDraft, setFromDraft] = useState<ProductDraft | null>(null);
+
+  // Ask TAG IT (ADMIN-AI-1): a product draft opens this dialog with its name.
+  // Nothing is sent until staff press Create draft, and the request is the
+  // same as when they type. The rest of the draft then waits for the new
+  // product's Details tab, where staff check it and press Save.
+  useDraftFor("product-name", (draft) => {
+    if (!canMutateCatalog(role)) return;
+    setName(draft.name);
+    setSlug("");
+    setError(null);
+    setFromDraft(draft);
+    setOpen(true);
+  });
 
   if (!canMutateCatalog(role)) return null;
 
@@ -38,6 +54,21 @@ export function NewTemplateButton({ role }: { role: CatalogRole | null }) {
     if (name.trim().length === 0 || creating) return;
     setCreating(true);
     setError(null);
+    // A draft is for one brand: check again, at the moment of creating, that
+    // staff still create for it (another tab may have switched, or the
+    // choice ended). Typed names are sent as before, with no check.
+    if (fromDraft) {
+      const acting = await actingBrandNow();
+      if (acting !== fromDraft.forBrand) {
+        setError(
+          acting === undefined
+            ? "Could not check which brand you are creating for. Nothing was created. Try again."
+            : `This draft is for ${fromDraft.forBrand}, but you are ${acting === null ? "not creating for any brand" : `creating for ${acting}`} now. Nothing was created. Switch on Brands, then ask for the draft again.`,
+        );
+        setCreating(false);
+        return;
+      }
+    }
     try {
       const res = await fetch("/api/catalog-proxy/templates", {
         method: "POST",
@@ -51,6 +82,7 @@ export function NewTemplateButton({ role }: { role: CatalogRole | null }) {
       if (!res.ok || !data.ok || !data.template?.id) {
         throw new Error(upstreamErrorMessage(data, res.status, "create"));
       }
+      if (fromDraft) offerDraft("product-details", fromDraft, data.template.id);
       router.push(`/catalog/${data.template.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Create failed");
@@ -59,7 +91,13 @@ export function NewTemplateButton({ role }: { role: CatalogRole | null }) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setFromDraft(null);
+      }}
+    >
       <Button onClick={() => setOpen(true)}>
         <Plus className="h-4 w-4 mr-2" />
         New Template
@@ -91,6 +129,12 @@ export function NewTemplateButton({ role }: { role: CatalogRole | null }) {
               className="font-mono"
             />
           </div>
+          {fromDraft && (
+            <p className="text-xs text-muted-foreground" data-filled-from-draft>
+              Filled from Ask TAG IT for {fromDraft.forBrand}. Check the name, then press Create
+              draft. Its other details go into the editor for you to check and save.
+            </p>
+          )}
           {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
         <DialogFooter>

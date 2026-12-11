@@ -61,11 +61,14 @@ export function ClientShell({
   children,
   tenant = null,
   actingBrand = null,
+  assistant = false,
 }: {
   children: ReactNode;
   tenant?: string | null;
   /** The brand a platform admin is creating for, if any (TAP-T16). */
   actingBrand?: string | null;
+  /** Whether Ask TAG IT is switched on (ADMIN-AI-1). */
+  assistant?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
 
@@ -86,7 +89,7 @@ export function ClientShell({
   }
 
   return (
-    <ClientShellContent tenant={tenant} actingBrand={actingBrand}>
+    <ClientShellContent tenant={tenant} actingBrand={actingBrand} assistant={assistant}>
       {children}
     </ClientShellContent>
   );

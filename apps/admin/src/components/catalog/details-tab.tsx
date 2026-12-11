@@ -33,6 +33,8 @@ import {
   type TemplateFactField,
   type TemplateFactsDraft,
 } from "@/lib/catalog/product-facts";
+import { FIELD_WORDS, PRODUCT_FIELDS } from "@/lib/assistant/draft";
+import { useDraftFor } from "@/lib/assistant/fill";
 import { isMediaAttribute, MAX_ATTRIBUTES } from "@/lib/catalog/template-logic";
 import type { TemplateAttribute, TemplateDto } from "@/lib/catalog/template-types";
 
@@ -107,6 +109,31 @@ export function DetailsTab({ template, disabled, onSave }: DetailsTabProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [filled, setFilled] = useState<{ fields: string[] } | { refusedFor: string } | null>(null);
+
+  // Ask TAG IT (ADMIN-AI-1): the rest of a product draft, after staff created
+  // the product from it. Only the six text fields: never the name, price,
+  // photos, attributes or facts. Only into a product of the brand it was
+  // drafted for. Nothing is saved until staff press Save.
+  useDraftFor(
+    "product-details",
+    (incoming) => {
+      if (disabled) return;
+      if (template.businessId !== incoming.forBrand) {
+        setFilled({ refusedFor: incoming.forBrand });
+        return;
+      }
+      const fields = PRODUCT_FIELDS.filter((field) => incoming.details[field] !== undefined);
+      setDraft((current) => {
+        const next = { ...current };
+        for (const field of fields) next[field] = incoming.details[field]!;
+        return next;
+      });
+      setSavedAt(null);
+      setFilled({ fields: fields.map((field) => FIELD_WORDS[field]) });
+    },
+    template.id,
+  );
 
   const mediaAttrs = useMemo(
     () => (template.attributes ?? []).filter(isMediaAttribute),
@@ -179,6 +206,17 @@ export function DetailsTab({ template, disabled, onSave }: DetailsTabProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {filled && (
+          <p
+            role="status"
+            data-filled-from-draft={"fields" in filled ? "filled" : "refused"}
+            className="rounded-md border border-info/30 bg-info/10 px-3 py-2 text-sm"
+          >
+            {"fields" in filled
+              ? `Filled from Ask TAG IT: ${filled.fields.length > 0 ? filled.fields.join(", ") : "nothing more"}. Check them and press Save. Nothing is saved until you do.`
+              : `Not filled: the draft was for ${filled.refusedFor}, and this product belongs to ${template.businessId ?? "no brand"}.`}
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="detail-name">Name *</Label>
