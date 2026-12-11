@@ -42,7 +42,7 @@ Always:
 
 ### Security rules for code
 
-- Auto mode is OFF for security-scoped code: contracts, deploy scripts, chain config, the private registry, and anything that touches custody, transfers, keys or tag binding.
+- Auto mode is OFF for code that changes what a security-scoped action does: contracts, deploy scripts, chain config, the private registry, and any logic that touches custody, transfers, keys or tag binding. Display-only changes on those screens (layout, colours, text, which button is primary, links between pages) may run in auto mode when no API call, role check, confirm step or action changes, and the pull request shows that the diff over the action code is empty (Artem, 2026-12-11).
 - A task marked Security = Required gets its STRIDE before any code. A task marked Blocked is never passed.
 - Default deny for every action a tap can trigger.
 - Blocked until SEC-RESET-002 is signed off: storing consent or any contact detail, connecting a real store with real customer orders, any agent action that changes state, and any change to ownership claim or transfer.
