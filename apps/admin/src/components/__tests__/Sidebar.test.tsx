@@ -201,4 +201,15 @@ describe("visibleNavGroups (staff-only console)", () => {
     expect(all.map((g) => g.name)).toEqual(NAV_GROUPS.map((g) => g.name));
     expect(visibleNavGroups(NAV_GROUPS, "biz-acme")).toEqual([]);
   });
+
+  it("lists the daily flow first, in the order it is done (ADMIN-UX-1)", () => {
+    const { ui } = renderDesktop();
+    const names = ui.getAllByRole("link").map((a) => a.textContent?.trim() ?? "");
+    const at = (name: string) => names.indexOf(name);
+    const flow = ["Dashboard", "Brands", "Catalog", "Binding Station", "Assets"];
+    for (const name of flow) expect(at(name)).toBeGreaterThanOrEqual(0);
+    expect(flow.map(at)).toEqual([...flow.map(at)].sort((a, b) => a - b));
+    // A new brand's first user is added on Team, so it leads its group.
+    expect(at("Team")).toBeLessThan(at("Users"));
+  });
 });

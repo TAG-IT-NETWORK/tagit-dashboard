@@ -146,6 +146,11 @@ export function PublishRail({
             </div>
           )}
           <Button
+            // ADMIN-UX-1: once published with nothing new to publish, the
+            // product page's next step (make items) is the main button.
+            variant={
+              publishState.latestVersion > 0 && !publishState.workingDirty ? "outline" : "default"
+            }
             onClick={() => post("publish")}
             disabled={!canWrite || !canPublish || incomplete || busy !== null}
             title={

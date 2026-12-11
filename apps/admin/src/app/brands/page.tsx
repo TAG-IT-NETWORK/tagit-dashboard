@@ -6,7 +6,15 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from "@tagit/ui";
 import { Building2, Loader2, Plus, RefreshCw } from "lucide-react";
 
+import { BrandChecklist } from "@/components/brand-checklist";
 import { BrandLogoField } from "@/components/brand-logo-field";
+import {
+  brandChecklist,
+  type CheckRow,
+  countTeamByBrand,
+  parseProductSummaries,
+  type ProductSummary,
+} from "@/lib/brand-checklist";
 import {
   type Brand,
   BRAND_LINKS,
@@ -90,6 +98,11 @@ export default function BrandsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // For the set-up checklists (ADMIN-UX-1). null: could not be read.
+  const [teamCounts, setTeamCounts] = useState<Map<string, number> | null>(null);
+  const [products, setProducts] = useState<ProductSummary[] | null>(null);
+  // A brand just added: its card is brought into view once the list has it.
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   // New brand
   const [name, setName] = useState("");
@@ -100,11 +113,15 @@ export default function BrandsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [list, free, who] = await Promise.all([
+      const [list, free, who, team, catalog] = await Promise.all([
         call("/api/brand-proxy"),
         call("/api/brand-proxy/unassigned"),
         call("/api/brand-proxy/acting"),
+        call("/api/team-proxy"),
+        call("/api/catalog-proxy/templates"),
       ]);
+      setTeamCounts(team.status === 200 ? countTeamByBrand(team.body) : null);
+      setProducts(catalog.status === 200 ? parseProductSummaries(catalog.body) : null);
       if (list.status !== 200 || list.body.ok !== true) {
         setError(brandError(list.body.error, list.status));
         setBrands([]);
@@ -128,6 +145,15 @@ export default function BrandsPage() {
     void load();
   }, [load]);
 
+  // After "Add", open the new brand's card at its checklist (ADMIN-UX-1).
+  useEffect(() => {
+    if (justAdded === null || !brands.some((b) => b.id === justAdded)) return;
+    Array.from(document.querySelectorAll("[data-brand]"))
+      .find((el) => el.getAttribute("data-brand") === justAdded)
+      ?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    setJustAdded(null);
+  }, [brands, justAdded]);
+
   const newId = idTouched ? id : suggestBrandId(name);
   const canCreate = name.trim().length > 0 && isValidBrandId(newId) && busy === null;
 
@@ -143,7 +169,8 @@ export default function BrandsPage() {
       setName("");
       setId("");
       setIdTouched(false);
-      setNotice([`${name.trim()} was added.`]);
+      setNotice([`${name.trim()} was added. Its set-up checklist is on its card below.`]);
+      setJustAdded(newId);
       await load();
     }
     setBusy(null);
@@ -340,6 +367,12 @@ export default function BrandsPage() {
             ])}
             brand={brand}
             acting={acting === brand.id}
+            checklist={brandChecklist(brand, {
+              teamCount: teamCounts === null ? null : (teamCounts.get(brand.id) ?? 0),
+              // While staff create for another brand the product list holds
+              // only that brand's products, so this one's are not known.
+              products: acting !== null && acting !== brand.id ? null : products,
+            })}
             unassigned={unassigned}
             busy={busy}
             onSave={(patch) => void save(brand, patch)}
@@ -465,6 +498,7 @@ function BrandLinksForm({
 function BrandCard({
   brand,
   acting,
+  checklist,
   unassigned,
   busy,
   onSave,
@@ -474,6 +508,8 @@ function BrandCard({
 }: {
   brand: Brand;
   acting: boolean;
+  /** The set-up checklist (ADMIN-UX-1). */
+  checklist: CheckRow[];
   /** null when the list could not be loaded. */
   unassigned: UnassignedTemplate[] | null;
   busy: string | null;
@@ -513,6 +549,13 @@ function BrandCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
+        <BrandChecklist
+          brand={brand}
+          rows={checklist}
+          acting={acting}
+          idle={idle}
+          onAct={() => onAct(true)}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <div className={FIELD}>
             <Label htmlFor={fieldId("name")}>Brand name</Label>
@@ -609,7 +652,11 @@ function BrandCard({
           onSave={onSave}
         />
 
-        <div className="border-t border-border pt-4 space-y-2" data-card-switch={brand.id}>
+        <div
+          id={fieldId("card")}
+          className="border-t border-border pt-4 space-y-2 scroll-mt-4"
+          data-card-switch={brand.id}
+        >
           <h3 className="text-sm font-medium flex flex-wrap items-center gap-2">
             Card payments
             <Badge variant={brand.cardCheckout ? "default" : "secondary"} data-card-state>
