@@ -110,12 +110,19 @@ export function RegistryTable({ rows }: { rows: RegistryRow[] }) {
                           </div>
                           <div className="font-mono text-xs text-muted-foreground">
                             {/^\d+$/.test(row.tokenId) ? (
-                              <Link href={`/assets/${row.tokenId}`} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-primary hover:underline" title="Open the asset page (lifecycle controls)">
+                              <Link
+                                href={`/assets/${row.tokenId}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 text-primary hover:underline"
+                                title="Open the asset page (lifecycle controls)"
+                              >
                                 #{row.tokenId}
                                 <ArrowUpRight className="h-3 w-3" />
                               </Link>
                             ) : (
-                              <span title="pre-mint placeholder id — not on-chain yet">#{row.tokenId}</span>
+                              <span title="pre-mint placeholder id — not on-chain yet">
+                                #{row.tokenId}
+                              </span>
                             )}
                           </div>
                         </div>
@@ -149,7 +156,10 @@ export function RegistryTable({ rows }: { rows: RegistryRow[] }) {
                       </td>
                       <td className="hidden px-4 py-3 md:table-cell">
                         {row.chainState ? (
-                          <Badge variant="secondary" className={CHAIN_STATE_CLASSES[row.chainState] ?? ""}>
+                          <Badge
+                            variant="secondary"
+                            className={CHAIN_STATE_CLASSES[row.chainState] ?? ""}
+                          >
                             {row.chainState}
                           </Badge>
                         ) : (

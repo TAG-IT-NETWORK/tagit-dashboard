@@ -2,8 +2,27 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ExternalLink, Flag, Loader2, RefreshCw, Shield, Zap } from "lucide-react";
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from "@tagit/ui";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ExternalLink,
+  Flag,
+  Loader2,
+  RefreshCw,
+  Shield,
+  Zap,
+} from "lucide-react";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+} from "@tagit/ui";
 import { VoidRemintWizard } from "@/components/binding/void-remint-wizard";
 import { validatePriceInput } from "@/lib/binding/activate";
 import { basescanTxUrl } from "@/lib/catalog/batch-logic";
@@ -134,7 +153,11 @@ export function LifecycleCard({
       const body = (await res.json().catch(() => null)) as unknown;
       const parsed = parseLifecycleStatus(body);
       if (!res.ok || !parsed) {
-        setStatusError(typeof (body as { error?: unknown })?.error === "string" ? ((body as { error: string }).error) : `status unavailable (HTTP ${res.status})`);
+        setStatusError(
+          typeof (body as { error?: unknown })?.error === "string"
+            ? (body as { error: string }).error
+            : `status unavailable (HTTP ${res.status})`,
+        );
         return;
       }
       setStatus(parsed);
@@ -150,7 +173,9 @@ export function LifecycleCard({
 
   const loadOwnerActions = useCallback(async () => {
     try {
-      const res = await fetch(`/api/catalog-proxy/assets/${tokenId}/owner-actions`, { cache: "no-store" });
+      const res = await fetch(`/api/catalog-proxy/assets/${tokenId}/owner-actions`, {
+        cache: "no-store",
+      });
       const body = (await res.json().catch(() => null)) as unknown;
       const parsed = parseOwnerActions(body);
       if (!res.ok || parsed === null) {
@@ -179,9 +204,14 @@ export function LifecycleCard({
   const addressCheck = validateAddress(address);
 
   const ready = (a: LifecycleAction): { ok: boolean; why: string | null } => {
-    if (!canRun(a, role)) return { ok: false, why: a.tier === "admin" ? "admin role required" : "editor role required" };
+    if (!canRun(a, role))
+      return {
+        ok: false,
+        why: a.tier === "admin" ? "admin role required" : "editor role required",
+      };
     if (a.needsReason && reason.trim() === "") return { ok: false, why: "reason required" };
-    if (a.needsPrice && !priceCheck.priceUsdc) return { ok: false, why: priceCheck.error ?? "price required" };
+    if (a.needsPrice && !priceCheck.priceUsdc)
+      return { ok: false, why: priceCheck.error ?? "price required" };
     if (a.needsAddress && !addressCheck.address) return { ok: false, why: addressCheck.error };
     return { ok: true, why: null };
   };
@@ -201,7 +231,11 @@ export function LifecycleCard({
       // Don't silently ignore the click: say what is missing and put the cursor there.
       setNudge(`${a.label}: ${gate.why}`);
       const target =
-        a.needsReason && reason.trim() === "" ? reasonRef : a.needsPrice && !priceCheck.priceUsdc ? priceRef : addressRef;
+        a.needsReason && reason.trim() === ""
+          ? reasonRef
+          : a.needsPrice && !priceCheck.priceUsdc
+            ? priceRef
+            : addressRef;
       target.current?.focus();
       return;
     }
@@ -246,7 +280,11 @@ export function LifecycleCard({
         break;
       case "resolve":
         path = "/api/catalog-proxy/lifecycle/resolve";
-        payload = { tokenId, reason: trimmedReason, ...(addressCheck.address ? { newOwner: addressCheck.address } : {}) };
+        payload = {
+          tokenId,
+          reason: trimmedReason,
+          ...(addressCheck.address ? { newOwner: addressCheck.address } : {}),
+        };
         break;
       case "recycle":
         path = "/api/catalog-proxy/lifecycle/recycle";
@@ -257,7 +295,11 @@ export function LifecycleCard({
         return;
     }
     try {
-      const res = await fetch(path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      const res = await fetch(path, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
       const body = (await res.json().catch(() => null)) as unknown;
       const summary = summarizeOutcome(a.kind, body, res.ok);
       setOutcome(summary);
@@ -267,7 +309,11 @@ export function LifecycleCard({
       }
       await loadStatus();
     } catch (err) {
-      setOutcome({ ok: false, lines: [err instanceof Error ? err.message : String(err)], explorerUrl: null });
+      setOutcome({
+        ok: false,
+        lines: [err instanceof Error ? err.message : String(err)],
+        explorerUrl: null,
+      });
     } finally {
       setBusy(null);
     }
@@ -276,7 +322,9 @@ export function LifecycleCard({
   const group = (g: LifecycleAction["group"]) => actions.filter((a) => a.group === g);
   const needsReason = actions.some((a) => a.needsReason);
   const needsPrice = actions.some((a) => a.needsPrice);
-  const needsAddress = actions.some((a) => a.needsAddress) || (state === ST.FLAGGED && status?.preFlagState === ST.CLAIMED);
+  const needsAddress =
+    actions.some((a) => a.needsAddress) ||
+    (state === ST.FLAGGED && status?.preFlagState === ST.CLAIMED);
 
   return (
     <Card className="border-emerald-500/30">
@@ -292,11 +340,19 @@ export function LifecycleCard({
           </div>
           <div className="flex items-center gap-2">
             {saleState && (
-              <Badge variant="secondary" className={saleState === "listed" ? "bg-green-500/10 text-green-500" : ""}>
+              <Badge
+                variant="secondary"
+                className={saleState === "listed" ? "bg-green-500/10 text-green-500" : ""}
+              >
                 {saleState === "listed" ? "listed" : saleState === "sold" ? "sold" : "not for sale"}
               </Badge>
             )}
-            <Button size="sm" variant="ghost" onClick={() => void loadStatus()} title="Refresh status">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void loadStatus()}
+              title="Refresh status"
+            >
               <RefreshCw className="h-4 w-4" />
             </Button>
           </div>
@@ -307,8 +363,13 @@ export function LifecycleCard({
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {FORWARD_STATES.map((code, i) => {
             const current = state === code;
-            const done = state !== null && state !== ST.FLAGGED && state !== ST.RECYCLED && state > code;
-            const donePre = state === ST.FLAGGED && status?.preFlagState !== null && status?.preFlagState !== undefined && status.preFlagState >= code;
+            const done =
+              state !== null && state !== ST.FLAGGED && state !== ST.RECYCLED && state > code;
+            const donePre =
+              state === ST.FLAGGED &&
+              status?.preFlagState !== null &&
+              status?.preFlagState !== undefined &&
+              status.preFlagState >= code;
             return (
               <span key={code} className="flex items-center gap-1.5">
                 {i > 0 && <span className="text-muted-foreground">→</span>}
@@ -327,32 +388,44 @@ export function LifecycleCard({
             );
           })}
           <span className="mx-1 h-4 w-px bg-border" aria-hidden />
-          <span className={`rounded-full border px-2.5 py-0.5 font-mono ${state === ST.FLAGGED ? "border-red-500 bg-red-500/15 text-red-500" : "border-border text-muted-foreground"}`}>
-            FLAGGED{state === ST.FLAGGED && status?.preFlagStateName ? ` (was ${status.preFlagStateName})` : ""}
+          <span
+            className={`rounded-full border px-2.5 py-0.5 font-mono ${state === ST.FLAGGED ? "border-red-500 bg-red-500/15 text-red-500" : "border-border text-muted-foreground"}`}
+          >
+            FLAGGED
+            {state === ST.FLAGGED && status?.preFlagStateName
+              ? ` (was ${status.preFlagStateName})`
+              : ""}
           </span>
-          <span className={`rounded-full border px-2.5 py-0.5 font-mono ${state === ST.RECYCLED ? "border-zinc-400 bg-zinc-500/15 text-zinc-300" : "border-border text-muted-foreground"}`}>
+          <span
+            className={`rounded-full border px-2.5 py-0.5 font-mono ${state === ST.RECYCLED ? "border-zinc-400 bg-zinc-500/15 text-zinc-300" : "border-border text-muted-foreground"}`}
+          >
             RECYCLED
           </span>
         </div>
 
         {statusError && (
-          <p className="text-xs text-yellow-500">Relayer status unavailable: {statusError}. Buttons use the on-chain state only.</p>
+          <p className="text-xs text-yellow-500">
+            Relayer status unavailable: {statusError}. Buttons use the on-chain state only.
+          </p>
         )}
 
         {/* Resolve round */}
         {state === ST.FLAGGED && status && (
           <div className="rounded-md border border-red-500/40 bg-red-500/5 px-3 py-2 text-sm">
             <p className="flex items-center gap-2 font-medium text-red-500">
-              <Flag className="h-4 w-4" /> Flagged — resolve needs {status.quorum} RESOLVER approvals
+              <Flag className="h-4 w-4" /> Flagged — resolve needs {status.quorum} RESOLVER
+              approvals
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               Approvals {status.approvals ?? 0}/{status.quorum}
-              {status.recipient && status.recipient !== "0x0000000000000000000000000000000000000000" ? ` · recipient locked to ${status.recipient}` : ""}
+              {status.recipient && status.recipient !== "0x0000000000000000000000000000000000000000"
+                ? ` · recipient locked to ${status.recipient}`
+                : ""}
               {status.quorumReached ? " · quorum reached — press Resolve to finish" : ""}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Resolve casts the relayer&apos;s approval and finishes once the quorum is met. The second approval comes from another
-              RESOLVER wallet on the{" "}
+              Resolve casts the relayer&apos;s approval and finishes once the quorum is met. The
+              second approval comes from another RESOLVER wallet on the{" "}
               <Link href={`/resolve/${tokenId}`} className="underline">
                 resolve page
               </Link>
@@ -371,22 +444,63 @@ export function LifecycleCard({
           <div className="grid gap-3 sm:grid-cols-3">
             {needsReason && (
               <div className="space-y-1 sm:col-span-1">
-                <Label htmlFor="lc-reason" className="text-xs">Reason — required for Flag, Delist, Resolve, Recycle (audit log)</Label>
-                <Input ref={reasonRef} id="lc-reason" value={reason} onChange={(e) => { setReason(e.target.value); setArmed(null); setNudge(null); }} placeholder="e.g. customer reported stolen" />
+                <Label htmlFor="lc-reason" className="text-xs">
+                  Reason — required for Flag, Delist, Resolve, Recycle (audit log)
+                </Label>
+                <Input
+                  ref={reasonRef}
+                  id="lc-reason"
+                  value={reason}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    setArmed(null);
+                    setNudge(null);
+                  }}
+                  placeholder="e.g. customer reported stolen"
+                />
               </div>
             )}
             {needsPrice && (
               <div className="space-y-1">
-                <Label htmlFor="lc-price" className="text-xs">Price (USDC)</Label>
-                <Input ref={priceRef} id="lc-price" value={price} onChange={(e) => { setPrice(e.target.value); setNudge(null); }} placeholder="23.33" className="font-mono" />
-                {price && priceCheck.error && <p className="text-xs text-destructive">{priceCheck.error}</p>}
+                <Label htmlFor="lc-price" className="text-xs">
+                  Price (USDC)
+                </Label>
+                <Input
+                  ref={priceRef}
+                  id="lc-price"
+                  value={price}
+                  onChange={(e) => {
+                    setPrice(e.target.value);
+                    setNudge(null);
+                  }}
+                  placeholder="23.33"
+                  className="font-mono"
+                />
+                {price && priceCheck.error && (
+                  <p className="text-xs text-destructive">{priceCheck.error}</p>
+                )}
               </div>
             )}
             {needsAddress && (
               <div className="space-y-1">
-                <Label htmlFor="lc-address" className="text-xs">{state === ST.FLAGGED ? "Recipient (optional, CLAIMED only)" : "Customer wallet"}</Label>
-                <Input ref={addressRef} id="lc-address" value={address} onChange={(e) => { setAddress(e.target.value); setArmed(null); setNudge(null); }} placeholder="0x…" className="font-mono text-xs" />
-                {address && addressCheck.error && <p className="text-xs text-destructive">{addressCheck.error}</p>}
+                <Label htmlFor="lc-address" className="text-xs">
+                  {state === ST.FLAGGED ? "Recipient (optional, CLAIMED only)" : "Customer wallet"}
+                </Label>
+                <Input
+                  ref={addressRef}
+                  id="lc-address"
+                  value={address}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                    setArmed(null);
+                    setNudge(null);
+                  }}
+                  placeholder="0x…"
+                  className="font-mono text-xs"
+                />
+                {address && addressCheck.error && (
+                  <p className="text-xs text-destructive">{addressCheck.error}</p>
+                )}
               </div>
             )}
           </div>
@@ -395,7 +509,9 @@ export function LifecycleCard({
         {/* Actions */}
         {actions.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {state === ST.RECYCLED ? "Recycled — terminal state, nothing more to do." : "No actions for this state."}
+            {state === ST.RECYCLED
+              ? "Recycled — terminal state, nothing more to do."
+              : "No actions for this state."}
           </p>
         ) : (
           <div className="space-y-3">
@@ -412,21 +528,40 @@ export function LifecycleCard({
                       const allowed = canRun(a, role);
                       const isBusy = busy === a.kind;
                       const isArmed = armed === a.kind;
-                      const destructive = a.kind === "recycle" || a.kind === "flag" || a.kind === "void-remint";
+                      const destructive =
+                        a.kind === "recycle" || a.kind === "flag" || a.kind === "void-remint";
                       return (
                         <div key={a.kind} className="flex flex-col gap-0.5">
                           <Button
                             size="sm"
-                            variant={g === "forward" ? "default" : destructive ? "destructive" : "outline"}
+                            variant={
+                              g === "forward" ? "default" : destructive ? "destructive" : "outline"
+                            }
                             disabled={!allowed || busy !== null}
                             onClick={() => void run(a)}
                             title={a.hint}
                           >
-                            {isBusy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : g === "forward" ? <Zap className="mr-1 h-3.5 w-3.5" /> : null}
-                            {isBusy ? "Working…" : isArmed ? `Confirm ${a.label.toLowerCase()} #${tokenId}` : a.label}
+                            {isBusy ? (
+                              <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                            ) : g === "forward" ? (
+                              <Zap className="mr-1 h-3.5 w-3.5" />
+                            ) : null}
+                            {isBusy
+                              ? "Working…"
+                              : isArmed
+                                ? `Confirm ${a.label.toLowerCase()} #${tokenId}`
+                                : a.label}
                           </Button>
-                          {isArmed && <span className="text-[11px] text-yellow-500">click again to run — this cannot be undone</span>}
-                          {!allowed && <span className="text-[11px] text-muted-foreground">{a.tier === "admin" ? "admin role required" : "editor role required"}</span>}
+                          {isArmed && (
+                            <span className="text-[11px] text-yellow-500">
+                              click again to run — this cannot be undone
+                            </span>
+                          )}
+                          {!allowed && (
+                            <span className="text-[11px] text-muted-foreground">
+                              {a.tier === "admin" ? "admin role required" : "editor role required"}
+                            </span>
+                          )}
                         </div>
                       );
                     })}
@@ -438,12 +573,23 @@ export function LifecycleCard({
         )}
 
         {outcome && (
-          <div className={`rounded-md border px-3 py-2 text-sm ${outcome.ok ? "border-green-500/40 bg-green-500/10" : "border-destructive/50 bg-destructive/10"}`}>
+          <div
+            className={`rounded-md border px-3 py-2 text-sm ${outcome.ok ? "border-green-500/40 bg-green-500/10" : "border-destructive/50 bg-destructive/10"}`}
+          >
             <p className="flex items-center gap-2 font-medium">
-              {outcome.ok ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <AlertTriangle className="h-4 w-4 text-destructive" />}
+              {outcome.ok ? (
+                <CheckCircle2 className="h-4 w-4 text-green-500" />
+              ) : (
+                <AlertTriangle className="h-4 w-4 text-destructive" />
+              )}
               {outcome.ok ? "Done" : "Failed"}
               {outcome.explorerUrl && (
-                <a href={outcome.explorerUrl} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs underline">
+                <a
+                  href={outcome.explorerUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ml-auto inline-flex items-center gap-1 text-xs underline"
+                >
                   tx <ExternalLink className="h-3 w-3" />
                 </a>
               )}
@@ -458,9 +604,13 @@ export function LifecycleCard({
 
         {/* Owner actions — triggered from the TAG IT mobile app (flag, list/delist, recycle) */}
         <div className="space-y-1.5">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Owner actions</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Owner actions
+          </p>
           {ownerActionsError && (
-            <p className="text-xs text-yellow-500">Owner actions unavailable: {ownerActionsError}.</p>
+            <p className="text-xs text-yellow-500">
+              Owner actions unavailable: {ownerActionsError}.
+            </p>
           )}
           {!ownerActionsError && ownerActions !== null && ownerActions.length === 0 && (
             <p className="text-sm text-muted-foreground">No owner actions yet</p>
@@ -468,7 +618,10 @@ export function LifecycleCard({
           {ownerActions && ownerActions.length > 0 && (
             <ul className="divide-y divide-border rounded-md border">
               {ownerActions.map((a) => {
-                const badge = OWNER_ACTION_STATUS_BADGE[a.status] ?? { label: a.status, variant: "secondary" as const };
+                const badge = OWNER_ACTION_STATUS_BADGE[a.status] ?? {
+                  label: a.status,
+                  variant: "secondary" as const,
+                };
                 return (
                   <li key={a.id} className="space-y-1 px-3 py-2 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -476,8 +629,12 @@ export function LifecycleCard({
                       <Badge variant={badge.variant}>{badge.label}</Badge>
                     </div>
                     <div className="space-y-0.5 text-xs text-muted-foreground">
-                      {a.status === "scheduled" && a.executeAt && <p>Executes {new Date(a.executeAt).toLocaleString()}</p>}
-                      {a.status === "failed" && a.error && <p className="text-destructive">{a.error}</p>}
+                      {a.status === "scheduled" && a.executeAt && (
+                        <p>Executes {new Date(a.executeAt).toLocaleString()}</p>
+                      )}
+                      {a.status === "failed" && a.error && (
+                        <p className="text-destructive">{a.error}</p>
+                      )}
                       {a.reason && <p>Reason: {a.reason}</p>}
                       {a.priceUsdc && (
                         <p>
@@ -493,7 +650,8 @@ export function LifecycleCard({
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 underline"
                           >
-                            {a.txHash.slice(0, 10)}…{a.txHash.slice(-8)} <ExternalLink className="h-3 w-3" />
+                            {a.txHash.slice(0, 10)}…{a.txHash.slice(-8)}{" "}
+                            <ExternalLink className="h-3 w-3" />
                           </a>
                         )}
                       </p>

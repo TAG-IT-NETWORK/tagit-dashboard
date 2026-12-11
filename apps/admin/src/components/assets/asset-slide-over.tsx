@@ -99,7 +99,12 @@ export function AssetSlideOver({ tokenId, onClose }: { tokenId: string; onClose:
   const restricted = detail?.restricted === true;
 
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={`Asset #${tokenId}`}>
+    <div
+      className="fixed inset-0 z-50"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Asset #${tokenId}`}
+    >
       {/* Overlay */}
       <button
         type="button"
@@ -130,9 +135,7 @@ export function AssetSlideOver({ tokenId, onClose }: { tokenId: string; onClose:
             </div>
           )}
 
-          {!loading && loadError && (
-            <p className="text-sm text-destructive">Error: {loadError}</p>
-          )}
+          {!loading && loadError && <p className="text-sm text-destructive">Error: {loadError}</p>}
 
           {!loading && !loadError && detail && (
             <>
@@ -164,7 +167,7 @@ export function AssetSlideOver({ tokenId, onClose }: { tokenId: string; onClose:
                     typeof detail.stateCode === "number" ? (
                       <StateBadge state={detail.stateCode} />
                     ) : (
-                      detail.lifecycleState ?? "—"
+                      (detail.lifecycleState ?? "—")
                     )
                   }
                 />
