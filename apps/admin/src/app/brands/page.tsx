@@ -32,6 +32,7 @@ import {
   suggestBrandId,
   type UnassignedTemplate,
 } from "@/lib/brands";
+import { useDraftFor } from "@/lib/assistant/fill";
 
 /**
  * /brands — brand records and "create for a brand" (TAP-T16, platform admins
@@ -108,6 +109,19 @@ export default function BrandsPage() {
   const [name, setName] = useState("");
   const [id, setId] = useState("");
   const [idTouched, setIdTouched] = useState(false);
+
+  // Ask TAG IT (ADMIN-AI-1): a brand draft fills these two fields and nothing
+  // else. Staff check them and press Add, which sends what it always sends.
+  useDraftFor("brand", (draft) => {
+    setName(draft.name);
+    setId(draft.id);
+    setIdTouched(true);
+    setError(null);
+    setNotice([
+      `Filled from Ask TAG IT: ${draft.name}, with the brand ID ${draft.id}. Check both, then press Add. The ID can never be changed.`,
+    ]);
+    document.getElementById("brand-name")?.focus();
+  });
 
   const load = useCallback(async () => {
     setLoading(true);

@@ -1,15 +1,17 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { ConnectButton, Badge } from "@tagit/ui";
+import { Badge, Button, ConnectButton } from "@tagit/ui";
 import { useCurrentUser } from "@tagit/auth";
-import { Menu } from "lucide-react";
+import { Menu, Sparkles } from "lucide-react";
 import { ChainSelector } from "./chain-selector";
 import { navItemFor } from "./sidebar";
 
 interface HeaderProps {
   /** Called when the hamburger button is pressed (mobile only). */
   onMenuClick?: () => void;
+  /** Opens Ask TAG IT (ADMIN-AI-1). No button when it is not switched on. */
+  onAskClick?: () => void;
 }
 
 /**
@@ -17,7 +19,7 @@ interface HeaderProps {
  * network and the wallet on the right. On a phone only the menu button, the
  * page name and the wallet stay, so the bar never runs wider than the screen.
  */
-export function Header({ onMenuClick }: HeaderProps) {
+export function Header({ onMenuClick, onAskClick }: HeaderProps) {
   const { badges, isConnected, isLoading } = useCurrentUser();
   const pathname = usePathname() ?? "";
   const title = navItemFor(pathname)?.name ?? "Staff console";
@@ -35,6 +37,13 @@ export function Header({ onMenuClick }: HeaderProps) {
       <p className="min-w-0 flex-1 truncate font-semibold tracking-tight" data-page-title>
         {title}
       </p>
+
+      {onAskClick && (
+        <Button variant="outline" size="sm" onClick={onAskClick} data-ask-button>
+          <Sparkles className="h-4 w-4 sm:mr-1.5" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Ask TAG IT</span>
+        </Button>
+      )}
 
       <div className="hidden sm:block">
         <ChainSelector />

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getSessionTenant, getTenantContext } from "@/lib/actor";
+import { assistantEnabled } from "@/lib/assistant/server";
 import { Inter } from "next/font/google";
 import { ThemeScript } from "@tagit/ui/theme-script";
 import { ClientShell } from "./client-shell";
@@ -31,7 +32,12 @@ export default async function RootLayout({
         <ThemeScript />
       </head>
       <body className={inter.className}>
-        <ClientShell tenant={tenant} actingBrand={actingBrand}>
+        {/* Ask TAG IT (ADMIN-AI-1): shown only when its key is set; brand accounts get no frame. */}
+        <ClientShell
+          tenant={tenant}
+          actingBrand={actingBrand}
+          assistant={tenant === null && assistantEnabled()}
+        >
           {children}
         </ClientShell>
       </body>

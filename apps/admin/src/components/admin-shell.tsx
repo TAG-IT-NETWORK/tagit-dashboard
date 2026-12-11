@@ -1,10 +1,11 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { useAccount } from "wagmi";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { ActingBrandBanner } from "./acting-brand-banner";
+import { AssistantPanel } from "./assistant/assistant-panel";
 import { Button } from "@tagit/ui";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { Wallet, Loader2 } from "lucide-react";
@@ -15,12 +16,21 @@ interface AdminShellProps {
   tenant?: string | null;
   /** The brand a platform admin is creating for, if any (TAP-T16). */
   actingBrand?: string | null;
+  /** Whether Ask TAG IT is switched on (ADMIN-AI-1): a button in the top bar opens it. */
+  assistant?: boolean;
 }
 
-export function AdminShell({ children, tenant = null, actingBrand = null }: AdminShellProps) {
+export function AdminShell({
+  children,
+  tenant = null,
+  actingBrand = null,
+  assistant = false,
+}: AdminShellProps) {
   const { isConnected, isConnecting } = useAccount();
   const { openConnectModal } = useConnectModal();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  const closeAsk = useCallback(() => setAskOpen(false), []);
 
   // E2E bypass: render content without a connected wallet so Playwright can
   // exercise the pages. Enabled only when NEXT_PUBLIC_E2E=true (set by the test
@@ -33,7 +43,10 @@ export function AdminShell({ children, tenant = null, actingBrand = null }: Admi
     <div className="flex h-screen bg-sidebar">
       <Sidebar tenant={tenant} mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-background">
-        <Header onMenuClick={() => setMobileOpen(true)} />
+        <Header
+          onMenuClick={() => setMobileOpen(true)}
+          onAskClick={assistant ? () => setAskOpen(true) : undefined}
+        />
         {actingBrand && <ActingBrandBanner brandId={actingBrand} />}
         <main className="flex-1">
           <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-6 md:py-8 lg:px-8">
@@ -61,6 +74,7 @@ export function AdminShell({ children, tenant = null, actingBrand = null }: Admi
           </div>
         </main>
       </div>
+      {assistant && <AssistantPanel open={askOpen} onClose={closeAsk} />}
     </div>
   );
 }

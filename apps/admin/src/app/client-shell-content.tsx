@@ -9,15 +9,17 @@ export function ClientShellContent({
   children,
   tenant = null,
   actingBrand = null,
+  assistant = false,
 }: {
   children: ReactNode;
   tenant?: string | null;
   actingBrand?: string | null;
+  assistant?: boolean;
 }) {
   return (
     <AppProviders>
       <Toaster>
-        <AdminShell tenant={tenant} actingBrand={actingBrand}>
+        <AdminShell tenant={tenant} actingBrand={actingBrand} assistant={assistant}>
           {children}
         </AdminShell>
       </Toaster>
