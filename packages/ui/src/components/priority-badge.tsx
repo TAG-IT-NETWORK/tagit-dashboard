@@ -33,11 +33,7 @@ export interface PriorityBadgeProps {
   className?: string;
 }
 
-export function PriorityBadge({
-  priority,
-  showIcon = true,
-  className,
-}: PriorityBadgeProps) {
+export function PriorityBadge({ priority, showIcon = true, className }: PriorityBadgeProps) {
   const config = priorityConfig[priority] ?? priorityConfig.LOW;
   const Icon = config.icon;
 

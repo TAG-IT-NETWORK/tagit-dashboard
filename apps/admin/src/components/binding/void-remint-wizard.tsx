@@ -85,7 +85,9 @@ export function VoidRemintWizard({
       });
       const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
       if (!res.ok || body?.ok !== true) {
-        setError(typeof body?.error === "string" ? body.error : `void-remint failed (${res.status})`);
+        setError(
+          typeof body?.error === "string" ? body.error : `void-remint failed (${res.status})`,
+        );
         return;
       }
       const exception = (body.exception ?? {}) as Record<string, unknown>;
@@ -115,8 +117,8 @@ export function VoidRemintWizard({
             Void + remint
           </DialogTitle>
           <DialogDescription>
-            Recycles the token on-chain (irreversible) and remints its content as a fresh token.
-            For binds past the anchor grace window.
+            Recycles the token on-chain (irreversible) and remints its content as a fresh token. For
+            binds past the anchor grace window.
           </DialogDescription>
         </DialogHeader>
 
@@ -180,7 +182,9 @@ export function VoidRemintWizard({
             </p>
             <dl className="space-y-1">
               <ResultRow label="New token">
-                {result.replacementTokenId ? `#${result.replacementTokenId}` : "pending (async mint)"}
+                {result.replacementTokenId
+                  ? `#${result.replacementTokenId}`
+                  : "pending (async mint)"}
               </ResultRow>
               <ResultRow label="Mint request">{result.mintRequestId ?? "—"}</ResultRow>
               <ResultRow label="Remint status">{result.remintStatus ?? "—"}</ResultRow>

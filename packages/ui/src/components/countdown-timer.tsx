@@ -38,7 +38,7 @@ export function CountdownTimer({
   className,
 }: CountdownTimerProps) {
   const [timeRemaining, setTimeRemaining] = useState<TimeRemaining>(() =>
-    calculateTimeRemaining(endTime)
+    calculateTimeRemaining(endTime),
   );
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export function CountdownTimer({
       className={cn(
         "flex items-center gap-1 font-mono",
         isUrgent ? "text-red-600" : "text-foreground",
-        className
+        className,
       )}
     >
       {showIcon && <Clock className="h-4 w-4" />}

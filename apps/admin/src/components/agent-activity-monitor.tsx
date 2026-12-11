@@ -1,16 +1,13 @@
 "use client";
 
-import { useAgentActivity, type AgentActivityEvent, type AgentActivityType } from "@tagit/contracts";
+import {
+  useAgentActivity,
+  type AgentActivityEvent,
+  type AgentActivityType,
+} from "@tagit/contracts";
 import { shortenAddress, getExplorerTxUrl } from "@tagit/contracts";
 import { useChainId } from "wagmi";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardDescription,
-  Badge,
-} from "@tagit/ui";
+import { Card, CardHeader, CardTitle, CardContent, CardDescription, Badge } from "@tagit/ui";
 import {
   Activity,
   Bot,
@@ -109,13 +106,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 
 // ─── Event Row ──────────────────────────────────────────────────────────
 
-function EventRow({
-  event,
-  chainId,
-}: {
-  event: AgentActivityEvent;
-  chainId: number;
-}) {
+function EventRow({ event, chainId }: { event: AgentActivityEvent; chainId: number }) {
   const config = TYPE_CONFIG[event.type];
   const Icon = config.icon;
 
@@ -158,10 +149,7 @@ export function AgentActivityMonitor({
   pollingInterval?: number;
 }) {
   const chainId = useChainId();
-  const { events, isLoading, error, refetch, enabled } = useAgentActivity(
-    limit,
-    pollingInterval,
-  );
+  const { events, isLoading, error, refetch, enabled } = useAgentActivity(limit, pollingInterval);
 
   return (
     <Card data-testid="agent-activity-monitor">

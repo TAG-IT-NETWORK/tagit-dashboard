@@ -55,28 +55,31 @@ export function RateLimitProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const handleError = useCallback((error: unknown): boolean => {
-    const errorString = error instanceof Error ? error.message : String(error);
-    const lowerError = errorString.toLowerCase();
+  const handleError = useCallback(
+    (error: unknown): boolean => {
+      const errorString = error instanceof Error ? error.message : String(error);
+      const lowerError = errorString.toLowerCase();
 
-    // Check for rate limit indicators
-    if (
-      lowerError.includes("429") ||
-      lowerError.includes("rate limit") ||
-      lowerError.includes("too many requests") ||
-      lowerError.includes("exceeded") ||
-      lowerError.includes("throttle")
-    ) {
-      // Try to extract retry-after
-      const retryMatch = errorString.match(/retry[- ]?after[:\s]*(\d+)/i);
-      const retryAfter = retryMatch ? parseInt(retryMatch[1]) : 60;
+      // Check for rate limit indicators
+      if (
+        lowerError.includes("429") ||
+        lowerError.includes("rate limit") ||
+        lowerError.includes("too many requests") ||
+        lowerError.includes("exceeded") ||
+        lowerError.includes("throttle")
+      ) {
+        // Try to extract retry-after
+        const retryMatch = errorString.match(/retry[- ]?after[:\s]*(\d+)/i);
+        const retryAfter = retryMatch ? parseInt(retryMatch[1]) : 60;
 
-      setRateLimited(retryAfter);
-      return true;
-    }
+        setRateLimited(retryAfter);
+        return true;
+      }
 
-    return false;
-  }, [setRateLimited]);
+      return false;
+    },
+    [setRateLimited],
+  );
 
   return (
     <RateLimitContext.Provider
@@ -148,17 +151,14 @@ export function RateLimitBanner() {
  */
 export function withRateLimitHandler<T extends (...args: unknown[]) => Promise<unknown>>(
   fn: T,
-  onRateLimit: () => void
+  onRateLimit: () => void,
 ): T {
   return (async (...args: Parameters<T>) => {
     try {
       return await fn(...args);
     } catch (error) {
       const errorString = error instanceof Error ? error.message : String(error);
-      if (
-        errorString.includes("429") ||
-        errorString.toLowerCase().includes("rate limit")
-      ) {
+      if (errorString.includes("429") || errorString.toLowerCase().includes("rate limit")) {
         onRateLimit();
       }
       throw error;
@@ -179,7 +179,7 @@ export function getBackoffDelay(attempt: number, baseMs: number = 1000): number 
 export async function retryWithBackoff<T>(
   fn: () => Promise<T>,
   maxAttempts: number = 3,
-  baseDelayMs: number = 1000
+  baseDelayMs: number = 1000,
 ): Promise<T> {
   let lastError: Error | null = null;
 

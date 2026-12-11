@@ -138,7 +138,9 @@ const crmColumns: ColumnDef<OutreachRecord>[] = [
       </Button>
     ),
     cell: ({ row }) => (
-      <div className="font-medium">{row.original.agentName ?? `Agent #${row.original.crawledAgentId}`}</div>
+      <div className="font-medium">
+        {row.original.agentName ?? `Agent #${row.original.crawledAgentId}`}
+      </div>
     ),
   },
   {
@@ -187,9 +189,7 @@ const crmColumns: ColumnDef<OutreachRecord>[] = [
     cell: ({ row }) => {
       const score = row.original.qualificationScore;
       return score != null ? (
-        <span className={`font-mono font-bold ${scoreColor(score)}`}>
-          {score}
-        </span>
+        <span className={`font-mono font-bold ${scoreColor(score)}`}>{score}</span>
       ) : (
         <span className="text-muted-foreground">—</span>
       );
@@ -289,7 +289,9 @@ export default function AdAgentPage() {
       setLoading(false);
     }
     fetchData();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Aggregate metrics across modes
@@ -301,7 +303,7 @@ export default function AdAgentPage() {
         onboarded: acc.onboarded + m.totalOnboarded,
         pitched: acc.pitched + m.totalPitched,
       }),
-      { crawled: 0, qualified: 0, onboarded: 0, pitched: 0 }
+      { crawled: 0, qualified: 0, onboarded: 0, pitched: 0 },
     );
     const demoMode = metrics.find((m) => m.mode === "demo");
     return {
@@ -312,11 +314,8 @@ export default function AdAgentPage() {
 
   // Outreach queue: records at queued/pitched/awaiting_response
   const outreachQueue = useMemo(
-    () =>
-      records.filter((r) =>
-        ["queued", "pitched", "awaiting_response"].includes(r.stage)
-      ),
-    [records]
+    () => records.filter((r) => ["queued", "pitched", "awaiting_response"].includes(r.stage)),
+    [records],
   );
 
   // Filtered CRM data
@@ -434,9 +433,7 @@ export default function AdAgentPage() {
               { label: "Onboarded", value: funnel.onboarded, color: "bg-green-500" },
             ].map((step) => (
               <div key={step.label} className="flex items-center gap-3">
-                <span className="w-24 text-sm text-muted-foreground text-right">
-                  {step.label}
-                </span>
+                <span className="w-24 text-sm text-muted-foreground text-right">{step.label}</span>
                 <div className="flex-1 h-8 bg-muted rounded-md overflow-hidden">
                   <div
                     className={`h-full ${step.color} rounded-md transition-all duration-500 flex items-center px-3`}
@@ -444,9 +441,7 @@ export default function AdAgentPage() {
                       width: `${Math.max((step.value / funnelMax) * 100, 4)}%`,
                     }}
                   >
-                    <span className="text-xs font-bold text-white">
-                      {step.value}
-                    </span>
+                    <span className="text-xs font-bold text-white">{step.value}</span>
                   </div>
                 </div>
               </div>
@@ -461,16 +456,12 @@ export default function AdAgentPage() {
         <Card>
           <CardHeader>
             <CardTitle>Outreach Queue</CardTitle>
-            <CardDescription>
-              {outreachQueue.length} agents in active pipeline
-            </CardDescription>
+            <CardDescription>{outreachQueue.length} agents in active pipeline</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
               {outreachQueue.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">
-                  No agents in queue
-                </p>
+                <p className="text-sm text-muted-foreground text-center py-4">No agents in queue</p>
               ) : (
                 outreachQueue.map((rec) => (
                   <div
@@ -499,10 +490,7 @@ export default function AdAgentPage() {
                             Score: {rec.qualificationScore}
                           </span>
                         )}
-                        <Badge
-                          variant="outline"
-                          className={`text-xs ${stageColor(rec.stage)}`}
-                        >
+                        <Badge variant="outline" className={`text-xs ${stageColor(rec.stage)}`}>
                           {stageLabel(rec.stage)}
                         </Badge>
                       </div>
@@ -522,9 +510,7 @@ export default function AdAgentPage() {
         <Card>
           <CardHeader>
             <CardTitle>Qualification Review</CardTitle>
-            <CardDescription>
-              {scores.length} scores pending human review
-            </CardDescription>
+            <CardDescription>{scores.length} scores pending human review</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
@@ -540,21 +526,14 @@ export default function AdAgentPage() {
                   >
                     <div className="flex flex-col gap-1 flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span
-                          className={`text-lg font-mono font-bold ${scoreColor(score.score)}`}
-                        >
+                        <span className={`text-lg font-mono font-bold ${scoreColor(score.score)}`}>
                           {score.score}
                         </span>
-                        <Badge
-                          variant="outline"
-                          className={categoryColor(score.category)}
-                        >
+                        <Badge variant="outline" className={categoryColor(score.category)}>
                           {score.category}
                         </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {score.reasoning}
-                      </p>
+                      <p className="text-xs text-muted-foreground truncate">{score.reasoning}</p>
                       <div className="flex gap-2 text-xs text-muted-foreground">
                         <span>Fit: {score.capabilityFit}</span>
                         <span>Rep: {score.reputationScore}</span>
@@ -594,9 +573,7 @@ export default function AdAgentPage() {
       <Card>
         <CardHeader>
           <CardTitle>Agent CRM</CardTitle>
-          <CardDescription>
-            {filteredRecords.length} outreach records
-          </CardDescription>
+          <CardDescription>{filteredRecords.length} outreach records</CardDescription>
         </CardHeader>
         <CardContent>
           {/* Filters */}
@@ -638,10 +615,7 @@ export default function AdAgentPage() {
                       >
                         {header.isPlaceholder
                           ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
+                          : flexRender(header.column.columnDef.header, header.getContext())}
                       </th>
                     ))}
                   </tr>
@@ -660,16 +634,10 @@ export default function AdAgentPage() {
                   ))
                 ) : table.getRowModel().rows.length ? (
                   table.getRowModel().rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="border-b hover:bg-muted/50 transition-colors"
-                    >
+                    <tr key={row.id} className="border-b hover:bg-muted/50 transition-colors">
                       {row.getVisibleCells().map((cell) => (
                         <td key={cell.id} className="px-4 py-3">
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       ))}
                     </tr>
@@ -691,8 +659,7 @@ export default function AdAgentPage() {
           {/* Pagination */}
           <div className="flex items-center justify-between mt-4">
             <div className="text-sm text-muted-foreground">
-              Showing {table.getRowModel().rows.length} of{" "}
-              {filteredRecords.length} records
+              Showing {table.getRowModel().rows.length} of {filteredRecords.length} records
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -712,8 +679,7 @@ export default function AdAgentPage() {
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <span className="text-sm">
-                Page {table.getState().pagination.pageIndex + 1} of{" "}
-                {table.getPageCount()}
+                Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
               </span>
               <Button
                 variant="outline"

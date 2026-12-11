@@ -297,10 +297,7 @@ function VoteList({ votes }: VoteListProps) {
       <CardContent>
         <div className="space-y-3">
           {displayedVotes.map((vote, idx) => (
-            <div
-              key={idx}
-              className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
-            >
+            <div key={idx} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
               <div className="flex items-center gap-3">
                 <Badge className={getSupportColor(vote.support)} variant="outline">
                   {getSupportLabel(vote.support)}
@@ -312,20 +309,14 @@ function VoteList({ votes }: VoteListProps) {
                   {getHouseDisplayName(vote.house)}
                 </Badge>
                 <span className="font-mono">{vote.weight.toLocaleString()}</span>
-                <span className="text-muted-foreground">
-                  {formatRelativeTime(vote.timestamp)}
-                </span>
+                <span className="text-muted-foreground">{formatRelativeTime(vote.timestamp)}</span>
               </div>
             </div>
           ))}
         </div>
 
         {votes.length > 5 && (
-          <Button
-            variant="ghost"
-            className="w-full mt-4"
-            onClick={() => setShowAll(!showAll)}
-          >
+          <Button variant="ghost" className="w-full mt-4" onClick={() => setShowAll(!showAll)}>
             {showAll ? (
               <>
                 <ChevronUp className="h-4 w-4 mr-2" />
@@ -364,9 +355,7 @@ function ExecutionDetails({ proposal }: ExecutionDetailsProps) {
           <Code className="h-5 w-5" />
           Execution Details
         </CardTitle>
-        <CardDescription>
-          Technical details about what this proposal will execute
-        </CardDescription>
+        <CardDescription>Technical details about what this proposal will execute</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {proposal.targets.map((target, idx) => (
@@ -539,7 +528,9 @@ export default function ProposalDetailPage() {
               <CardTitle className="text-lg">Vote Results</CardTitle>
               <CardDescription>
                 {totalVotes.toLocaleString()} total votes •{" "}
-                {quorumReached ? "Quorum reached" : `${(proposal.quorum - totalVotes).toLocaleString()} more needed for quorum`}
+                {quorumReached
+                  ? "Quorum reached"
+                  : `${(proposal.quorum - totalVotes).toLocaleString()} more needed for quorum`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -637,9 +628,7 @@ export default function ProposalDetailPage() {
                   />
                   <div>
                     <p className="text-sm font-medium">Voting Ends</p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDate(proposal.endTime)}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{formatDate(proposal.endTime)}</p>
                   </div>
                 </div>
                 {proposal.executedAt && (

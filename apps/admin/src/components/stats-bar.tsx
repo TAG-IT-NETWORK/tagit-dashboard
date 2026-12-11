@@ -75,7 +75,7 @@ export function StatsBar({ distribution, loading }: StatsBarProps) {
               >
                 {seg.percent >= 8 ? seg.value : ""}
               </div>
-            ) : null
+            ) : null,
           )}
         </div>
 

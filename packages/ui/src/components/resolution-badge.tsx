@@ -33,11 +33,7 @@ export interface ResolutionBadgeProps {
   className?: string;
 }
 
-export function ResolutionBadge({
-  resolution,
-  showIcon = true,
-  className,
-}: ResolutionBadgeProps) {
+export function ResolutionBadge({ resolution, showIcon = true, className }: ResolutionBadgeProps) {
   // Convert number to string if needed
   const resolutionKey: ResolutionType =
     typeof resolution === "number"

@@ -132,8 +132,8 @@ export function ItemsTab({ template, publishState, writable }: ItemsTabProps) {
             <p>
               {behind.length} of {rows.length} enumerated item{rows.length === 1 ? "" : "s"} still
               render{behind.length === 1 ? "s" : ""} a snapshot older than v
-              {publishState.latestVersion}. Publish never re-renders items implicitly — propagate
-              to move them onto the latest snapshot.
+              {publishState.latestVersion}. Publish never re-renders items implicitly — propagate to
+              move them onto the latest snapshot.
             </p>
             {writable && (
               <Button size="sm" onClick={() => setPropagateOpen(true)}>
@@ -183,11 +183,7 @@ export function ItemsTab({ template, publishState, writable }: ItemsTabProps) {
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={exportCsv}
-              disabled={visible.length === 0}
-            >
+            <Button variant="outline" onClick={exportCsv} disabled={visible.length === 0}>
               <Download className="h-4 w-4 mr-2" />
               Export CSV
             </Button>

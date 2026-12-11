@@ -140,11 +140,7 @@ const columns: ColumnDef<FlaggedAssetRow>[] = [
     accessorKey: "owner",
     header: "Owner",
     cell: ({ row }) => (
-      <AddressBadge
-        address={row.original.owner}
-        showCopy={false}
-        showEtherscan={false}
-      />
+      <AddressBadge address={row.original.owner} showCopy={false} showEtherscan={false} />
     ),
   },
   {
@@ -172,9 +168,7 @@ const columns: ColumnDef<FlaggedAssetRow>[] = [
     accessorKey: "timeOpen",
     header: "Time Open",
     cell: ({ row }) => (
-      <div className="text-sm font-mono">
-        {formatTimeOpen(row.original.flaggedAt)}
-      </div>
+      <div className="text-sm font-mono">{formatTimeOpen(row.original.flaggedAt)}</div>
     ),
   },
   {
@@ -192,10 +186,7 @@ const columns: ColumnDef<FlaggedAssetRow>[] = [
     cell: ({ row }) => <PriorityBadge priority={row.original.priority} />,
     sortingFn: (rowA, rowB) => {
       const priorityOrder = { HIGH: 0, MEDIUM: 1, LOW: 2 };
-      return (
-        priorityOrder[rowA.original.priority] -
-        priorityOrder[rowB.original.priority]
-      );
+      return priorityOrder[rowA.original.priority] - priorityOrder[rowB.original.priority];
     },
   },
   {
@@ -225,8 +216,8 @@ function AccessDenied() {
       </div>
       <h1 className="text-2xl font-bold">Access Denied</h1>
       <p className="text-muted-foreground text-center max-w-md">
-        You need the RESOLVER capability to access the resolution queue.
-        Contact an administrator to request access.
+        You need the RESOLVER capability to access the resolution queue. Contact an administrator to
+        request access.
       </p>
       <Link href="/dashboard">
         <Button variant="outline">Return to Dashboard</Button>
@@ -310,7 +301,9 @@ function FlagQueueContent() {
             Resolution Queue
           </h1>
           <p className="text-muted-foreground">
-            {isLoading ? "Loading flagged assets..." : `${stats.totalFlagged} assets awaiting resolution`}
+            {isLoading
+              ? "Loading flagged assets..."
+              : `${stats.totalFlagged} assets awaiting resolution`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -322,9 +315,7 @@ function FlagQueueContent() {
             )}
           </Button>
           {selectedCount > 0 && (
-            <Button variant="outline">
-              Bulk Resolve ({selectedCount} selected)
-            </Button>
+            <Button variant="outline">Bulk Resolve ({selectedCount} selected)</Button>
           )}
         </div>
       </div>
@@ -403,7 +394,8 @@ function FlagQueueContent() {
       <div className="flex items-center gap-2 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
         <AlertTriangle className="h-4 w-4 text-blue-600" />
         <span className="text-sm text-blue-600">
-          Note: Flag reason and reporter details require event indexer (Phase 5). Currently showing on-chain asset data.
+          Note: Flag reason and reporter details require event indexer (Phase 5). Currently showing
+          on-chain asset data.
         </span>
       </div>
 
@@ -411,9 +403,7 @@ function FlagQueueContent() {
       <Card>
         <CardHeader>
           <CardTitle>Flagged Assets</CardTitle>
-          <CardDescription>
-            {filteredData.length} assets awaiting resolution
-          </CardDescription>
+          <CardDescription>{filteredData.length} assets awaiting resolution</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="rounded-md border">
@@ -428,10 +418,7 @@ function FlagQueueContent() {
                       >
                         {header.isPlaceholder
                           ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
+                          : flexRender(header.column.columnDef.header, header.getContext())}
                       </th>
                     ))}
                   </tr>
@@ -442,27 +429,35 @@ function FlagQueueContent() {
                   // Loading skeleton
                   Array.from({ length: 5 }).map((_, i) => (
                     <tr key={i} className="border-b">
-                      <td className="px-4 py-3"><Skeleton className="h-4 w-4" /></td>
-                      <td className="px-4 py-3"><Skeleton className="h-5 w-16" /></td>
-                      <td className="px-4 py-3"><Skeleton className="h-5 w-32" /></td>
-                      <td className="px-4 py-3"><Skeleton className="h-5 w-20" /></td>
-                      <td className="px-4 py-3"><Skeleton className="h-5 w-16" /></td>
-                      <td className="px-4 py-3"><Skeleton className="h-5 w-16" /></td>
-                      <td className="px-4 py-3"><Skeleton className="h-8 w-16" /></td>
+                      <td className="px-4 py-3">
+                        <Skeleton className="h-4 w-4" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <Skeleton className="h-5 w-16" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <Skeleton className="h-5 w-32" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <Skeleton className="h-5 w-20" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <Skeleton className="h-5 w-16" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <Skeleton className="h-5 w-16" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <Skeleton className="h-8 w-16" />
+                      </td>
                     </tr>
                   ))
                 ) : table.getRowModel().rows.length ? (
                   table.getRowModel().rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="border-b hover:bg-muted/50 transition-colors"
-                    >
+                    <tr key={row.id} className="border-b hover:bg-muted/50 transition-colors">
                       {row.getVisibleCells().map((cell) => (
                         <td key={cell.id} className="px-4 py-3">
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       ))}
                     </tr>
@@ -484,8 +479,7 @@ function FlagQueueContent() {
           {/* Pagination */}
           <div className="flex items-center justify-between mt-4">
             <div className="text-sm text-muted-foreground">
-              Showing {table.getRowModel().rows.length} of {filteredData.length}{" "}
-              flagged assets
+              Showing {table.getRowModel().rows.length} of {filteredData.length} flagged assets
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -505,8 +499,7 @@ function FlagQueueContent() {
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <span className="text-sm">
-                Page {table.getState().pagination.pageIndex + 1} of{" "}
-                {table.getPageCount()}
+                Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
               </span>
               <Button
                 variant="outline"

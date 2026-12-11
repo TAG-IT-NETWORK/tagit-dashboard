@@ -44,8 +44,8 @@ export function IntegrityCheck({
       {result === "confirming" && (
         <div className="flex items-center gap-2 text-sm text-yellow-500">
           <ShieldQuestion className="h-4 w-4" />
-          On-chain already carries the newest version — confirmation pending, the served doc
-          catches up on the next sweep
+          On-chain already carries the newest version — confirmation pending, the served doc catches
+          up on the next sweep
         </div>
       )}
       {result === "mismatch" && (

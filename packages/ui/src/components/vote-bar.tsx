@@ -79,15 +79,9 @@ export function VoteBar({
 
       {/* Vote counts */}
       <div className="flex justify-between text-sm">
-        <span className="text-green-600 font-medium">
-          {forVotes.toLocaleString()}
-        </span>
-        <span className="text-red-600 font-medium">
-          {againstVotes.toLocaleString()}
-        </span>
-        <span className="text-gray-600 font-medium">
-          {abstainVotes.toLocaleString()}
-        </span>
+        <span className="text-green-600 font-medium">{forVotes.toLocaleString()}</span>
+        <span className="text-red-600 font-medium">{againstVotes.toLocaleString()}</span>
+        <span className="text-gray-600 font-medium">{abstainVotes.toLocaleString()}</span>
       </div>
 
       {/* Quorum status */}
@@ -95,9 +89,7 @@ export function VoteBar({
         <div className="text-xs text-muted-foreground">
           Quorum: {total.toLocaleString()} / {quorum.toLocaleString()} (
           {((total / quorum) * 100).toFixed(1)}%)
-          {total >= quorum && (
-            <span className="ml-1 text-green-600">✓ Reached</span>
-          )}
+          {total >= quorum && <span className="ml-1 text-green-600">✓ Reached</span>}
         </div>
       )}
     </div>

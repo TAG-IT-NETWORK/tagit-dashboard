@@ -3,14 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Button,
-  MetricCard,
-} from "@tagit/ui";
+import { Card, CardContent, CardHeader, CardTitle, Button, MetricCard } from "@tagit/ui";
 import {
   Wallet,
   TrendingUp,

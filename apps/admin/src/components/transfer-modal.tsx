@@ -173,10 +173,7 @@ export function TransferModal({ open, onOpenChange, tokenId, onSuccess }: Transf
             {isSuccess ? "Close" : "Cancel"}
           </Button>
           {!isSuccess && (
-            <Button
-              onClick={handleTransfer}
-              disabled={!validatedAddress || isBusy}
-            >
+            <Button onClick={handleTransfer} disabled={!validatedAddress || isBusy}>
               {isBusy ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />

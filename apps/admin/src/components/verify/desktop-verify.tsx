@@ -16,7 +16,16 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input } from "@tagit/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+} from "@tagit/ui";
 import { getExplorerTxUrl } from "@tagit/contracts";
 import { useChainId } from "wagmi";
 import { WagmiGuard } from "@/components/wagmi-guard";
@@ -71,8 +80,13 @@ function DesktopVerifyContent() {
   const [log, setLog] = useState<LogRow[]>([]);
   const [lookup, setLookup] = useState("");
 
-  const { tokenId: chainTokenId, isLoading: resolving, error: resolveError } = useTokenByTag(tagHash);
-  const tokenId: bigint | null = manualTokenId ?? (chainTokenId !== undefined ? chainTokenId : null);
+  const {
+    tokenId: chainTokenId,
+    isLoading: resolving,
+    error: resolveError,
+  } = useTokenByTag(tagHash);
+  const tokenId: bigint | null =
+    manualTokenId ?? (chainTokenId !== undefined ? chainTokenId : null);
 
   // ── 1. tap → read + decode ───────────────────────────────────────────────
   const readChip = useCallback(
@@ -117,11 +131,14 @@ function DesktopVerifyContent() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/catalog-proxy/assets/${tokenId.toString()}`, { cache: "no-store" });
+        const res = await fetch(`/api/catalog-proxy/assets/${tokenId.toString()}`, {
+          cache: "no-store",
+        });
         const body: unknown = await res.json().catch(() => null);
         if (cancelled) return;
         const d = readDetail(body);
-        if (!d) setDetailError(`asset ${tokenId.toString()} not found in the catalog (${res.status})`);
+        if (!d)
+          setDetailError(`asset ${tokenId.toString()} not found in the catalog (${res.status})`);
         else setDetail(d);
       } catch (err) {
         if (!cancelled) setDetailError(err instanceof Error ? err.message : "catalog unreachable");
@@ -133,7 +150,14 @@ function DesktopVerifyContent() {
   }, [tokenId]);
 
   useEffect(() => {
-    if (tokenId === null || tokenId === 0n || !scan || scan.kind !== "sun" || manualTokenId !== null) return;
+    if (
+      tokenId === null ||
+      tokenId === 0n ||
+      !scan ||
+      scan.kind !== "sun" ||
+      manualTokenId !== null
+    )
+      return;
     let cancelled = false;
     (async () => {
       try {
@@ -176,7 +200,13 @@ function DesktopVerifyContent() {
       const head = prev[0];
       if (head && head.uid === cardUid && head.title === verdict.title) return prev;
       return [
-        { at: Date.now(), uid: cardUid, level: verdict.level, title: verdict.title, tokenId: tokenId && tokenId > 0n ? tokenId.toString() : null },
+        {
+          at: Date.now(),
+          uid: cardUid,
+          level: verdict.level,
+          title: verdict.title,
+          tokenId: tokenId && tokenId > 0n ? tokenId.toString() : null,
+        },
         ...prev,
       ].slice(0, 12);
     });
@@ -242,17 +272,27 @@ function DesktopVerifyContent() {
 
       <Card>
         <CardContent className="flex flex-wrap items-center gap-4 pt-6 text-sm">
-          <span className={`flex items-center gap-2 ${bridge.wsConnected ? "text-green-500" : "text-yellow-500"}`}>
+          <span
+            className={`flex items-center gap-2 ${bridge.wsConnected ? "text-green-500" : "text-yellow-500"}`}
+          >
             {bridge.wsConnected ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
             {bridge.wsConnected ? "Bridge connected" : "Bridge not connected"}
           </span>
-          <span className={`flex items-center gap-2 ${bridge.readerConnected ? "text-green-500" : "text-muted-foreground"}`}>
+          <span
+            className={`flex items-center gap-2 ${bridge.readerConnected ? "text-green-500" : "text-muted-foreground"}`}
+          >
             <Usb className="h-4 w-4" />
-            {bridge.readerConnected ? (bridge.readerName ?? "Reader connected") : "No reader detected"}
+            {bridge.readerConnected
+              ? (bridge.readerName ?? "Reader connected")
+              : "No reader detected"}
           </span>
           <span className="flex items-center gap-2 text-muted-foreground">
             <Nfc className="h-4 w-4" />
-            {scanning ? "Reading chip…" : bridge.card ? `${bridge.card.chip} · ${bridge.card.uid}` : "Waiting for a chip…"}
+            {scanning
+              ? "Reading chip…"
+              : bridge.card
+                ? `${bridge.card.chip} · ${bridge.card.uid}`
+                : "Waiting for a chip…"}
           </span>
         </CardContent>
       </Card>
@@ -267,7 +307,11 @@ function DesktopVerifyContent() {
 
       {(scan || manualTokenId !== null) && (
         <div className="grid gap-4 lg:grid-cols-3">
-          <ProductCard detail={detail} error={detailError} loading={tokenId !== null && tokenId > 0n && !detail && !detailError} />
+          <ProductCard
+            detail={detail}
+            error={detailError}
+            loading={tokenId !== null && tokenId > 0n && !detail && !detailError}
+          />
           <ChainCard
             tokenId={tokenId}
             resolving={resolving}
@@ -289,15 +333,28 @@ function DesktopVerifyContent() {
           <CardContent>
             <ol className="space-y-2 text-sm">
               {detail.provenance.map((e, i) => (
-                <li key={`${e.txHash ?? "tx"}-${i}`} className="flex items-center justify-between gap-3 border-b border-border py-1.5 last:border-0">
+                <li
+                  key={`${e.txHash ?? "tx"}-${i}`}
+                  className="flex items-center justify-between gap-3 border-b border-border py-1.5 last:border-0"
+                >
                   <span>
                     <span className="font-medium">{e.label}</span>
                     <span className="ml-2 text-xs text-muted-foreground">{e.type}</span>
                   </span>
                   <span className="flex items-center gap-3 text-xs text-muted-foreground">
-                    {e.timestamp ? new Date(e.timestamp * 1000).toLocaleString() : e.blockNumber ? `block ${e.blockNumber}` : ""}
+                    {e.timestamp
+                      ? new Date(e.timestamp * 1000).toLocaleString()
+                      : e.blockNumber
+                        ? `block ${e.blockNumber}`
+                        : ""}
                     {e.txHash && (
-                      <a href={getExplorerTxUrl(chainId, e.txHash)} target="_blank" rel="noopener noreferrer" className="hover:text-foreground" title={e.txHash}>
+                      <a
+                        href={getExplorerTxUrl(chainId, e.txHash)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-foreground"
+                        title={e.txHash}
+                      >
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
                     )}
@@ -319,7 +376,9 @@ function DesktopVerifyContent() {
             <ul className="space-y-1 font-mono text-xs">
               {log.map((row) => (
                 <li key={row.at} className="flex flex-wrap gap-x-3">
-                  <span className="text-muted-foreground">{new Date(row.at).toLocaleTimeString()}</span>
+                  <span className="text-muted-foreground">
+                    {new Date(row.at).toLocaleTimeString()}
+                  </span>
                   <span className={levelText(row.level)}>{row.title}</span>
                   <span>{row.uid}</span>
                   {row.tokenId && (
@@ -349,7 +408,11 @@ function levelText(level: Verdict["level"]): string {
 
 function VerdictBanner({ verdict }: { verdict: Verdict }) {
   const Icon =
-    verdict.level === "authentic" ? ShieldCheck : verdict.level === "tamper" ? ShieldAlert : ShieldQuestion;
+    verdict.level === "authentic"
+      ? ShieldCheck
+      : verdict.level === "tamper"
+        ? ShieldAlert
+        : ShieldQuestion;
   const box =
     verdict.level === "authentic"
       ? "border-green-500/50 bg-green-500/10"
@@ -369,7 +432,15 @@ function VerdictBanner({ verdict }: { verdict: Verdict }) {
   );
 }
 
-function Row({ label, value, mono = false }: { label: string; value: React.ReactNode; mono?: boolean }) {
+function Row({
+  label,
+  value,
+  mono = false,
+}: {
+  label: string;
+  value: React.ReactNode;
+  mono?: boolean;
+}) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-border py-1.5 text-sm last:border-0">
       <span className="shrink-0 text-muted-foreground">{label}</span>
@@ -378,7 +449,15 @@ function Row({ label, value, mono = false }: { label: string; value: React.React
   );
 }
 
-function ProductCard({ detail, error, loading }: { detail: AssetDetail | null; error: string | null; loading: boolean }) {
+function ProductCard({
+  detail,
+  error,
+  loading,
+}: {
+  detail: AssetDetail | null;
+  error: string | null;
+  loading: boolean;
+}) {
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -397,11 +476,17 @@ function ProductCard({ detail, error, loading }: { detail: AssetDetail | null; e
           <div className="space-y-3">
             {detail.image && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={detail.image} alt={detail.name ?? `Token ${detail.tokenId}`} className="h-40 w-full rounded-md object-contain bg-muted/40" />
+              <img
+                src={detail.image}
+                alt={detail.name ?? `Token ${detail.tokenId}`}
+                className="h-40 w-full rounded-md object-contain bg-muted/40"
+              />
             )}
             <div>
               <p className="text-lg font-semibold">{detail.name ?? "Untitled"}</p>
-              {detail.description && <p className="text-sm text-muted-foreground">{detail.description}</p>}
+              {detail.description && (
+                <p className="text-sm text-muted-foreground">{detail.description}</p>
+              )}
             </div>
             <div>
               <Row label="Brand" value={detail.product.brand ?? "—"} />
@@ -462,10 +547,31 @@ function ChainCard({
           <p className="text-sm text-destructive">{resolveError}</p>
         ) : (
           <div>
-            <Row label="Token" value={id ? <Link href={`/assets/${id}`} className="font-mono text-primary hover:underline">#{id}</Link> : tokenId === 0n ? "not bound" : "—"} />
+            <Row
+              label="Token"
+              value={
+                id ? (
+                  <Link href={`/assets/${id}`} className="font-mono text-primary hover:underline">
+                    #{id}
+                  </Link>
+                ) : tokenId === 0n ? (
+                  "not bound"
+                ) : (
+                  "—"
+                )
+              }
+            />
             <Row
               label="Lifecycle"
-              value={detail ? <Badge variant="secondary">{detail.lifecycleState ?? stateName(detail.stateCode)}</Badge> : "—"}
+              value={
+                detail ? (
+                  <Badge variant="secondary">
+                    {detail.lifecycleState ?? stateName(detail.stateCode)}
+                  </Badge>
+                ) : (
+                  "—"
+                )
+              }
             />
             <Row label="Owner" value={detail?.owner ?? "—"} mono />
             <Row label="Tag hash" value={tagHash ?? detail?.tagHash ?? "—"} mono />
@@ -478,7 +584,10 @@ function ChainCard({
               }
             />
             <Row label="Anchored hash" value={detail?.verification?.metadataHash ?? "—"} mono />
-            <Row label="Network" value={chainId === 84532 ? "Base Sepolia (84532)" : String(chainId)} />
+            <Row
+              label="Network"
+              value={chainId === 84532 ? "Base Sepolia (84532)" : String(chainId)}
+            />
             {id && (
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" asChild>
@@ -498,7 +607,17 @@ function ChainCard({
   );
 }
 
-function ChipCard({ cardUid, chip, scan, server }: { cardUid: string | null; chip: string | null; scan: ScanInterpretation | null; server: ServerCheck | null }) {
+function ChipCard({
+  cardUid,
+  chip,
+  scan,
+  server,
+}: {
+  cardUid: string | null;
+  chip: string | null;
+  scan: ScanInterpretation | null;
+  server: ServerCheck | null;
+}) {
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -506,7 +625,9 @@ function ChipCard({ cardUid, chip, scan, server }: { cardUid: string | null; chi
       </CardHeader>
       <CardContent>
         {!scan ? (
-          <p className="text-sm text-muted-foreground">{cardUid ? `Looked up by UID ${cardUid} — no chip read.` : "No chip read."}</p>
+          <p className="text-sm text-muted-foreground">
+            {cardUid ? `Looked up by UID ${cardUid} — no chip read.` : "No chip read."}
+          </p>
         ) : (
           <div>
             <Row label="UID" value={cardUid ?? "—"} mono />
@@ -519,7 +640,9 @@ function ChipCard({ cardUid, chip, scan, server }: { cardUid: string | null; chi
                   label="Signature (bridge)"
                   value={
                     scan.sun.cmacVerified ? (
-                      <span className="flex items-center justify-end gap-1 text-green-500"><CheckCircle2 className="h-4 w-4" /> valid</span>
+                      <span className="flex items-center justify-end gap-1 text-green-500">
+                        <CheckCircle2 className="h-4 w-4" /> valid
+                      </span>
                     ) : (
                       <span className="text-destructive">INVALID</span>
                     )
@@ -533,7 +656,9 @@ function ChipCard({ cardUid, chip, scan, server }: { cardUid: string | null; chi
                     ) : server.skipped ? (
                       <span className="text-muted-foreground">{server.skipped}</span>
                     ) : server.verified ? (
-                      <span className="text-green-500">{server.cmacVerified ? "CMAC verified" : "counter check passed"}</span>
+                      <span className="text-green-500">
+                        {server.cmacVerified ? "CMAC verified" : "counter check passed"}
+                      </span>
                     ) : (
                       <span className="text-destructive">{server.reason ?? "failed"}</span>
                     )
@@ -543,7 +668,16 @@ function ChipCard({ cardUid, chip, scan, server }: { cardUid: string | null; chi
                 <Row label="PICC" value={scan.sun.picc} mono />
               </>
             ) : (
-              <Row label="SUN" value={scan.kind === "blank" ? "none (blank chip)" : scan.kind === "undecoded" ? scan.reason : "not a TAG IT record"} />
+              <Row
+                label="SUN"
+                value={
+                  scan.kind === "blank"
+                    ? "none (blank chip)"
+                    : scan.kind === "undecoded"
+                      ? scan.reason
+                      : "not a TAG IT record"
+                }
+              />
             )}
             {scan.kind !== "blank" && scan.url && <Row label="URL" value={scan.url} mono />}
           </div>

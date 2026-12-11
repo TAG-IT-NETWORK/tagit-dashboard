@@ -73,7 +73,7 @@ function eventToLogEntry(event: DemoEvent, id: number): LogEntry {
     "agent:pitched": `Pitched: ${name}`,
     "agent:response": `Response from ${name}: ${(event as Record<string, unknown>).responseType}`,
     "demo:started": `Demo started: ${name}`,
-    "demo:completed": `Demo ${(event as Record<string, unknown>).passed ? "passed" : "failed"}: ${name} (${((event as Record<string, unknown>).confidence as number * 100).toFixed(0)}%)`,
+    "demo:completed": `Demo ${(event as Record<string, unknown>).passed ? "passed" : "failed"}: ${name} (${(((event as Record<string, unknown>).confidence as number) * 100).toFixed(0)}%)`,
     "agent:onboarded": `Onboarded: ${name}`,
     "pipeline:complete": `Pipeline complete! ${(event as Record<string, unknown>).onboarded} onboarded`,
     "pipeline:error": `Error: ${(event as Record<string, unknown>).message}`,
@@ -221,7 +221,9 @@ export default function DemoPage() {
         }
         if (type === "demo:started") existing.stage = "demo running";
         if (type === "demo:completed") {
-          existing.stage = (event as Record<string, unknown>).passed ? "demo passed" : "demo failed";
+          existing.stage = (event as Record<string, unknown>).passed
+            ? "demo passed"
+            : "demo failed";
         }
         if (type === "agent:onboarded") existing.stage = "onboarded";
 
@@ -289,9 +291,15 @@ export default function DemoPage() {
       if (sseConnected) {
         // Subscribe to all event types
         const eventTypes = [
-          "pipeline:start", "agent:discovered", "agent:qualified",
-          "agent:pitched", "agent:response", "demo:started",
-          "demo:completed", "agent:onboarded", "pipeline:complete",
+          "pipeline:start",
+          "agent:discovered",
+          "agent:qualified",
+          "agent:pitched",
+          "agent:response",
+          "demo:started",
+          "demo:completed",
+          "agent:onboarded",
+          "pipeline:complete",
           "pipeline:error",
         ];
         for (const eventType of eventTypes) {
@@ -322,10 +330,14 @@ export default function DemoPage() {
       const delay = eventTime - firstEventTime;
 
       await new Promise<void>((resolve) => {
-        setTimeout(() => {
-          processEvent({ ...event, timestamp: new Date(baseTime + delay).toISOString() });
-          resolve();
-        }, delay - (i > 0 ? new Date(mockDemoEvents[i - 1]!.timestamp).getTime() - firstEventTime : 0));
+        setTimeout(
+          () => {
+            processEvent({ ...event, timestamp: new Date(baseTime + delay).toISOString() });
+            resolve();
+          },
+          delay -
+            (i > 0 ? new Date(mockDemoEvents[i - 1]!.timestamp).getTime() - firstEventTime : 0),
+        );
       });
     }
   }, [processEvent, resetState]);
@@ -373,7 +385,9 @@ export default function DemoPage() {
           <div className="flex items-center gap-1 rounded-lg border border-border p-1">
             <button
               className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                mode === "controlled" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                mode === "controlled"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
               onClick={() => setMode("controlled")}
               disabled={running}
@@ -382,7 +396,9 @@ export default function DemoPage() {
             </button>
             <button
               className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                mode === "live" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                mode === "live"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
               onClick={() => setMode("live")}
               disabled={running}
@@ -497,9 +513,7 @@ export default function DemoPage() {
               <Radio className="h-4 w-4" />
               Activity Log
             </CardTitle>
-            <CardDescription>
-              {logs.length} events
-            </CardDescription>
+            <CardDescription>{logs.length} events</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-[360px] overflow-y-auto space-y-1 font-mono text-sm">
@@ -513,7 +527,9 @@ export default function DemoPage() {
                     key={log.id}
                     className={`flex items-start gap-2 py-1 ${logColorClasses[log.color]}`}
                   >
-                    <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${logDotClasses[log.color]}`} />
+                    <div
+                      className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${logDotClasses[log.color]}`}
+                    />
                     <span className="text-muted-foreground text-xs flex-shrink-0 w-20">
                       {new Date(log.timestamp).toLocaleTimeString()}
                     </span>
@@ -533,9 +549,7 @@ export default function DemoPage() {
               <Users className="h-4 w-4" />
               Agent Scores
             </CardTitle>
-            <CardDescription>
-              {agents.size} agents discovered
-            </CardDescription>
+            <CardDescription>{agents.size} agents discovered</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-[360px] overflow-y-auto">
@@ -547,10 +561,18 @@ export default function DemoPage() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b bg-muted/50">
-                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Agent</th>
-                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Category</th>
-                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Score</th>
-                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Stage</th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                        Agent
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                        Category
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                        Score
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                        Stage
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
