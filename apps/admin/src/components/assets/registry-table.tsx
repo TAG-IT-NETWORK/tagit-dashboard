@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Badge, Card, CardContent, Input } from "@tagit/ui";
-import { Search, ShieldOff, ArrowUpRight } from "lucide-react";
+import { Badge, Button, Card, CardContent, Input } from "@tagit/ui";
+import { Search, ShieldOff, ArrowRight } from "lucide-react";
 import type { RegistryRow } from "@/lib/catalog/types";
 import { AnchorDot } from "./anchor-dot";
 import { AssetSlideOver } from "./asset-slide-over";
@@ -31,6 +31,9 @@ const LIFECYCLE_CLASSES: Record<string, string> = {
   anchored: "bg-green-500/10 text-green-500",
   recycled: "bg-muted text-muted-foreground line-through",
 };
+
+/** A minted item has a numeric id; a pre-mint placeholder has no asset page. */
+const isOnChainId = (tokenId: string) => /^\d+$/.test(tokenId);
 
 export function RegistryTable({ rows }: { rows: RegistryRow[] }) {
   const [search, setSearch] = useState("");
@@ -74,12 +77,15 @@ export function RegistryTable({ rows }: { rows: RegistryRow[] }) {
                   <th className="hidden px-4 py-3 md:table-cell">Bound</th>
                   <th className="hidden px-4 py-3 md:table-cell">Price</th>
                   <th className="px-4 py-3">Anchor</th>
+                  <th className="px-4 py-3">
+                    <span className="sr-only">Asset page</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {visible.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                    <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
                       {rows.length === 0
                         ? "No catalog items on this page match the current filters."
                         : "No items match your search."}
@@ -109,14 +115,15 @@ export function RegistryTable({ rows }: { rows: RegistryRow[] }) {
                             )}
                           </div>
                           <div className="font-mono text-xs text-muted-foreground">
-                            {/^\d+$/.test(row.tokenId) ? (
-                              <Link href={`/assets/${row.tokenId}`} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-primary hover:underline" title="Open the asset page (lifecycle controls)">
-                                #{row.tokenId}
-                                <ArrowUpRight className="h-3 w-3" />
-                              </Link>
-                            ) : (
-                              <span title="pre-mint placeholder id — not on-chain yet">#{row.tokenId}</span>
-                            )}
+                            <span
+                              title={
+                                isOnChainId(row.tokenId)
+                                  ? undefined
+                                  : "pre-mint placeholder id — not on-chain yet"
+                              }
+                            >
+                              #{row.tokenId}
+                            </span>
                           </div>
                         </div>
                       </td>
@@ -149,7 +156,10 @@ export function RegistryTable({ rows }: { rows: RegistryRow[] }) {
                       </td>
                       <td className="hidden px-4 py-3 md:table-cell">
                         {row.chainState ? (
-                          <Badge variant="secondary" className={CHAIN_STATE_CLASSES[row.chainState] ?? ""}>
+                          <Badge
+                            variant="secondary"
+                            className={CHAIN_STATE_CLASSES[row.chainState] ?? ""}
+                          >
                             {row.chainState}
                           </Badge>
                         ) : (
@@ -174,6 +184,25 @@ export function RegistryTable({ rows }: { rows: RegistryRow[] }) {
                       </td>
                       <td className="px-4 py-3">
                         <AnchorDot verdict={row.verdict} />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {/* ADMIN-UX-1: the asset page (lifecycle controls) is a
+                            button on every row, not a small link under the
+                            name. A click elsewhere on the row still opens the
+                            quick-look panel. */}
+                        {isOnChainId(row.tokenId) && (
+                          <Button asChild size="sm" variant="outline">
+                            <Link
+                              href={`/assets/${row.tokenId}`}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Open asset #${row.tokenId}`}
+                              data-open-asset={row.tokenId}
+                            >
+                              Open
+                              <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
+                            </Link>
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))

@@ -57,9 +57,10 @@ interface NavGroup {
 }
 
 /**
- * Sidebar groups. The physical/hardware workflow comes first because it is
- * what an operator does every day (catalog → batch → binding station);
- * governance, AI and testing tools are separated so they stop hiding it.
+ * Sidebar groups. The daily flow comes first, in the order it is done
+ * (ADMIN-UX-1): set up the brand, add its product, make items, bind their
+ * tags, then look after the items. Governance, AI and testing tools are
+ * separated so they stop hiding it.
  */
 /**
  * Brand (tenant-scoped) sessions get NO menu: the console is for TAG IT staff
@@ -76,16 +77,19 @@ export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
     accent: "border-emerald-500",
     items: [
       { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      // TAP-T16: brand records and "create for a brand". Platform admins only
+      // (the role middleware sends everyone else to /403).
+      { name: "Brands", href: "/brands", icon: Building2, platformOnly: true },
+      { name: "Catalog", href: "/catalog", icon: BookOpen },
       {
         name: "Binding Station",
         href: "/station",
         icon: Nfc,
         match: (pathname) => pathname.includes("/batch/bind"),
       },
+      { name: "Assets", href: "/assets", icon: Package },
       { name: "Verify", href: "/verify", icon: ScanLine },
       { name: "Chip Tools", href: "/chip-tools", icon: Cpu },
-      { name: "Catalog", href: "/catalog", icon: BookOpen },
-      { name: "Assets", href: "/assets", icon: Package },
       { name: "Assembly Line", href: "/assembly-line", icon: Factory, platformOnly: true },
     ],
   },
@@ -94,15 +98,13 @@ export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
     dot: "bg-sky-500",
     accent: "border-sky-500",
     items: [
+      // META-T32: admin_users roster CRUD. Visible to everyone; the role
+      // middleware sends non-admins to /403. First here: a new brand's first
+      // user is added on this page.
+      { name: "Team", href: "/team", icon: UsersRound },
       { name: "Users", href: "/users", icon: Users, platformOnly: true },
       { name: "Badges", href: "/badges", icon: BadgeCheck, platformOnly: true },
       { name: "Capabilities", href: "/capabilities", icon: Shield, platformOnly: true },
-      // META-T32: admin_users roster CRUD. Visible to everyone; the role
-      // middleware sends non-admins to /403.
-      { name: "Team", href: "/team", icon: UsersRound },
-      // TAP-T16: brand records and "create for a brand". Platform admins only
-      // (the role middleware sends everyone else to /403).
-      { name: "Brands", href: "/brands", icon: Building2, platformOnly: true },
     ],
   },
   {

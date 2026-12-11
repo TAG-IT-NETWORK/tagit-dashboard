@@ -1,18 +1,46 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Button } from "@tagit/ui";
-import { Building2 } from "lucide-react";
+import { ArrowRight, Building2 } from "lucide-react";
+
+import { actingBrandNext, parseProductSummaries, type ProductSummary } from "@/lib/brand-checklist";
 
 /**
  * Shown on every page while a platform admin is creating for a brand
  * (TAP-T16). Everything the catalog, batches and binding station show and
  * make is that brand's until this is stopped, so it must never be possible
  * to forget it is on.
+ *
+ * It also offers the brand's next step (ADMIN-UX-1): add a product, publish
+ * it, make items, then the Binding Station. It only links; it reads the
+ * product list, which is already limited to this brand.
  */
 export function ActingBrandBanner({ brandId }: { brandId: string }) {
   const [stopping, setStopping] = useState(false);
   const [failed, setFailed] = useState(false);
+  const pathname = usePathname() ?? "";
+  const [products, setProducts] = useState<ProductSummary[] | null>(null);
+
+  // Read again on every page change: publishing or making items moves the step on.
+  useEffect(() => {
+    let live = true;
+    fetch("/api/catalog-proxy/templates", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: unknown) => {
+        if (live) setProducts(parseProductSummaries(body));
+      })
+      .catch(() => {
+        if (live) setProducts(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [pathname, brandId]);
+
+  const next = actingBrandNext(products, pathname);
 
   async function stop() {
     setStopping(true);
@@ -47,6 +75,14 @@ export function ActingBrandBanner({ brandId }: { brandId: string }) {
       </span>
       <span className="flex items-center gap-3">
         {failed && <span className="text-destructive">Could not stop. Try again.</span>}
+        {next && (
+          <Button asChild size="sm" data-acting-next>
+            <Link href={next.href}>
+              Next: {next.label}
+              <ArrowRight className="h-4 w-4 ml-1" aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
         <Button size="sm" variant="outline" onClick={() => void stop()} disabled={stopping}>
           Stop
         </Button>

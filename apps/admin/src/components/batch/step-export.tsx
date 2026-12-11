@@ -1,16 +1,16 @@
 "use client";
 
 /**
- * Wizard step 3 — label export + binding handoff (META-T34). The download is
+ * Wizard step 3 — binding handoff + label export (META-T34, ADMIN-UX-1). The download is
  * a plain navigation to the export proxy (attachment Content-Disposition);
  * the CSV itself is rendered upstream (tokenId,tagUid,serial,verifyUrl —
  * every cell quoted + formula-neutralized, REQ-S-29 export guard).
  */
 
-import Link from "next/link";
 import { Button } from "@tagit/ui";
-import { ArrowRight, CheckCircle2, Download, ExternalLink } from "lucide-react";
+import { CheckCircle2, Download, ExternalLink } from "lucide-react";
 
+import { NextStep } from "@/components/next-step";
 import { FORMULA_GUARD_EXPORT_COPY, basescanTxUrl } from "@/lib/catalog/batch-logic";
 import type { BatchDto, BatchProgress } from "@/lib/catalog/batch-types";
 
@@ -49,8 +49,18 @@ export function StepExport({ templateId, batch, progress }: StepExportProps) {
         )}
       </div>
 
+      {/* ADMIN-UX-1: binding is the next step, so it is the big button. The
+          station lives under the wizard route (META-T35, /batch/bind). */}
+      <NextStep
+        id="bind"
+        title="Next: attach a tag to each item"
+        detail="The items stay without a tag until each one is bound at the binding station. Activate & list comes after, on the same screen."
+        action="Open the binding station"
+        href={`/catalog/${templateId}/batch/bind?batch=${batch.id}`}
+      />
+
       <div className="space-y-2">
-        <Button asChild>
+        <Button asChild variant="outline">
           <a href={`/api/catalog-proxy/batches/${batch.id}/export.csv`} download>
             <Download className="h-4 w-4 mr-2" />
             Download labels CSV
@@ -61,22 +71,6 @@ export function StepExport({ templateId, batch, progress }: StepExportProps) {
           minted token, ready for the label printer.
         </p>
         <p className="text-xs text-muted-foreground">{FORMULA_GUARD_EXPORT_COPY}</p>
-      </div>
-
-      <div className="rounded-md border bg-muted/40 px-3 py-3 text-sm space-y-2">
-        <p className="font-medium">Next: bind tags</p>
-        <p className="text-xs text-muted-foreground">
-          Tokens minted to the treasury address stay pre-bind until each physical tag is attached at
-          the binding station.
-        </p>
-        {/* META-T35 binding station — lives under the wizard route (/batch/bind). */}
-        <Link
-          href={`/catalog/${templateId}/batch/bind?batch=${batch.id}`}
-          className="inline-flex items-center gap-1 text-sm underline underline-offset-4"
-        >
-          Hand off to binding station
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
       </div>
     </div>
   );
