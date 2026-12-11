@@ -221,15 +221,15 @@ function ProposalCard({ proposal, currentBlock, chainId }: ProposalCardProps) {
 
         {/* Vote breakdown */}
         <div className="grid grid-cols-3 gap-2 text-xs text-center">
-          <div className="rounded bg-green-500/10 px-2 py-1.5">
-            <p className="font-semibold text-green-500">{formatVotes(proposal.forVotes)}</p>
+          <div className="rounded bg-success/10 px-2 py-1.5">
+            <p className="font-semibold text-success">{formatVotes(proposal.forVotes)}</p>
             <p className="text-muted-foreground">For</p>
           </div>
-          <div className="rounded bg-red-500/10 px-2 py-1.5">
-            <p className="font-semibold text-red-500">{formatVotes(proposal.againstVotes)}</p>
+          <div className="rounded bg-destructive/10 px-2 py-1.5">
+            <p className="font-semibold text-destructive">{formatVotes(proposal.againstVotes)}</p>
             <p className="text-muted-foreground">Against</p>
           </div>
-          <div className="rounded bg-gray-500/10 px-2 py-1.5">
+          <div className="rounded bg-muted px-2 py-1.5">
             <p className="font-semibold text-muted-foreground">
               {formatVotes(proposal.abstainVotes)}
             </p>
@@ -445,7 +445,7 @@ export default function GovernancePage() {
           title="Active Proposals"
           value={loading ? "—" : activeCount}
           icon={<Clock className="h-5 w-5" />}
-          className={activeCount > 0 ? "border-green-500/50" : ""}
+          className={activeCount > 0 ? "border-success/50" : ""}
         />
         <MetricCard
           title="Total Proposals"
@@ -542,7 +542,7 @@ export default function GovernancePage() {
       {!loading && activeProposals.length > 0 && (
         <div className="space-y-4">
           <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Clock className="h-5 w-5 text-green-500" />
+            <Clock className="h-5 w-5 text-success" />
             Active Proposals
             <Badge variant="secondary">{activeProposals.length}</Badge>
           </h2>

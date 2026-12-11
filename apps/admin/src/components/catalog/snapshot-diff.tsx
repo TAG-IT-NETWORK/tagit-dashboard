@@ -31,8 +31,8 @@ export function SnapshotDiff({ older, newer, olderLabel, newerLabel }: SnapshotD
   return (
     <div className="rounded-md border overflow-hidden">
       <div className="flex justify-between border-b bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground">
-        <span className="text-red-500">− {olderLabel}</span>
-        <span className="text-green-500">+ {newerLabel}</span>
+        <span className="text-destructive">− {olderLabel}</span>
+        <span className="text-success">+ {newerLabel}</span>
       </div>
       <pre className="max-h-72 overflow-auto text-xs leading-5 font-mono p-0 m-0">
         {diff.map((line, i) => {
@@ -46,14 +46,14 @@ export function SnapshotDiff({ older, newer, olderLabel, newerLabel }: SnapshotD
           }
           if (line.type === "del") {
             return (
-              <div key={i} className="px-3 bg-red-500/10 text-red-500">
+              <div key={i} className="px-3 bg-destructive/10 text-destructive">
                 {"- "}
                 {line.left}
               </div>
             );
           }
           return (
-            <div key={i} className="px-3 bg-green-500/10 text-green-500">
+            <div key={i} className="px-3 bg-success/10 text-success">
               {"+ "}
               {line.right}
             </div>

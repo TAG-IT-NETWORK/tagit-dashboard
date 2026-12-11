@@ -16,8 +16,8 @@ describe("ResolutionBadge", () => {
 
     it("applies green styling for CLEAR", () => {
       const { container } = render(<ResolutionBadge resolution="CLEAR" />);
-      expect(container.firstChild).toHaveClass("bg-green-500/10");
-      expect(container.firstChild).toHaveClass("text-green-600");
+      expect(container.firstChild).toHaveClass("bg-success/10");
+      expect(container.firstChild).toHaveClass("text-success");
     });
   });
 
@@ -34,8 +34,8 @@ describe("ResolutionBadge", () => {
 
     it("applies yellow styling for QUARANTINE", () => {
       const { container } = render(<ResolutionBadge resolution="QUARANTINE" />);
-      expect(container.firstChild).toHaveClass("bg-yellow-500/10");
-      expect(container.firstChild).toHaveClass("text-yellow-600");
+      expect(container.firstChild).toHaveClass("bg-warning/10");
+      expect(container.firstChild).toHaveClass("text-warning");
     });
   });
 
@@ -52,8 +52,8 @@ describe("ResolutionBadge", () => {
 
     it("applies red styling for DECOMMISSION", () => {
       const { container } = render(<ResolutionBadge resolution="DECOMMISSION" />);
-      expect(container.firstChild).toHaveClass("bg-red-500/10");
-      expect(container.firstChild).toHaveClass("text-red-600");
+      expect(container.firstChild).toHaveClass("bg-destructive/10");
+      expect(container.firstChild).toHaveClass("text-destructive");
     });
   });
 
@@ -72,9 +72,7 @@ describe("ResolutionBadge", () => {
   });
 
   it("applies custom className", () => {
-    const { container } = render(
-      <ResolutionBadge resolution="CLEAR" className="custom-class" />
-    );
+    const { container } = render(<ResolutionBadge resolution="CLEAR" className="custom-class" />);
     expect(container.firstChild).toHaveClass("custom-class");
   });
 });

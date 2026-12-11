@@ -37,17 +37,17 @@ export const ToastContext = createContext<ToastContextValue | null>(null);
 // ─── Internal single toast item ───────────────────────────────────────────────
 
 const variantStyles: Record<ToastVariant, string> = {
-  success: "border-green-500/40 bg-green-950/90 text-green-100",
-  error: "border-red-500/40 bg-red-950/90 text-red-100",
-  warning: "border-yellow-500/40 bg-yellow-950/90 text-yellow-100",
-  info: "border-blue-500/40 bg-blue-950/90 text-blue-100",
+  success: "border-success/40 bg-success/90 text-success-foreground",
+  error: "border-destructive/40 bg-destructive/90 text-destructive-foreground",
+  warning: "border-warning/40 bg-warning/90 text-warning-foreground",
+  info: "border-info/40 bg-info/90 text-info-foreground",
 };
 
 const iconStyles: Record<ToastVariant, string> = {
-  success: "text-green-400",
-  error: "text-red-400",
-  warning: "text-yellow-400",
-  info: "text-blue-400",
+  success: "text-success",
+  error: "text-destructive",
+  warning: "text-warning",
+  info: "text-info",
 };
 
 const variantIcons: Record<ToastVariant, React.ReactElement> = {

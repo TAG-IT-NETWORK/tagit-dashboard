@@ -71,41 +71,33 @@ describe("VoteBar", () => {
   });
 
   it("applies custom className", () => {
-    const { container } = render(
-      <VoteBar {...defaultProps} className="custom-class" />
-    );
+    const { container } = render(<VoteBar {...defaultProps} className="custom-class" />);
     expect(container.firstChild).toHaveClass("custom-class");
   });
 
   it("renders green bar for 'for' votes", () => {
     const { container } = render(<VoteBar {...defaultProps} />);
 
-    const greenBar = container.querySelector(".bg-green-500");
+    const greenBar = container.querySelector(".bg-success");
     expect(greenBar).toBeInTheDocument();
   });
 
   it("renders red bar for 'against' votes", () => {
     const { container } = render(<VoteBar {...defaultProps} />);
 
-    const redBar = container.querySelector(".bg-red-500");
+    const redBar = container.querySelector(".bg-destructive");
     expect(redBar).toBeInTheDocument();
   });
 
   it("renders gray bar for 'abstain' votes", () => {
     const { container } = render(<VoteBar {...defaultProps} />);
 
-    const grayBar = container.querySelector(".bg-gray-400");
+    const grayBar = container.querySelector(".bg-muted-foreground");
     expect(grayBar).toBeInTheDocument();
   });
 
   it("handles large vote numbers correctly", () => {
-    render(
-      <VoteBar
-        forVotes={1000000}
-        againstVotes={500000}
-        abstainVotes={250000}
-      />
-    );
+    render(<VoteBar forVotes={1000000} againstVotes={500000} abstainVotes={250000} />);
 
     // Should format numbers with commas
     expect(screen.getByText("1,000,000")).toBeInTheDocument();

@@ -347,14 +347,14 @@ function TransactionStatus({
         isError
           ? "border-destructive/50 bg-destructive/10 text-destructive"
           : isConfirmed
-            ? "border-green-500/50 bg-green-500/10 text-green-400"
+            ? "border-success/50 bg-success/10 text-success"
             : "border-border bg-muted text-muted-foreground"
       }`}
     >
       {isError ? (
         <XCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
       ) : isConfirmed ? (
-        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5 text-green-400" />
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5 text-success" />
       ) : (
         <Loader2 className="h-3.5 w-3.5 shrink-0 mt-0.5 animate-spin" />
       )}
@@ -792,12 +792,12 @@ export default function TokenomicsPage() {
             <p className="text-muted-foreground">wTAG token management and staking</p>
           </div>
         </div>
-        <Card className="border-orange-500/50">
+        <Card className="border-warning/50">
           <CardContent className="pt-6">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-orange-400 mt-0.5 shrink-0" />
+              <AlertTriangle className="h-5 w-5 text-warning mt-0.5 shrink-0" />
               <div>
-                <p className="font-medium text-orange-400">Wrong Network</p>
+                <p className="font-medium text-warning">Wrong Network</p>
                 <p className="text-sm text-muted-foreground mt-1">
                   wTAG is available on Base Sepolia only. Please switch chains.
                 </p>
@@ -829,10 +829,7 @@ export default function TokenomicsPage() {
           <p className="text-muted-foreground">wTAG token management — wrap, unwrap, and stake</p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge
-            variant="outline"
-            className="font-mono text-blue-400 border-blue-400/40 bg-blue-500/10"
-          >
+          <Badge variant="outline" className="font-mono text-info border-info/40 bg-info/10">
             Base Sepolia
           </Badge>
           <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
@@ -876,8 +873,8 @@ export default function TokenomicsPage() {
               title="wTAG Supply"
               value={formatTokenAmount(data.wtagTotalSupply, "wTAG", true)}
               subtitle={`Cap: ${formatTokenAmount(data.wtagCap, "wTAG", true)}`}
-              icon={<TrendingUp className="h-5 w-5 text-violet-400" />}
-              accentClass="border-violet-500/40"
+              icon={<TrendingUp className="h-5 w-5 text-highlight" />}
+              accentClass="border-highlight/40"
             />
             <StatCard
               title="wTAG Cap"
@@ -887,11 +884,11 @@ export default function TokenomicsPage() {
                   : "—"
               }
               subtitle={formatTokenAmount(data.wtagCap, "wTAG", true)}
-              icon={<TrendingUp className="h-5 w-5 text-orange-400" />}
-              accentClass="border-orange-500/40"
+              icon={<TrendingUp className="h-5 w-5 text-warning" />}
+              accentClass="border-warning/40"
             />
             <Card
-              className={`border ${lockoutActive ? "border-red-500/40" : "border-green-500/40"}`}
+              className={`border ${lockoutActive ? "border-destructive/40" : "border-success/40"}`}
             >
               <CardContent className="pt-6">
                 <div className="flex items-start justify-between gap-2">
@@ -900,13 +897,13 @@ export default function TokenomicsPage() {
                     <div className="flex items-center gap-2 mt-1">
                       {lockoutActive ? (
                         <>
-                          <Lock className="h-4 w-4 text-red-400 shrink-0" />
-                          <span className="text-xl font-bold text-red-400">Locked</span>
+                          <Lock className="h-4 w-4 text-destructive shrink-0" />
+                          <span className="text-xl font-bold text-destructive">Locked</span>
                         </>
                       ) : (
                         <>
-                          <Unlock className="h-4 w-4 text-green-400 shrink-0" />
-                          <span className="text-xl font-bold text-green-400">Unlocked</span>
+                          <Unlock className="h-4 w-4 text-success shrink-0" />
+                          <span className="text-xl font-bold text-success">Unlocked</span>
                         </>
                       )}
                     </div>
@@ -918,9 +915,9 @@ export default function TokenomicsPage() {
                     )}
                   </div>
                   {lockoutActive ? (
-                    <Lock className="h-5 w-5 text-red-400 shrink-0" />
+                    <Lock className="h-5 w-5 text-destructive shrink-0" />
                   ) : (
-                    <Unlock className="h-5 w-5 text-green-400 shrink-0" />
+                    <Unlock className="h-5 w-5 text-success shrink-0" />
                   )}
                 </div>
               </CardContent>
@@ -958,7 +955,7 @@ export default function TokenomicsPage() {
                   </div>
                   <div className="rounded-lg border p-4 space-y-1">
                     <p className="text-xs text-muted-foreground">Pending Rewards</p>
-                    <p className="font-mono font-bold text-green-400">
+                    <p className="font-mono font-bold text-success">
                       {formatTokenAmount(data.pendingRewards, "wTAG")}
                     </p>
                     <p className="text-xs text-muted-foreground">
@@ -1015,7 +1012,7 @@ export default function TokenomicsPage() {
 
               {/* Lockout warning */}
               {lockoutActive && (
-                <div className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+                <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                   <Lock className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>
                     Wrapping is disabled during the lockout period. Unlocks in{" "}
@@ -1074,7 +1071,7 @@ export default function TokenomicsPage() {
                       {approveTagPending || approveTagConfirming ? (
                         <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                       ) : approveTagConfirmed ? (
-                        <CheckCircle2 className="h-4 w-4 mr-2 text-green-400" />
+                        <CheckCircle2 className="h-4 w-4 mr-2 text-success" />
                       ) : null}
                       {approveTagConfirmed ? "Approved" : "Approve TAG"}
                     </Button>
@@ -1186,13 +1183,13 @@ export default function TokenomicsPage() {
             <CardContent className="space-y-4">
               {/* Staking warnings */}
               {data.stakingPaused && (
-                <div className="flex items-center gap-2 rounded-md border border-orange-500/40 bg-orange-500/10 px-3 py-2 text-sm text-orange-400">
+                <div className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
                   <AlertCircle className="h-4 w-4 shrink-0" />
                   Staking contract is paused.
                 </div>
               )}
               {lockoutActive && !data.stakingPaused && (
-                <div className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+                <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                   <Lock className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>
                     Staking disabled during lockout. Unlocks in{" "}
@@ -1248,7 +1245,7 @@ export default function TokenomicsPage() {
                     {approveWtagPending || approveWtagConfirming ? (
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                     ) : approveWtagConfirmed ? (
-                      <CheckCircle2 className="h-4 w-4 mr-2 text-green-400" />
+                      <CheckCircle2 className="h-4 w-4 mr-2 text-success" />
                     ) : null}
                     {approveWtagConfirmed ? "wTAG Approved" : "1. Approve wTAG"}
                   </Button>
@@ -1345,7 +1342,7 @@ export default function TokenomicsPage() {
                   <div className="pt-2 border-t">
                     <div className="flex items-center justify-between mb-2">
                       <p className="text-sm font-medium">Pending Rewards</p>
-                      <p className="font-mono text-sm text-green-400">
+                      <p className="font-mono text-sm text-success">
                         {formatTokenAmount(data.pendingRewards, "wTAG")}
                       </p>
                     </div>
@@ -1424,7 +1421,7 @@ export default function TokenomicsPage() {
                     {data.lockoutEnd > 0n ? formatTimestamp(data.lockoutEnd) : "Not set"}
                   </p>
                   {lockoutActive && data.lockoutEnd > 0n && (
-                    <p className="text-xs text-red-400 flex items-center gap-1">
+                    <p className="text-xs text-destructive flex items-center gap-1">
                       <Clock className="h-3 w-3" />
                       {formatCountdown(data.lockoutEnd)} remaining
                     </p>

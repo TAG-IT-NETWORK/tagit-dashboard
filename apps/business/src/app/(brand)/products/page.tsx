@@ -38,7 +38,7 @@ function ProductCard({ product, photo }: { product: Product; photo: string | nul
     <li>
       <Link
         href={`/products/${product.id}`}
-        className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md"
+        className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md"
       >
         <div className="relative">
           <ProductPhoto src={photo} alt={product.name} className="aspect-[4/3] w-full" />

@@ -16,7 +16,7 @@ const SELECT =
 
 function Problem({ text }: { text: string | null }) {
   return text ? (
-    <p role="alert" className="text-sm text-red-700">
+    <p role="alert" className="text-sm text-destructive">
       {text}
     </p>
   ) : null;
@@ -119,7 +119,7 @@ export function MemberControls({ email, role }: { email: string; role: string })
           )}
         </div>
         {removing ? (
-          <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
+          <div className="space-y-3 rounded-lg border border-warning/30 bg-warning/10 p-3 text-warning">
             <p>
               Remove <span className="break-all font-medium">{email}</span>? They will no longer be
               able to sign in for your brand. You can add them again later.

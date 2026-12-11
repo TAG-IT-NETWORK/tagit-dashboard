@@ -92,7 +92,7 @@ export default async function BrandHomePage() {
           <>
             <Link
               href="/insights"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border bg-white px-3 text-sm font-medium hover:bg-muted"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"
             >
               <BarChart3 aria-hidden className="h-4 w-4" /> Insights
             </Link>
@@ -111,7 +111,7 @@ export default async function BrandHomePage() {
       {counts !== null && counts.flagged > 0 ? (
         <p
           role="status"
-          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+          className="rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm text-warning"
         >
           {countWords(counts.flagged, "item is", "items are")} flagged as lost, stolen or under
           review. Your TAG IT contact can tell you more.
@@ -347,7 +347,7 @@ function ProductTile({ product, photo }: { product: Product; photo: string | nul
     <li>
       <Link
         href={`/products/${product.id}`}
-        className="group block overflow-hidden rounded-xl border bg-white transition-shadow hover:shadow-md"
+        className="group block overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md"
       >
         <ProductPhoto src={photo} alt={product.name} className="aspect-[4/3] w-full" />
         <span className="block p-3">

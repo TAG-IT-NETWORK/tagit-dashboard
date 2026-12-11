@@ -36,20 +36,20 @@ export function IntegrityCheck({
   return (
     <div className="space-y-2">
       {result === "match" && (
-        <div className="flex items-center gap-2 text-sm text-green-500">
+        <div className="flex items-center gap-2 text-sm text-success">
           <ShieldCheck className="h-4 w-4" />
           On-chain hash matches the served canonical doc
         </div>
       )}
       {result === "confirming" && (
-        <div className="flex items-center gap-2 text-sm text-yellow-500">
+        <div className="flex items-center gap-2 text-sm text-warning">
           <ShieldQuestion className="h-4 w-4" />
-          On-chain already carries the newest version — confirmation pending, the served doc
-          catches up on the next sweep
+          On-chain already carries the newest version — confirmation pending, the served doc catches
+          up on the next sweep
         </div>
       )}
       {result === "mismatch" && (
-        <div className="flex items-center gap-2 text-sm text-red-500">
+        <div className="flex items-center gap-2 text-sm text-destructive">
           <ShieldAlert className="h-4 w-4" />
           On-chain hash does NOT match the served doc — investigate drift
         </div>

@@ -1,10 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import {
-  PriorityBadge,
-  calculatePriority,
-  formatTimeOpen,
-} from "../priority-badge";
+import { PriorityBadge, calculatePriority, formatTimeOpen } from "../priority-badge";
 
 describe("PriorityBadge", () => {
   describe("HIGH priority", () => {
@@ -15,8 +11,8 @@ describe("PriorityBadge", () => {
 
     it("applies red styling for HIGH priority", () => {
       const { container } = render(<PriorityBadge priority="HIGH" />);
-      expect(container.firstChild).toHaveClass("bg-red-500/10");
-      expect(container.firstChild).toHaveClass("text-red-600");
+      expect(container.firstChild).toHaveClass("bg-destructive/10");
+      expect(container.firstChild).toHaveClass("text-destructive");
     });
   });
 
@@ -28,8 +24,8 @@ describe("PriorityBadge", () => {
 
     it("applies yellow styling for MEDIUM priority", () => {
       const { container } = render(<PriorityBadge priority="MEDIUM" />);
-      expect(container.firstChild).toHaveClass("bg-yellow-500/10");
-      expect(container.firstChild).toHaveClass("text-yellow-600");
+      expect(container.firstChild).toHaveClass("bg-warning/10");
+      expect(container.firstChild).toHaveClass("text-warning");
     });
   });
 
@@ -41,8 +37,8 @@ describe("PriorityBadge", () => {
 
     it("applies blue styling for LOW priority", () => {
       const { container } = render(<PriorityBadge priority="LOW" />);
-      expect(container.firstChild).toHaveClass("bg-blue-500/10");
-      expect(container.firstChild).toHaveClass("text-blue-600");
+      expect(container.firstChild).toHaveClass("bg-info/10");
+      expect(container.firstChild).toHaveClass("text-info");
     });
   });
 
@@ -61,9 +57,7 @@ describe("PriorityBadge", () => {
   });
 
   it("applies custom className", () => {
-    const { container } = render(
-      <PriorityBadge priority="HIGH" className="custom-class" />
-    );
+    const { container } = render(<PriorityBadge priority="HIGH" className="custom-class" />);
     expect(container.firstChild).toHaveClass("custom-class");
   });
 });

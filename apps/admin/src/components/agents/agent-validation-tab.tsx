@@ -54,15 +54,15 @@ interface RequestWithId extends ValidationRequest {
 function statusBadgeClass(status: RequestStatusType): string {
   switch (status) {
     case RequestStatus.PENDING:
-      return "bg-yellow-500/20 text-yellow-500 border-yellow-500/30";
+      return "bg-warning/20 text-warning border-warning/30";
     case RequestStatus.IN_PROGRESS:
-      return "bg-blue-500/20 text-blue-500 border-blue-500/30";
+      return "bg-info/20 text-info border-info/30";
     case RequestStatus.VALIDATED:
-      return "bg-green-500/20 text-green-500 border-green-500/30";
+      return "bg-success/20 text-success border-success/30";
     case RequestStatus.REJECTED:
-      return "bg-red-500/20 text-red-500 border-red-500/30";
+      return "bg-destructive/20 text-destructive border-destructive/30";
     case RequestStatus.EXPIRED:
-      return "bg-gray-500/20 text-gray-400 border-gray-500/30";
+      return "bg-muted text-muted-foreground border-border";
     default:
       return "bg-muted text-muted-foreground";
   }
@@ -117,11 +117,11 @@ function ValidationSummaryCard({ summary, loading }: SummaryCardProps) {
             <p className="text-xs text-muted-foreground">Total Requests</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-green-500">{String(summary.passedCount)}</p>
+            <p className="text-2xl font-bold text-success">{String(summary.passedCount)}</p>
             <p className="text-xs text-muted-foreground">Passed</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-red-500">{String(summary.failedCount)}</p>
+            <p className="text-2xl font-bold text-destructive">{String(summary.failedCount)}</p>
             <p className="text-xs text-muted-foreground">Failed</p>
           </div>
           <div className="text-center">
@@ -132,8 +132,8 @@ function ValidationSummaryCard({ summary, loading }: SummaryCardProps) {
         <div className="flex items-center gap-2">
           {summary.isValidated ? (
             <>
-              <CheckCircle className="h-4 w-4 text-green-500" />
-              <span className="text-sm text-green-500 font-medium">Validated</span>
+              <CheckCircle className="h-4 w-4 text-success" />
+              <span className="text-sm text-success font-medium">Validated</span>
             </>
           ) : (
             <>

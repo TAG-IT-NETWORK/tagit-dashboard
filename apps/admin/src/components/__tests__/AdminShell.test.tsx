@@ -74,8 +74,9 @@ describe("AdminShell", () => {
 
     const main = screen.getByRole("main");
     expect(main).toHaveClass("flex-1");
-    expect(main).toHaveClass("overflow-y-auto");
-    expect(main).toHaveClass("md:p-6");
+    // Pro's frame (ADMIN-UX-2): the column scrolls, so the top bar can stick.
+    expect(main.parentElement).toHaveClass("overflow-y-auto");
+    expect(main.firstElementChild).toHaveClass("max-w-7xl");
   });
 
   it("renders multiple children correctly", () => {
@@ -135,7 +136,10 @@ describe("AdminShell", () => {
       </AdminShell>,
     );
 
+    // Pro's frame (ADMIN-UX-2): a grey sidebar colour around a page-coloured
+    // column.
     const root = container.firstChild as HTMLElement;
-    expect(root).toHaveClass("bg-background");
+    expect(root).toHaveClass("bg-sidebar");
+    expect(screen.getByRole("main").parentElement).toHaveClass("bg-background");
   });
 });

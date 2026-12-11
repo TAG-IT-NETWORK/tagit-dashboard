@@ -62,7 +62,7 @@ export function QuantityForm({
               aria-describedby={state.errors?.lot ? "lot-error" : undefined}
             />
             {state.errors?.lot ? (
-              <p id="lot-error" role="alert" className="text-sm text-red-700">
+              <p id="lot-error" role="alert" className="text-sm text-destructive">
                 {state.errors.lot}
               </p>
             ) : null}
@@ -86,7 +86,7 @@ export function QuantityForm({
                   aria-describedby={state.errors?.[field] ? `${field}-error` : undefined}
                 />
                 {state.errors?.[field] ? (
-                  <p id={`${field}-error`} role="alert" className="text-sm text-red-700">
+                  <p id={`${field}-error`} role="alert" className="text-sm text-destructive">
                     {state.errors[field]}
                   </p>
                 ) : null}
@@ -99,7 +99,7 @@ export function QuantityForm({
         {pending ? "Setting up…" : "Continue"}
       </Button>
       {state.problem ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-destructive">
           {state.problem}
         </p>
       ) : null}
@@ -126,7 +126,7 @@ export function StartButton({
         {pending ? "Starting…" : label}
       </Button>
       {state.problem ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-destructive">
           {state.problem}
         </p>
       ) : null}

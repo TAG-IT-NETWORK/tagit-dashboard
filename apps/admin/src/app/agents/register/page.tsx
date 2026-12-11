@@ -142,12 +142,12 @@ export default function RegisterAgentPage() {
 
       {/* Success state */}
       {isSuccess && agentId !== null && (
-        <Card className="border-green-500/50 bg-green-500/5">
+        <Card className="border-success/50 bg-success/5">
           <CardContent className="pt-6">
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5 shrink-0" />
+              <CheckCircle2 className="h-5 w-5 text-success mt-0.5 shrink-0" />
               <div className="space-y-2">
-                <p className="font-medium text-green-600">Agent registered successfully</p>
+                <p className="font-medium text-success">Agent registered successfully</p>
                 <p className="text-sm text-muted-foreground">
                   Agent ID assigned:{" "}
                   <span className="font-mono font-bold">#{agentId.toString()}</span>

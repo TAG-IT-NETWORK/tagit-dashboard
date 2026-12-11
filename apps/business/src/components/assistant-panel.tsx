@@ -161,7 +161,7 @@ function ProposalCard({ proposal, access }: { proposal: SaleProposal; access: Ac
       {result ? (
         <p
           role="status"
-          className={`mt-3 flex items-start gap-2 text-sm ${result.ok ? "text-emerald-700" : "text-red-700"}`}
+          className={`mt-3 flex items-start gap-2 text-sm ${result.ok ? "text-success" : "text-destructive"}`}
         >
           {result.ok ? <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /> : null}
           {result.message}
@@ -190,7 +190,7 @@ function ProposalCard({ proposal, access }: { proposal: SaleProposal; access: Ac
             type="button"
             disabled={pending}
             onClick={() => setDismissed(true)}
-            className="inline-flex h-8 items-center rounded-lg border bg-white px-3 text-sm font-medium hover:bg-muted"
+            className="inline-flex h-8 items-center rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"
           >
             Not now
           </button>
@@ -229,7 +229,7 @@ function ProposalCard({ proposal, access }: { proposal: SaleProposal; access: Ac
 const primaryButton =
   "inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-60";
 const quietButton =
-  "inline-flex h-8 items-center rounded-lg border bg-white px-3 text-sm font-medium hover:bg-muted";
+  "inline-flex h-8 items-center rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted";
 
 /**
  * A drafted run of new items. Items cannot be un-made, so it takes two
@@ -366,13 +366,13 @@ function MakeCard({
         Each item gets its own tag and page. Items cannot be un-made.
       </p>
       {note ? (
-        <p role="status" className="mt-3 flex items-start gap-2 text-sm text-emerald-700">
+        <p role="status" className="mt-3 flex items-start gap-2 text-sm text-success">
           <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           {note}
         </p>
       ) : null}
       {problem ? (
-        <p role="alert" className="mt-3 text-sm text-red-700">
+        <p role="alert" className="mt-3 text-sm text-destructive">
           {problem}
         </p>
       ) : null}
@@ -445,8 +445,8 @@ function FileChip({
   onRemove?: () => void;
 }) {
   return (
-    <div className="flex w-fit max-w-full items-center gap-2.5 rounded-xl border bg-white py-1.5 pl-1.5 pr-2.5 text-left">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+    <div className="flex w-fit max-w-full items-center gap-2.5 rounded-xl border bg-card py-1.5 pl-1.5 pr-2.5 text-left">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success">
         <FileSpreadsheet aria-hidden className="h-4 w-4" />
       </span>
       <span className="min-w-0">
@@ -511,7 +511,7 @@ function TurnView({
             <ul className="space-y-1">
               {turn.steps.map((step, i) => (
                 <li key={i} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Check aria-hidden className="h-3.5 w-3.5 text-emerald-600" />
+                  <Check aria-hidden className="h-3.5 w-3.5 text-success" />
                   {step}
                 </li>
               ))}
@@ -541,7 +541,10 @@ function TurnView({
             <p className="text-xs text-muted-foreground">Stopped.</p>
           ) : null}
           {turn.problem ? (
-            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p
+              role="alert"
+              className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
               {turn.problem}
             </p>
           ) : null}
@@ -619,7 +622,7 @@ function Composer({
         if (canSend) onSend();
       }}
     >
-      <div className="rounded-3xl border bg-white shadow-sm transition focus-within:border-brand/40 focus-within:shadow-md">
+      <div className="rounded-3xl border bg-card shadow-sm transition focus-within:border-brand/40 focus-within:shadow-md">
         {attached ? (
           <div className="px-3 pt-3">
             <FileChip file={attached} lines={linesIn(attached)} onRemove={onRemoveFile} />
@@ -690,7 +693,7 @@ function Composer({
         </div>
       </div>
       {fileProblem ? (
-        <p role="alert" className="mt-2 px-2 text-xs text-red-700">
+        <p role="alert" className="mt-2 px-2 text-xs text-destructive">
           {fileProblem}
         </p>
       ) : null}
@@ -974,8 +977,8 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
       }}
       className={
         full
-          ? "fixed inset-0 z-50 flex flex-col bg-white lg:left-64 lg:border-l"
-          : "fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l bg-white shadow-2xl sm:w-[460px]"
+          ? "fixed inset-0 z-50 flex flex-col bg-card lg:left-64 lg:border-l"
+          : "fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l bg-card shadow-2xl sm:w-[460px]"
       }
     >
       <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4">
@@ -1042,7 +1045,7 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
                   <button
                     type="button"
                     onClick={() => void ask(s)}
-                    className="rounded-full border bg-white px-3.5 py-1.5 text-sm text-foreground/80 hover:bg-muted hover:text-foreground"
+                    className="rounded-full border bg-card px-3.5 py-1.5 text-sm text-foreground/80 hover:bg-muted hover:text-foreground"
                   >
                     {s}
                   </button>
@@ -1067,7 +1070,7 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
                         <button
                           type="button"
                           onClick={() => void ask(s)}
-                          className="w-full rounded-xl border bg-white px-3 py-2 text-left text-sm hover:bg-muted"
+                          className="w-full rounded-xl border bg-card px-3 py-2 text-left text-sm hover:bg-muted"
                         >
                           {s}
                         </button>
@@ -1099,7 +1102,7 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
 
       {dragging ? (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-brand-soft/80">
-          <p className="rounded-2xl border-2 border-dashed border-brand bg-white px-6 py-4 text-sm font-medium text-brand">
+          <p className="rounded-2xl border-2 border-dashed border-brand bg-card px-6 py-4 text-sm font-medium text-brand">
             Drop a CSV or text file to add it
           </p>
         </div>
@@ -1118,7 +1121,7 @@ export function AssistantPanel({ manager, confirm, available }: Access) {
       >
         <Sparkles aria-hidden className="h-4 w-4" />
         <span className="hidden sm:inline">Ask TAG IT</span>
-        <kbd className="hidden rounded bg-white/20 px-1.5 text-[11px] font-medium lg:inline">
+        <kbd className="hidden rounded bg-brand-foreground/20 px-1.5 text-[11px] font-medium lg:inline">
           ⌘K
         </kbd>
       </button>
@@ -1136,7 +1139,7 @@ export function AskSuggestions() {
           <button
             type="button"
             onClick={() => askTagIt(s)}
-            className="flex w-full items-center gap-2 rounded-xl border bg-white px-3 py-2.5 text-left text-sm hover:bg-muted"
+            className="flex w-full items-center gap-2 rounded-xl border bg-card px-3 py-2.5 text-left text-sm hover:bg-muted"
           >
             <Sparkles aria-hidden className="h-4 w-4 shrink-0 text-brand" />
             {s}

@@ -3,14 +3,7 @@
 import { useWTagDistribution, type WTagHolder } from "@tagit/contracts";
 import { shortenAddress, getExplorerTxUrl } from "@tagit/contracts";
 import { useChainId } from "wagmi";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardDescription,
-  Badge,
-} from "@tagit/ui";
+import { Card, CardHeader, CardTitle, CardContent, CardDescription, Badge } from "@tagit/ui";
 import {
   Coins,
   ExternalLink,
@@ -21,14 +14,7 @@ import {
   TrendingUp,
   Flame,
 } from "lucide-react";
-import {
-  AreaChart,
-  Area,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 // ─── Helpers ────────────────────────────────────────────────────────────
 
@@ -112,11 +98,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 
 // ─── Transfer Sparkline ─────────────────────────────────────────────────
 
-function TransferSparkline({
-  transfers,
-}: {
-  transfers: { timestamp: number; value: bigint }[];
-}) {
+function TransferSparkline({ transfers }: { transfers: { timestamp: number; value: bigint }[] }) {
   // Bucket transfers into hourly intervals for the sparkline
   if (transfers.length === 0) return null;
 
@@ -132,10 +114,7 @@ function TransferSparkline({
     const bucketTransfers = sorted.filter(
       (t) => t.timestamp >= bucketStart && t.timestamp < bucketEnd,
     );
-    const volume = bucketTransfers.reduce(
-      (sum, t) => sum + Number(t.value / 10n ** 18n),
-      0,
-    );
+    const volume = bucketTransfers.reduce((sum, t) => sum + Number(t.value / 10n ** 18n), 0);
     return {
       time: new Date(bucketStart).toLocaleTimeString([], {
         hour: "2-digit",
@@ -151,8 +130,8 @@ function TransferSparkline({
         <AreaChart data={chartData}>
           <defs>
             <linearGradient id="wtagGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#a855f7" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="#a855f7" stopOpacity={0} />
+              <stop offset="5%" stopColor="hsl(var(--highlight))" stopOpacity={0.3} />
+              <stop offset="95%" stopColor="hsl(var(--highlight))" stopOpacity={0} />
             </linearGradient>
           </defs>
           <XAxis dataKey="time" hide />
@@ -173,7 +152,7 @@ function TransferSparkline({
           <Area
             type="monotone"
             dataKey="volume"
-            stroke="#a855f7"
+            stroke="hsl(var(--highlight))"
             strokeWidth={2}
             fill="url(#wtagGradient)"
           />
@@ -197,9 +176,7 @@ function HolderRow({
   return (
     <div className="flex items-center justify-between py-2 border-b border-border last:border-0">
       <div className="flex items-center gap-2">
-        <span className="text-xs font-mono text-muted-foreground w-5">
-          {rank}
-        </span>
+        <span className="text-xs font-mono text-muted-foreground w-5">{rank}</span>
         <span className="text-sm font-mono text-muted-foreground hover:text-primary transition-colors">
           {shortenAddress(holder.address)}
         </span>
@@ -242,9 +219,7 @@ export function WTagDistributionTracker({
           </div>
           {isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
         </div>
-        <CardDescription>
-          Token holder balances and transfer volume
-        </CardDescription>
+        <CardDescription>Token holder balances and transfer volume</CardDescription>
       </CardHeader>
       <CardContent>
         {!enabled ? (
@@ -260,23 +235,17 @@ export function WTagDistributionTracker({
             {/* Summary stats */}
             <div className="grid grid-cols-3 gap-3">
               <div className="text-center">
-                <p className="text-lg font-bold">
-                  {formatWTag(data!.totalSupply)}
-                </p>
+                <p className="text-lg font-bold">{formatWTag(data!.totalSupply)}</p>
                 <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                   <TrendingUp className="h-3 w-3" /> Supply
                 </p>
               </div>
               <div className="text-center">
-                <p className="text-lg font-bold">
-                  {data!.totalTransfers.toLocaleString()}
-                </p>
+                <p className="text-lg font-bold">{data!.totalTransfers.toLocaleString()}</p>
                 <p className="text-xs text-muted-foreground">Transfers</p>
               </div>
               <div className="text-center">
-                <p className="text-lg font-bold">
-                  {formatWTag(data!.totalBurned)}
-                </p>
+                <p className="text-lg font-bold">{formatWTag(data!.totalBurned)}</p>
                 <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
                   <Flame className="h-3 w-3" /> Burned
                 </p>

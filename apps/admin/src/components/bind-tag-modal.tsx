@@ -197,7 +197,7 @@ export function BindTagModal({ open, onOpenChange, tokenId, onSuccess }: BindTag
               <Usb className="h-4 w-4 mr-2" />
               Desktop Reader
               {bridge.ready && (
-                <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-green-500" />
+                <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-success" />
               )}
             </Button>
             {nfcStatus.supported && (
@@ -262,11 +262,11 @@ export function BindTagModal({ open, onOpenChange, tokenId, onSuccess }: BindTag
           {mode === "nfc" && (
             <div className="space-y-4">
               {!nfcStatus.supported ? (
-                <div className="rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-4">
+                <div className="rounded-lg border border-warning/50 bg-warning/10 p-4">
                   <div className="flex items-start gap-3">
-                    <Smartphone className="h-5 w-5 text-yellow-500 mt-0.5" />
+                    <Smartphone className="h-5 w-5 text-warning mt-0.5" />
                     <div>
-                      <p className="font-medium text-yellow-500">Web NFC not available here</p>
+                      <p className="font-medium text-warning">Web NFC not available here</p>
                       <p className="text-sm text-muted-foreground mt-1">{nfcStatus.reason}</p>
                       <p className="text-sm text-muted-foreground mt-2">
                         Web NFC needs Chrome on Android. On desktop, use the Desktop Reader.
@@ -286,10 +286,10 @@ export function BindTagModal({ open, onOpenChange, tokenId, onSuccess }: BindTag
                   </Button>
                 </div>
               ) : scannedTag ? (
-                <div className="rounded-lg border border-green-500/50 bg-green-500/10 p-4">
+                <div className="rounded-lg border border-success/50 bg-success/10 p-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <Check className="h-5 w-5 text-green-500" />
-                    <span className="font-medium text-green-500">Tag Scanned</span>
+                    <Check className="h-5 w-5 text-success" />
+                    <span className="font-medium text-success">Tag Scanned</span>
                   </div>
                   <p className="text-sm">
                     <span className="text-muted-foreground">UID:</span>{" "}
@@ -378,17 +378,17 @@ export function BindTagModal({ open, onOpenChange, tokenId, onSuccess }: BindTag
           )}
 
           {isSuccess && (
-            <div className="rounded-lg border border-green-500/50 bg-green-500/10 p-4">
+            <div className="rounded-lg border border-success/50 bg-success/10 p-4">
               <div className="flex items-center gap-3">
-                <Check className="h-5 w-5 text-green-500" />
+                <Check className="h-5 w-5 text-success" />
                 <div>
-                  <p className="font-medium text-green-500">Tag Bound Successfully!</p>
+                  <p className="font-medium text-success">Tag Bound Successfully!</p>
                   {hash && (
                     <a
                       href={getExplorerTxUrl(chainId, hash)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-sm text-green-500 hover:underline flex items-center gap-1 mt-1"
+                      className="text-sm text-success hover:underline flex items-center gap-1 mt-1"
                     >
                       View transaction
                       <ExternalLink className="h-3 w-3" />
@@ -450,11 +450,11 @@ function ReaderStatusPanel({
   // Not connected to the bridge process at all.
   if (!bridge.wsConnected) {
     return (
-      <div className="rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-4 space-y-3">
+      <div className="rounded-lg border border-warning/50 bg-warning/10 p-4 space-y-3">
         <div className="flex items-start gap-3">
-          <WifiOff className="h-5 w-5 text-yellow-500 mt-0.5" />
+          <WifiOff className="h-5 w-5 text-warning mt-0.5" />
           <div>
-            <p className="font-medium text-yellow-500">Bridge not connected</p>
+            <p className="font-medium text-warning">Bridge not connected</p>
             <p className="text-sm text-muted-foreground mt-1">
               {bridge.config.token
                 ? (bridge.error ?? "Trying to reach tagit-nfc-bridge…")
@@ -497,11 +497,11 @@ function ReaderStatusPanel({
   // Connected to bridge, but no physical reader plugged in.
   if (!bridge.readerConnected) {
     return (
-      <div className="rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-4">
+      <div className="rounded-lg border border-warning/50 bg-warning/10 p-4">
         <div className="flex items-start gap-3">
-          <Usb className="h-5 w-5 text-yellow-500 mt-0.5" />
+          <Usb className="h-5 w-5 text-warning mt-0.5" />
           <div>
-            <p className="font-medium text-yellow-500">No reader detected</p>
+            <p className="font-medium text-warning">No reader detected</p>
             <p className="text-sm text-muted-foreground mt-1">
               Bridge is running — plug in the ACR1252U NFC reader.
             </p>
@@ -518,7 +518,7 @@ function ReaderStatusPanel({
         <Nfc className="h-12 w-12 mx-auto mb-3 text-primary animate-pulse" />
         <p className="font-medium">Tap a tag on the reader</p>
         <p className="text-sm text-muted-foreground mt-1 flex items-center justify-center gap-1">
-          <Wifi className="h-3 w-3 text-green-500" />
+          <Wifi className="h-3 w-3 text-success" />
           {bridge.readerName}
         </p>
       </div>
@@ -527,10 +527,10 @@ function ReaderStatusPanel({
 
   // Tag present.
   return (
-    <div className="rounded-lg border border-green-500/50 bg-green-500/10 p-4">
+    <div className="rounded-lg border border-success/50 bg-success/10 p-4">
       <div className="flex items-center gap-2 mb-2">
-        <Check className="h-5 w-5 text-green-500" />
-        <span className="font-medium text-green-500">Tag detected</span>
+        <Check className="h-5 w-5 text-success" />
+        <span className="font-medium text-success">Tag detected</span>
         <Badge variant="secondary" className="ml-auto">
           {CHIP_SPECS[bridge.card.chip].label}
         </Badge>
@@ -579,10 +579,10 @@ function ProgramSunPanel({ bridge }: { bridge: ReturnType<typeof useNfcBridge> }
   };
 
   return (
-    <div className="rounded-lg border border-violet-500/40 bg-violet-500/10 p-4 space-y-3">
+    <div className="rounded-lg border border-highlight/40 bg-highlight/10 p-4 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-medium text-violet-300 text-sm flex items-center gap-2">
+          <p className="font-medium text-highlight text-sm flex items-center gap-2">
             <Nfc className="h-4 w-4" /> NTAG 424 DNA — SUN programming
           </p>
           <p className="text-xs text-muted-foreground mt-1">
@@ -602,8 +602,8 @@ function ProgramSunPanel({ bridge }: { bridge: ReturnType<typeof useNfcBridge> }
       </div>
 
       {result && (
-        <div className="rounded-md border border-green-500/40 bg-green-500/10 p-3 space-y-1 text-xs">
-          <div className="flex items-center gap-2 text-green-400">
+        <div className="rounded-md border border-success/40 bg-success/10 p-3 space-y-1 text-xs">
+          <div className="flex items-center gap-2 text-success">
             <Check className="h-3 w-3" /> Personalized. Lift the chip and tap your phone on it.
           </div>
           <div className="text-muted-foreground">
@@ -616,7 +616,7 @@ function ProgramSunPanel({ bridge }: { bridge: ReturnType<typeof useNfcBridge> }
       )}
 
       {error && (
-        <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
           <div className="flex items-start gap-2">
             <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" />
             <span className="font-mono">{error}</span>

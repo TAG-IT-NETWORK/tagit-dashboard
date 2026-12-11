@@ -100,9 +100,9 @@ interface TreasuryState {
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as `0x${string}`;
 
 const WITHDRAWAL_STATUS: Record<number, { label: string; className: string }> = {
-  0: { label: "Pending", className: "bg-yellow-500/20 text-yellow-400" },
-  1: { label: "Executed", className: "bg-green-500/20 text-green-400" },
-  2: { label: "Canceled", className: "bg-gray-500/20 text-gray-400" },
+  0: { label: "Pending", className: "bg-warning/20 text-warning" },
+  1: { label: "Executed", className: "bg-success/20 text-success" },
+  2: { label: "Canceled", className: "bg-muted text-muted-foreground" },
 };
 
 function formatEth(value: bigint, decimals = 4): string {
@@ -216,8 +216,8 @@ function AllocationsTable({
                   variant="outline"
                   className={
                     a.active
-                      ? "text-green-400 border-green-400/30"
-                      : "text-gray-400 border-gray-400/30"
+                      ? "text-success border-success/30"
+                      : "text-muted-foreground border-border"
                   }
                 >
                   {a.active ? "Active" : "Closed"}
@@ -278,7 +278,7 @@ function WithdrawalsTable({
                 </td>
                 <td className="px-4 py-3">
                   {isNativeEth ? (
-                    <Badge variant="outline" className="text-blue-400 border-blue-400/30">
+                    <Badge variant="outline" className="text-info border-info/30">
                       ETH
                     </Badge>
                   ) : (
@@ -556,22 +556,22 @@ export default function TreasuryPage() {
               title="TAGIT Balance"
               value={`${formatEth(data.tagitBalance)} TAGIT`}
               subtitle="TAGIT token balance"
-              icon={<TrendingUp className="h-5 w-5 text-violet-400" />}
-              borderClass="border-violet-500/50"
+              icon={<TrendingUp className="h-5 w-5 text-highlight" />}
+              borderClass="border-highlight/50"
             />
             <StatCard
               title="Total Allocated"
               value={`${formatEth(data.totalAllocated)} ETH`}
               subtitle={`Across ${data.allocationCount} allocation${data.allocationCount !== 1 ? "s" : ""}`}
-              icon={<TrendingDown className="h-5 w-5 text-orange-400" />}
-              borderClass="border-orange-500/50"
+              icon={<TrendingDown className="h-5 w-5 text-warning" />}
+              borderClass="border-warning/50"
             />
             <StatCard
               title="Unallocated"
               value={`${formatEth(data.totalUnallocated)} ETH`}
               subtitle="Available for new proposals"
-              icon={<Database className="h-5 w-5 text-green-400" />}
-              borderClass="border-green-500/50"
+              icon={<Database className="h-5 w-5 text-success" />}
+              borderClass="border-success/50"
             />
           </div>
 

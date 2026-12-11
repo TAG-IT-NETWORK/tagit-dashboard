@@ -79,10 +79,10 @@ interface AgentDetailData {
 // ── Helpers ──
 
 const STATUS_LABELS: Record<number, { label: string; color: string }> = {
-  0: { label: "Pending", color: "bg-yellow-500/20 text-yellow-400" },
-  1: { label: "Active", color: "bg-green-500/20 text-green-400" },
-  2: { label: "Suspended", color: "bg-red-500/20 text-red-400" },
-  3: { label: "Decommissioned", color: "bg-gray-500/20 text-gray-400" },
+  0: { label: "Pending", color: "bg-warning/20 text-warning" },
+  1: { label: "Active", color: "bg-success/20 text-success" },
+  2: { label: "Suspended", color: "bg-destructive/20 text-destructive" },
+  3: { label: "Decommissioned", color: "bg-muted text-muted-foreground" },
 };
 
 function agentNameFromURI(uri: string, id: number): string {
@@ -251,9 +251,9 @@ function OverviewTab({ agent, chainId }: OverviewTabProps) {
             </div>
             {validation.isValidated ? (
               <div className="flex items-center gap-2">
-                <CheckCircle className="h-5 w-5 text-green-500" />
+                <CheckCircle className="h-5 w-5 text-success" />
                 <div className="text-right">
-                  <p className="text-sm font-medium text-green-500">Validated</p>
+                  <p className="text-sm font-medium text-success">Validated</p>
                   <p className="text-xs text-muted-foreground">Score: {validation.latestScore}%</p>
                 </div>
               </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { ThemeScript } from "@tagit/ui/theme-script";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -15,7 +16,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="motion-safe:scroll-smooth">
+    // The theme class is set by ThemeScript before paint (ADMIN-UX-2), so the
+    // server and the first client render differ on <html> by design.
+    <html lang="en" className="motion-safe:scroll-smooth" suppressHydrationWarning>
+      <head>
+        <ThemeScript />
+      </head>
       <body className={inter.className}>{children}</body>
     </html>
   );

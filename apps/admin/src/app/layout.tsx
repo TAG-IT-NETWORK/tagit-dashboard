@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getSessionTenant, getTenantContext } from "@/lib/actor";
 import { Inter } from "next/font/google";
+import { ThemeScript } from "@tagit/ui/theme-script";
 import { ClientShell } from "./client-shell";
 import "./globals.css";
 
@@ -23,7 +24,12 @@ export default async function RootLayout({
   const context = await getTenantContext();
   const actingBrand = context.acting ? context.tenant : null;
   return (
-    <html lang="en" className="dark">
+    // The theme class is set by ThemeScript before paint (ADMIN-UX-2), so the
+    // server and the first client render differ on <html> by design.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <ThemeScript />
+      </head>
       <body className={inter.className}>
         <ClientShell tenant={tenant} actingBrand={actingBrand}>
           {children}

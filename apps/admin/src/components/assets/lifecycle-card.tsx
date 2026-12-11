@@ -328,12 +328,12 @@ export function LifecycleCard({
     (state === ST.FLAGGED && status?.preFlagState === ST.CLAIMED);
 
   return (
-    <Card className="border-emerald-500/30">
+    <Card className="border-success/30">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-emerald-500" /> Lifecycle
+              <Shield className="h-5 w-5 text-success" /> Lifecycle
             </CardTitle>
             <CardDescription>
               Every move runs through the services relayer. Reason lines land in the audit log.
@@ -343,7 +343,7 @@ export function LifecycleCard({
             {saleState && (
               <Badge
                 variant="secondary"
-                className={saleState === "listed" ? "bg-green-500/10 text-green-500" : ""}
+                className={saleState === "listed" ? "bg-success/10 text-success" : ""}
               >
                 {saleState === "listed" ? "listed" : saleState === "sold" ? "sold" : "not for sale"}
               </Badge>
@@ -377,9 +377,9 @@ export function LifecycleCard({
                 <span
                   className={`rounded-full border px-2.5 py-0.5 font-mono ${
                     current
-                      ? "border-emerald-500 bg-emerald-500/15 text-emerald-500"
+                      ? "border-success bg-success/15 text-success"
                       : done || donePre
-                        ? "border-emerald-500/30 text-emerald-500/70"
+                        ? "border-success/30 text-success/70"
                         : "border-border text-muted-foreground"
                   }`}
                 >
@@ -390,7 +390,7 @@ export function LifecycleCard({
           })}
           <span className="mx-1 h-4 w-px bg-border" aria-hidden />
           <span
-            className={`rounded-full border px-2.5 py-0.5 font-mono ${state === ST.FLAGGED ? "border-red-500 bg-red-500/15 text-red-500" : "border-border text-muted-foreground"}`}
+            className={`rounded-full border px-2.5 py-0.5 font-mono ${state === ST.FLAGGED ? "border-destructive bg-destructive/15 text-destructive" : "border-border text-muted-foreground"}`}
           >
             FLAGGED
             {state === ST.FLAGGED && status?.preFlagStateName
@@ -398,22 +398,22 @@ export function LifecycleCard({
               : ""}
           </span>
           <span
-            className={`rounded-full border px-2.5 py-0.5 font-mono ${state === ST.RECYCLED ? "border-zinc-400 bg-zinc-500/15 text-zinc-300" : "border-border text-muted-foreground"}`}
+            className={`rounded-full border px-2.5 py-0.5 font-mono ${state === ST.RECYCLED ? "border-border bg-muted text-muted-foreground" : "border-border text-muted-foreground"}`}
           >
             RECYCLED
           </span>
         </div>
 
         {statusError && (
-          <p className="text-xs text-yellow-500">
+          <p className="text-xs text-warning">
             Relayer status unavailable: {statusError}. Buttons use the on-chain state only.
           </p>
         )}
 
         {/* Resolve round */}
         {state === ST.FLAGGED && status && (
-          <div className="rounded-md border border-red-500/40 bg-red-500/5 px-3 py-2 text-sm">
-            <p className="flex items-center gap-2 font-medium text-red-500">
+          <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
+            <p className="flex items-center gap-2 font-medium text-destructive">
               <Flag className="h-4 w-4" /> Flagged — resolve needs {status.quorum} RESOLVER
               approvals
             </p>
@@ -443,7 +443,7 @@ export function LifecycleCard({
 
         {/* Inputs */}
         {nudge && (
-          <p className="flex items-center gap-2 rounded-md border border-yellow-500/40 bg-yellow-500/10 px-3 py-2 text-sm text-yellow-500">
+          <p className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
             <AlertTriangle className="h-4 w-4" /> {nudge}
           </p>
         )}
@@ -560,7 +560,7 @@ export function LifecycleCard({
                                 : a.label}
                           </Button>
                           {isArmed && (
-                            <span className="text-[11px] text-yellow-500">
+                            <span className="text-[11px] text-warning">
                               click again to run — this cannot be undone
                             </span>
                           )}
@@ -581,11 +581,11 @@ export function LifecycleCard({
 
         {outcome && (
           <div
-            className={`rounded-md border px-3 py-2 text-sm ${outcome.ok ? "border-green-500/40 bg-green-500/10" : "border-destructive/50 bg-destructive/10"}`}
+            className={`rounded-md border px-3 py-2 text-sm ${outcome.ok ? "border-success/40 bg-success/10" : "border-destructive/50 bg-destructive/10"}`}
           >
             <p className="flex items-center gap-2 font-medium">
               {outcome.ok ? (
-                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <CheckCircle2 className="h-4 w-4 text-success" />
               ) : (
                 <AlertTriangle className="h-4 w-4 text-destructive" />
               )}
@@ -615,9 +615,7 @@ export function LifecycleCard({
             Owner actions
           </p>
           {ownerActionsError && (
-            <p className="text-xs text-yellow-500">
-              Owner actions unavailable: {ownerActionsError}.
-            </p>
+            <p className="text-xs text-warning">Owner actions unavailable: {ownerActionsError}.</p>
           )}
           {!ownerActionsError && ownerActions !== null && ownerActions.length === 0 && (
             <p className="text-sm text-muted-foreground">No owner actions yet</p>

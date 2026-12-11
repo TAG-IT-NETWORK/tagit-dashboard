@@ -35,6 +35,7 @@ import {
   Button,
   StateBadge,
   Badge,
+  tone,
 } from "@tagit/ui";
 import {
   Package,
@@ -50,16 +51,19 @@ import {
   Play,
   RefreshCw,
   Loader2,
-  Database, Flag } from "lucide-react";
+  Database,
+  Flag,
+} from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
 
+// Theme colours for the chart (ADMIN-UX-2; same hues as before).
 const stateColors: Record<number, string> = {
-  0: "#6b7280",
-  1: "#3b82f6",
-  2: "#22c55e",
-  3: "#a855f7",
-  4: "#ef4444",
-  5: "#f97316",
+  0: tone("muted-foreground"),
+  1: tone("info"),
+  2: tone("success"),
+  3: tone("highlight"),
+  4: tone("destructive"),
+  5: tone("warning"),
 };
 
 function formatRelativeTime(timestamp: number): string {
@@ -215,17 +219,17 @@ function DashboardContent() {
           ) : (
             <>
               <Button variant="outline" asChild>
-              <Link href="/assets?state=FLAGGED">
-                <Flag className="mr-2 h-4 w-4" />
-                Flagged ({stats ? stats.flaggedCount : 0})
-              </Link>
-            </Button>
+                <Link href="/assets?state=FLAGGED">
+                  <Flag className="mr-2 h-4 w-4" />
+                  Flagged ({stats ? stats.flaggedCount : 0})
+                </Link>
+              </Button>
               <Button variant="outline" asChild>
-              <Link href={attention > 0 ? "/assets?drift=true" : "/assets"}>
-                <ShieldAlert className="h-4 w-4 mr-2" />
-                Needs attention ({attention})
-              </Link>
-            </Button>
+                <Link href={attention > 0 ? "/assets?drift=true" : "/assets"}>
+                  <ShieldAlert className="h-4 w-4 mr-2" />
+                  Needs attention ({attention})
+                </Link>
+              </Button>
             </>
           )}
           <Button variant="outline" asChild>
@@ -266,22 +270,38 @@ function DashboardContent() {
         <MetricCard
           title={useSubgraphData ? "Flagged Assets" : "Needs attention"}
           value={useSubgraphData ? flaggedAssets : stats ? attention : "—"}
-          icon={useSubgraphData ? <AlertTriangle className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />}
-          className={(useSubgraphData ? flaggedAssets : attention) > 0 ? "border-red-500/50" : ""}
+          icon={
+            useSubgraphData ? (
+              <AlertTriangle className="h-5 w-5" />
+            ) : (
+              <ShieldAlert className="h-5 w-5" />
+            )
+          }
+          className={
+            (useSubgraphData ? flaggedAssets : attention) > 0 ? "border-destructive/50" : ""
+          }
           loading={subgraphLoading || catalogLoading}
         />
       </div>
       {stats && (
         <p className="-mt-2 text-xs text-muted-foreground">
-          {stats.boundCount} of {stats.totalItems} catalog items carry a chip · {stats.changedLast24h} changed in the last 24 h
+          {stats.boundCount} of {stats.totalItems} catalog items carry a chip ·{" "}
+          {stats.changedLast24h} changed in the last 24 h
           {stats.driftCount > 0 ? ` · ${stats.driftCount} drift` : ""}
-          {stats.reanchorPendingCount > 0 ? ` · ${stats.reanchorPendingCount} re-anchor pending` : ""}
-          {stats.needsProductInfoCount > 0 ? ` · ${stats.needsProductInfoCount} need product info` : ""}
+          {stats.reanchorPendingCount > 0
+            ? ` · ${stats.reanchorPendingCount} re-anchor pending`
+            : ""}
+          {stats.needsProductInfoCount > 0
+            ? ` · ${stats.needsProductInfoCount} need product info`
+            : ""}
         </p>
       )}
 
       {/* Lifecycle Distribution Bar */}
-      <StatsBar distribution={displayStateDistribution} loading={subgraphLoading || catalogLoading} />
+      <StatsBar
+        distribution={displayStateDistribution}
+        loading={subgraphLoading || catalogLoading}
+      />
 
       {/* NFC Lifecycle Test Card */}
       {process.env.NODE_ENV === "development" && (
@@ -291,7 +311,9 @@ function DashboardContent() {
               <div className="flex items-center gap-2">
                 <FlaskConical className="h-5 w-5 text-primary" />
                 <CardTitle className="text-base">NFC Lifecycle Test</CardTitle>
-                <Badge variant="secondary" className="text-xs">Dev</Badge>
+                <Badge variant="secondary" className="text-xs">
+                  Dev
+                </Badge>
               </div>
               <Button asChild size="sm">
                 <Link href="/test/lifecycle">
@@ -301,7 +323,8 @@ function DashboardContent() {
               </Button>
             </div>
             <CardDescription>
-              Test the complete asset lifecycle with NTAG424 DNA tags: MINT → BIND → ACTIVATE → CLAIM → FLAG → RESOLVE
+              Test the complete asset lifecycle with NTAG424 DNA tags: MINT → BIND → ACTIVATE →
+              CLAIM → FLAG → RESOLVE
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -351,7 +374,9 @@ function DashboardContent() {
                           <div className="bg-popover border border-border rounded-lg px-3 py-2 shadow-lg">
                             <p className="font-medium">{data.name}</p>
                             <p className="text-sm text-muted-foreground">
-                              {data.value} assets ({totalAssets > 0 ? ((data.value / totalAssets) * 100).toFixed(1) : 0}%)
+                              {data.value} assets (
+                              {totalAssets > 0 ? ((data.value / totalAssets) * 100).toFixed(1) : 0}
+                              %)
                             </p>
                           </div>
                         );
@@ -360,9 +385,7 @@ function DashboardContent() {
                     }}
                   />
                   <Legend
-                    formatter={(value) => (
-                      <span className="text-sm text-foreground">{value}</span>
-                    )}
+                    formatter={(value) => <span className="text-sm text-foreground">{value}</span>}
                   />
                 </PieChart>
               </ResponsiveContainer>
@@ -429,7 +452,9 @@ function DashboardContent() {
                       >
                         #{item.tokenId}
                       </Link>
-                      <span className="truncate text-sm text-muted-foreground">{item.name ?? "Untitled"}</span>
+                      <span className="truncate text-sm text-muted-foreground">
+                        {item.name ?? "Untitled"}
+                      </span>
                       <Badge variant="secondary" className="text-xs capitalize">
                         {item.lifecycle || "unknown"}
                       </Badge>
@@ -577,28 +602,42 @@ function DashboardContent() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Contract Status</span>
-                <span className="flex items-center gap-1.5 text-sm text-green-500">
-                  <span className="w-2 h-2 rounded-full bg-green-500" />
+                <span className="flex items-center gap-1.5 text-sm text-success">
+                  <span className="w-2 h-2 rounded-full bg-success" />
                   Operational
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Catalog API</span>
-                <span className={`flex items-center gap-1.5 text-sm ${stats ? "text-green-500" : catalogError ? "text-red-500" : "text-muted-foreground"}`}>
-                  <span className={`w-2 h-2 rounded-full ${stats ? "bg-green-500" : catalogError ? "bg-red-500" : "bg-muted-foreground"}`} />
+                <span
+                  className={`flex items-center gap-1.5 text-sm ${stats ? "text-success" : catalogError ? "text-destructive" : "text-muted-foreground"}`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${stats ? "bg-success" : catalogError ? "bg-destructive" : "bg-muted-foreground"}`}
+                  />
                   {stats ? "Live" : catalogError ? "Unavailable" : "Loading"}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Indexer (subgraph)</span>
-                <span className={`flex items-center gap-1.5 text-sm ${useSubgraphData ? "text-green-500" : "text-muted-foreground"}`}>
-                  <span className={`w-2 h-2 rounded-full ${useSubgraphData ? "bg-green-500" : "bg-muted-foreground"}`} />
+                <span
+                  className={`flex items-center gap-1.5 text-sm ${useSubgraphData ? "text-success" : "text-muted-foreground"}`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${useSubgraphData ? "bg-success" : "bg-muted-foreground"}`}
+                  />
                   {useSubgraphData ? "Synced" : "Not configured"}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Network</span>
-                <span className="text-sm">{chainId === 84532 ? "Base Sepolia" : chainId === 421614 ? "Arbitrum Sepolia" : "OP Sepolia"}</span>
+                <span className="text-sm">
+                  {chainId === 84532
+                    ? "Base Sepolia"
+                    : chainId === 421614
+                      ? "Arbitrum Sepolia"
+                      : "OP Sepolia"}
+                </span>
               </div>
             </div>
           </CardContent>

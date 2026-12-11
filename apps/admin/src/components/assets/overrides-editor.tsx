@@ -104,11 +104,7 @@ export function OverridesEditor({
         </label>
       )}
       <div className="flex items-center gap-3">
-        <Button
-          size="sm"
-          onClick={submit}
-          disabled={saving || !validation.ok || trimmedIsEmpty}
-        >
+        <Button size="sm" onClick={submit} disabled={saving || !validation.ok || trimmedIsEmpty}>
           {saving ? (
             <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
           ) : (
@@ -121,9 +117,7 @@ export function OverridesEditor({
         </span>
       </div>
       {result && (
-        <p
-          className={`text-xs ${result.kind === "ok" ? "text-green-500" : "text-destructive"}`}
-        >
+        <p className={`text-xs ${result.kind === "ok" ? "text-success" : "text-destructive"}`}>
           {result.message}
         </p>
       )}

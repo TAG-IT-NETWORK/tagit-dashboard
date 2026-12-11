@@ -47,7 +47,7 @@ export default async function TeamPage({
       {done ? (
         <p
           role="status"
-          className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900"
+          className="rounded-xl border border-success/30 bg-success/10 p-4 text-sm text-success"
         >
           {done}
         </p>

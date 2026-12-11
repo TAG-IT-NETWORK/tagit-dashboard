@@ -27,13 +27,13 @@ export const metadata: Metadata = { title: "Items · TAG IT Business" };
 export const maxDuration = 30;
 
 const STATE_STYLE: Record<ItemState, string> = {
-  "for-sale": "border-emerald-300 bg-emerald-50 text-emerald-900",
-  ready: "border-emerald-300 bg-transparent text-emerald-900",
-  "with-customer": "border-sky-300 bg-sky-50 text-sky-900",
+  "for-sale": "border-success/30 bg-success/10 text-success",
+  ready: "border-success/30 bg-transparent text-success",
+  "with-customer": "border-info/30 bg-info/10 text-info",
   tagged: "border-border bg-muted text-foreground",
   made: "border-border bg-muted text-foreground",
   "being-made": "border-border bg-transparent text-muted-foreground",
-  flagged: "border-amber-300 bg-amber-50 text-amber-900",
+  flagged: "border-warning/30 bg-warning/10 text-warning",
   retired: "border-border bg-transparent text-muted-foreground",
   unknown: "border-border bg-transparent text-muted-foreground",
 };
@@ -160,7 +160,7 @@ export default async function ProductItemsPage({
       {done ? (
         <p
           role="status"
-          className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900"
+          className="rounded-xl border border-success/30 bg-success/10 p-4 text-sm text-success"
         >
           {done}
         </p>

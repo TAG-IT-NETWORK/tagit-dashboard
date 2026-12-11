@@ -60,7 +60,7 @@ describe("AddressBadge", () => {
 
     // Check icon should appear after copy
     await waitFor(() => {
-      const checkIcon = document.querySelector(".text-green-500");
+      const checkIcon = document.querySelector(".text-success");
       expect(checkIcon).toBeInTheDocument();
     });
   });
@@ -69,10 +69,7 @@ describe("AddressBadge", () => {
     render(<AddressBadge address={mockAddress} />);
     const link = screen.getByTitle("View on Basescan");
     expect(link).toBeInTheDocument();
-    expect(link).toHaveAttribute(
-      "href",
-      `https://sepolia.basescan.org/address/${mockAddress}`
-    );
+    expect(link).toHaveAttribute("href", `https://sepolia.basescan.org/address/${mockAddress}`);
   });
 
   it("hides Basescan link when showEtherscan is false", () => {
@@ -88,9 +85,7 @@ describe("AddressBadge", () => {
   });
 
   it("applies custom className", () => {
-    const { container } = render(
-      <AddressBadge address={mockAddress} className="custom-class" />
-    );
+    const { container } = render(<AddressBadge address={mockAddress} className="custom-class" />);
     expect(container.firstChild).toHaveClass("custom-class");
   });
 

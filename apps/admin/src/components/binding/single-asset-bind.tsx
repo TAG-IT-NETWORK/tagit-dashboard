@@ -211,7 +211,7 @@ export function SingleAssetBind({ bridge, writable, initialTokenId = null }: Sin
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Nfc className="h-4 w-4 text-emerald-500" /> Bind a single asset
+          <Nfc className="h-4 w-4 text-success" /> Bind a single asset
         </CardTitle>
         <CardDescription>
           For an asset minted on its own (Assets → New) — it is not part of a batch, so it never
@@ -265,7 +265,7 @@ export function SingleAssetBind({ bridge, writable, initialTokenId = null }: Sin
             </div>
 
             {!asset.bindable && (
-              <p className="flex items-center gap-2 text-amber-500">
+              <p className="flex items-center gap-2 text-warning">
                 <AlertTriangle className="h-4 w-4" /> {asset.reason}
               </p>
             )}
@@ -301,7 +301,7 @@ export function SingleAssetBind({ bridge, writable, initialTokenId = null }: Sin
               <div
                 className={`space-y-2 rounded-md border p-3 ${
                   bindAlertTone(outcome) === "retry"
-                    ? "border-yellow-500/40 bg-yellow-500/10 text-yellow-500"
+                    ? "border-warning/40 bg-warning/10 text-warning"
                     : "border-destructive/50 bg-destructive/10 text-destructive"
                 }`}
               >
@@ -326,11 +326,11 @@ export function SingleAssetBind({ bridge, writable, initialTokenId = null }: Sin
             )}
 
             {outcome?.ok && (
-              <div className="space-y-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3">
-                <p className="flex items-center gap-2 text-emerald-500">
+              <div className="space-y-2 rounded-md border border-success/40 bg-success/10 p-3">
+                <p className="flex items-center gap-2 text-success">
                   <CheckCircle2 className="h-4 w-4" /> Chip bound to #{outcomeTokenId}
                   {!outcome.cmacVerified && (
-                    <span className="text-amber-500">(counter-only SUN check)</span>
+                    <span className="text-warning">(counter-only SUN check)</span>
                   )}
                 </p>
                 {outcome.txHash && (

@@ -202,10 +202,10 @@ function GrantBadgeModal({
 
         <div className="space-y-4 py-4">
           {isSuccess ? (
-            <div className="flex items-center gap-2 p-4 rounded-lg bg-green-500/10 border border-green-500/20">
-              <CheckCircle className="h-5 w-5 text-green-600" />
+            <div className="flex items-center gap-2 p-4 rounded-lg bg-success/10 border border-success/20">
+              <CheckCircle className="h-5 w-5 text-success" />
               <div>
-                <p className="font-medium text-green-600">Badge Granted!</p>
+                <p className="font-medium text-success">Badge Granted!</p>
                 {hash && (
                   <a
                     href={getExplorerTxUrl(chainId, hash)}
@@ -248,7 +248,7 @@ function GrantBadgeModal({
               )}
 
               {(isPending || isConfirming) && (
-                <div className="flex items-center gap-2 text-blue-600">
+                <div className="flex items-center gap-2 text-info">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span className="text-sm">
                     {isPending ? "Waiting for wallet..." : "Confirming transaction..."}
@@ -333,10 +333,10 @@ function GrantCapabilityModal({
 
         <div className="space-y-4 py-4">
           {isSuccess ? (
-            <div className="flex items-center gap-2 p-4 rounded-lg bg-green-500/10 border border-green-500/20">
-              <CheckCircle className="h-5 w-5 text-green-600" />
+            <div className="flex items-center gap-2 p-4 rounded-lg bg-success/10 border border-success/20">
+              <CheckCircle className="h-5 w-5 text-success" />
               <div>
-                <p className="font-medium text-green-600">Capability Granted!</p>
+                <p className="font-medium text-success">Capability Granted!</p>
                 {hash && (
                   <a
                     href={getExplorerTxUrl(chainId, hash)}
@@ -381,7 +381,7 @@ function GrantCapabilityModal({
               )}
 
               {(isPending || isConfirming) && (
-                <div className="flex items-center gap-2 text-blue-600">
+                <div className="flex items-center gap-2 text-info">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span className="text-sm">
                     {isPending ? "Waiting for wallet..." : "Confirming transaction..."}

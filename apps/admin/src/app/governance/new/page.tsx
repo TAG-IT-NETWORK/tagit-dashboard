@@ -97,8 +97,8 @@ function StepIndicator({ currentStep }: { currentStep: number }) {
               currentStep === step.id
                 ? "bg-primary text-primary-foreground"
                 : currentStep > step.id
-                ? "bg-green-500/10 text-green-500"
-                : "bg-muted text-muted-foreground"
+                  ? "bg-success/10 text-success"
+                  : "bg-muted text-muted-foreground"
             }`}
           >
             {currentStep > step.id ? (
@@ -110,9 +110,7 @@ function StepIndicator({ currentStep }: { currentStep: number }) {
           </div>
           {idx < STEPS.length - 1 && (
             <div
-              className={`w-8 h-0.5 mx-2 ${
-                currentStep > step.id ? "bg-green-500" : "bg-muted"
-              }`}
+              className={`w-8 h-0.5 mx-2 ${currentStep > step.id ? "bg-success" : "bg-muted"}`}
             />
           )}
         </div>
@@ -201,10 +199,7 @@ interface ActionsStepProps {
 function ActionsStep({ draft, onUpdate }: ActionsStepProps) {
   const addAction = () => {
     onUpdate({
-      actions: [
-        ...draft.actions,
-        { target: "", value: "0", calldata: "0x", description: "" },
-      ],
+      actions: [...draft.actions, { target: "", value: "0", calldata: "0x", description: "" }],
     });
   };
 
@@ -220,13 +215,13 @@ function ActionsStep({ draft, onUpdate }: ActionsStepProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2 p-4 rounded-lg bg-blue-500/10 border border-blue-500/20">
-        <Info className="h-5 w-5 text-blue-500" />
-        <div className="text-sm text-blue-500">
+      <div className="flex items-center gap-2 p-4 rounded-lg bg-info/10 border border-info/20">
+        <Info className="h-5 w-5 text-info" />
+        <div className="text-sm text-info">
           <p className="font-medium">What are proposal actions?</p>
-          <p className="text-blue-500/80">
-            Actions are the on-chain transactions that will be executed if the proposal passes.
-            Each action consists of a target contract, value (in wei), and calldata.
+          <p className="text-info/80">
+            Actions are the on-chain transactions that will be executed if the proposal passes. Each
+            action consists of a target contract, value (in wei), and calldata.
           </p>
         </div>
       </div>
@@ -256,7 +251,7 @@ function ActionsStep({ draft, onUpdate }: ActionsStepProps) {
                     variant="ghost"
                     size="sm"
                     onClick={() => removeAction(idx)}
-                    className="text-red-500 hover:text-red-600"
+                    className="text-destructive hover:text-destructive"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -269,9 +264,7 @@ function ActionsStep({ draft, onUpdate }: ActionsStepProps) {
                   <Input
                     placeholder="What does this action do?"
                     value={action.description}
-                    onChange={(e) =>
-                      updateAction(idx, { description: e.target.value })
-                    }
+                    onChange={(e) => updateAction(idx, { description: e.target.value })}
                   />
                 </div>
 
@@ -303,9 +296,7 @@ function ActionsStep({ draft, onUpdate }: ActionsStepProps) {
                   <textarea
                     placeholder="0x..."
                     value={action.calldata}
-                    onChange={(e) =>
-                      updateAction(idx, { calldata: e.target.value })
-                    }
+                    onChange={(e) => updateAction(idx, { calldata: e.target.value })}
                     rows={3}
                     className="w-full p-3 rounded-md border bg-background text-sm font-mono resize-y"
                   />
@@ -360,22 +351,15 @@ function ReviewStep({ draft }: ReviewStepProps) {
         </CardHeader>
         <CardContent>
           {draft.actions.length === 0 ? (
-            <p className="text-muted-foreground text-center py-4">
-              No actions defined
-            </p>
+            <p className="text-muted-foreground text-center py-4">No actions defined</p>
           ) : (
             <div className="space-y-3">
               {draft.actions.map((action, idx) => (
-                <div
-                  key={idx}
-                  className="p-4 rounded-lg border bg-muted/30 space-y-2"
-                >
+                <div key={idx} className="p-4 rounded-lg border bg-muted/30 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-medium">Action {idx + 1}</span>
                     {action.description && (
-                      <span className="text-sm text-muted-foreground">
-                        {action.description}
-                      </span>
+                      <span className="text-sm text-muted-foreground">{action.description}</span>
                     )}
                   </div>
                   <div className="grid grid-cols-3 gap-4 text-xs">
@@ -394,9 +378,7 @@ function ReviewStep({ draft }: ReviewStepProps) {
                     <div>
                       <p className="text-muted-foreground">Calldata</p>
                       <code className="font-mono">
-                        {action.calldata
-                          ? `${action.calldata.slice(0, 10)}...`
-                          : "Not set"}
+                        {action.calldata ? `${action.calldata.slice(0, 10)}...` : "Not set"}
                       </code>
                     </div>
                   </div>
@@ -408,13 +390,13 @@ function ReviewStep({ draft }: ReviewStepProps) {
       </Card>
 
       {/* Submission Info */}
-      <div className="flex items-center gap-2 p-4 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-        <AlertTriangle className="h-5 w-5 text-yellow-600" />
-        <div className="text-sm text-yellow-600">
+      <div className="flex items-center gap-2 p-4 rounded-lg bg-warning/10 border border-warning/20">
+        <AlertTriangle className="h-5 w-5 text-warning" />
+        <div className="text-sm text-warning">
           <p className="font-medium">Before submitting</p>
-          <p className="text-yellow-600/80">
-            Review all details carefully. Once submitted, the proposal cannot be edited.
-            You will need to sign a transaction to create the proposal on-chain.
+          <p className="text-warning/80">
+            Review all details carefully. Once submitted, the proposal cannot be edited. You will
+            need to sign a transaction to create the proposal on-chain.
           </p>
         </div>
       </div>
@@ -444,9 +426,7 @@ export default function CreateProposalPage() {
       case 2:
         return (
           draft.actions.length > 0 &&
-          draft.actions.every(
-            (a) => a.target.trim() !== "" && a.calldata.trim() !== ""
-          )
+          draft.actions.every((a) => a.target.trim() !== "" && a.calldata.trim() !== "")
         );
       case 3:
         return true;
@@ -500,9 +480,9 @@ export default function CreateProposalPage() {
       <StepIndicator currentStep={currentStep} />
 
       {/* Demo Mode Indicator */}
-      <div className="flex items-center gap-2 p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-        <AlertTriangle className="h-4 w-4 text-yellow-600" />
-        <span className="text-sm text-yellow-600">
+      <div className="flex items-center gap-2 p-3 rounded-lg bg-warning/10 border border-warning/20">
+        <AlertTriangle className="h-4 w-4 text-warning" />
+        <span className="text-sm text-warning">
           Demo Mode: Proposals will not be submitted on-chain. Connect wallet for live governance.
         </span>
       </div>
@@ -528,11 +508,7 @@ export default function CreateProposalPage() {
 
       {/* Navigation Buttons */}
       <div className="flex items-center justify-between">
-        <Button
-          variant="outline"
-          onClick={handleBack}
-          disabled={currentStep === 1}
-        >
+        <Button variant="outline" onClick={handleBack} disabled={currentStep === 1}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Back
         </Button>
@@ -543,10 +519,7 @@ export default function CreateProposalPage() {
             <ArrowRight className="h-4 w-4 ml-2" />
           </Button>
         ) : (
-          <Button
-            onClick={handleSubmit}
-            disabled={!canProceed() || isSubmitting}
-          >
+          <Button onClick={handleSubmit} disabled={!canProceed() || isSubmitting}>
             {isSubmitting ? (
               "Submitting..."
             ) : (

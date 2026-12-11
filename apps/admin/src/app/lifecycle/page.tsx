@@ -48,13 +48,13 @@ const STATE_LABELS: Record<number, string> = {
 };
 
 const STATE_COLORS: Record<number, string> = {
-  0: "bg-gray-500/10 text-gray-400 border-gray-500/30",
-  1: "bg-blue-500/10 text-blue-400 border-blue-500/30",
-  2: "bg-purple-500/10 text-purple-400 border-purple-500/30",
-  3: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-  4: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-  5: "bg-red-500/10 text-red-400 border-red-500/30",
-  6: "bg-gray-500/10 text-gray-500 border-gray-500/30",
+  0: "bg-muted text-muted-foreground border-border",
+  1: "bg-info/10 text-info border-info/30",
+  2: "bg-highlight/10 text-highlight border-highlight/30",
+  3: "bg-success/10 text-success border-success/30",
+  4: "bg-warning/10 text-warning border-warning/30",
+  5: "bg-destructive/10 text-destructive border-destructive/30",
+  6: "bg-muted text-muted-foreground border-border",
 };
 
 // Maps state → next action label. Real contract uses individual functions per transition.
@@ -336,20 +336,20 @@ export default function LifecyclePage() {
       </div>
 
       {/* Testnet Banner */}
-      <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-2 text-sm text-amber-400">
+      <div className="rounded-lg border border-warning/20 bg-warning/5 px-4 py-2 text-sm text-warning">
         Base Sepolia — TAGITCore: {shortenAddress(contracts.TAGITCore)}
       </div>
 
       {/* Stats Bar */}
       <div className="flex gap-3 flex-wrap">
-        <div className="rounded-lg border border-white/10 bg-white/5 px-4 py-2">
-          <span className="text-gray-400 text-xs">Total Supply</span>
-          <p className="text-lg font-bold text-white">{totalSupply}</p>
+        <div className="rounded-lg border border-border bg-muted/60 px-4 py-2">
+          <span className="text-muted-foreground text-xs">Total Supply</span>
+          <p className="text-lg font-bold text-foreground">{totalSupply}</p>
         </div>
         {Object.entries(stateCounts).map(([label, count]) => (
-          <div key={label} className="rounded-lg border border-white/10 bg-white/5 px-4 py-2">
-            <span className="text-gray-400 text-xs">{label}</span>
-            <p className="text-lg font-bold text-white">{count}</p>
+          <div key={label} className="rounded-lg border border-border bg-muted/60 px-4 py-2">
+            <span className="text-muted-foreground text-xs">{label}</span>
+            <p className="text-lg font-bold text-foreground">{count}</p>
           </div>
         ))}
       </div>
@@ -358,23 +358,25 @@ export default function LifecyclePage() {
       {isConnected && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {/* Mint Form */}
-          <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-            <h2 className="text-sm font-semibold text-gray-300 mb-3">Mint New Asset</h2>
+          <div className="rounded-xl border border-border bg-muted/60 p-4">
+            <h2 className="text-sm font-semibold text-muted-foreground mb-3">Mint New Asset</h2>
             <div className="space-y-2">
               <div>
-                <label className="text-xs text-gray-500 block mb-1">Metadata URI (optional)</label>
+                <label className="text-xs text-muted-foreground block mb-1">
+                  Metadata URI (optional)
+                </label>
                 <input
                   type="text"
                   value={mintMetadataURI}
                   onChange={(e) => setMintMetadataURI(e.target.value)}
                   placeholder="data:application/json;base64,..."
-                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF37]/50"
+                  className="w-full px-3 py-2 rounded-lg bg-muted/60 border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-brand/50"
                 />
               </div>
               <button
                 onClick={handleMint}
                 disabled={mintPending || mintConfirming}
-                className="w-full px-4 py-2 rounded-lg bg-[#D4AF37] text-black font-semibold text-sm hover:bg-[#C4A030] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full px-4 py-2 rounded-lg bg-brand text-brand-foreground font-semibold text-sm hover:bg-brand/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {mintPending ? "Confirm in wallet..." : mintConfirming ? "Minting..." : "Mint"}
               </button>
@@ -382,33 +384,33 @@ export default function LifecyclePage() {
           </div>
 
           {/* Bind Tag Form */}
-          <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-            <h2 className="text-sm font-semibold text-gray-300 mb-3">Bind NFC Tag</h2>
+          <div className="rounded-xl border border-border bg-muted/60 p-4">
+            <h2 className="text-sm font-semibold text-muted-foreground mb-3">Bind NFC Tag</h2>
             <div className="space-y-2">
               <div>
-                <label className="text-xs text-gray-500 block mb-1">Token ID</label>
+                <label className="text-xs text-muted-foreground block mb-1">Token ID</label>
                 <input
                   type="number"
                   value={bindTokenId}
                   onChange={(e) => setBindTokenId(e.target.value)}
                   placeholder="19"
-                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF37]/50"
+                  className="w-full px-3 py-2 rounded-lg bg-muted/60 border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-brand/50"
                 />
               </div>
               <div>
-                <label className="text-xs text-gray-500 block mb-1">Tag UID</label>
+                <label className="text-xs text-muted-foreground block mb-1">Tag UID</label>
                 <input
                   type="text"
                   value={bindTagUID}
                   onChange={(e) => setBindTagUID(e.target.value)}
                   placeholder="04:A1:B2:C3:D4:E5:F6"
-                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF37]/50"
+                  className="w-full px-3 py-2 rounded-lg bg-muted/60 border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-brand/50"
                 />
               </div>
               <button
                 onClick={handleBind}
                 disabled={!bindTokenId || !bindTagUID || bindPending || bindConfirming}
-                className="w-full px-4 py-2 rounded-lg bg-purple-600 text-white font-semibold text-sm hover:bg-purple-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full px-4 py-2 rounded-lg bg-highlight text-highlight-foreground font-semibold text-sm hover:bg-highlight/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {bindPending ? "Confirm in wallet..." : bindConfirming ? "Binding..." : "Bind Tag"}
               </button>
@@ -416,32 +418,32 @@ export default function LifecyclePage() {
           </div>
 
           {/* Claim Form */}
-          <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-            <h2 className="text-sm font-semibold text-gray-300 mb-3">Claim Asset</h2>
+          <div className="rounded-xl border border-border bg-muted/60 p-4">
+            <h2 className="text-sm font-semibold text-muted-foreground mb-3">Claim Asset</h2>
             <div className="space-y-2">
               <div>
-                <label className="text-xs text-gray-500 block mb-1">Token ID</label>
+                <label className="text-xs text-muted-foreground block mb-1">Token ID</label>
                 <input
                   type="number"
                   value={claimTokenId}
                   onChange={(e) => setClaimTokenId(e.target.value)}
                   placeholder="19"
-                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF37]/50"
+                  className="w-full px-3 py-2 rounded-lg bg-muted/60 border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-brand/50"
                 />
               </div>
               <div>
-                <label className="text-xs text-gray-500 block mb-1">New Owner</label>
+                <label className="text-xs text-muted-foreground block mb-1">New Owner</label>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={claimAddress}
                     onChange={(e) => setClaimAddress(e.target.value)}
                     placeholder="0x..."
-                    className="flex-1 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF37]/50"
+                    className="flex-1 px-3 py-2 rounded-lg bg-muted/60 border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-brand/50"
                   />
                   <button
                     onClick={() => address && setClaimAddress(address)}
-                    className="px-2 py-2 rounded-lg border border-white/10 text-gray-400 text-xs hover:bg-white/5"
+                    className="px-2 py-2 rounded-lg border border-border text-muted-foreground text-xs hover:bg-muted/60"
                   >
                     Me
                   </button>
@@ -450,7 +452,7 @@ export default function LifecyclePage() {
               <button
                 onClick={handleClaim}
                 disabled={!claimTokenId || !claimAddress || claimPending || claimConfirming}
-                className="w-full px-4 py-2 rounded-lg bg-amber-600 text-white font-semibold text-sm hover:bg-amber-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full px-4 py-2 rounded-lg bg-warning text-warning-foreground font-semibold text-sm hover:bg-warning/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {claimPending ? "Confirm in wallet..." : claimConfirming ? "Claiming..." : "Claim"}
               </button>
@@ -461,8 +463,8 @@ export default function LifecyclePage() {
 
       {/* Asset Grid */}
       <div>
-        <h2 className="text-sm font-semibold text-gray-300 mb-3">
-          Assets {isLoading && <span className="text-gray-500">(loading...)</span>}
+        <h2 className="text-sm font-semibold text-muted-foreground mb-3">
+          Assets {isLoading && <span className="text-muted-foreground">(loading...)</span>}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {assets.map((asset) => {
@@ -474,19 +476,19 @@ export default function LifecyclePage() {
             return (
               <div
                 key={asset.tokenId.toString()}
-                className="rounded-xl border border-white/10 bg-white/5 p-4 space-y-3"
+                className="rounded-xl border border-border bg-muted/60 p-4 space-y-3"
               >
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-xs text-gray-500">#{asset.tokenId.toString()}</p>
-                    <p className="text-lg font-semibold text-white">{displayName}</p>
+                    <p className="text-xs text-muted-foreground">#{asset.tokenId.toString()}</p>
+                    <p className="text-lg font-semibold text-foreground">{displayName}</p>
                   </div>
                   <span className={`px-3 py-1 rounded-full border text-xs font-bold ${stateColor}`}>
                     {stateLabel}
                   </span>
                 </div>
 
-                <div className="space-y-1 text-xs text-gray-400">
+                <div className="space-y-1 text-xs text-muted-foreground">
                   <div className="flex justify-between">
                     <span>Owner</span>
                     <span className="font-mono">{shortenAddress(asset.owner)}</span>
@@ -501,7 +503,7 @@ export default function LifecyclePage() {
                   <button
                     onClick={() => handleAction(asset.tokenId, next.action)}
                     disabled={anyPending}
-                    className="w-full py-2 rounded-lg border border-white/10 bg-white/5 text-sm text-white hover:bg-white/10 transition-colors disabled:opacity-50"
+                    className="w-full py-2 rounded-lg border border-border bg-muted/60 text-sm text-foreground hover:bg-muted transition-colors disabled:opacity-50"
                   >
                     {anyPending ? "Pending..." : `${next.label} \u2192`}
                   </button>
@@ -511,7 +513,7 @@ export default function LifecyclePage() {
           })}
 
           {assets.length === 0 && !isLoading && (
-            <p className="text-gray-500 text-sm col-span-3 text-center py-8">
+            <p className="text-muted-foreground text-sm col-span-3 text-center py-8">
               No assets found. Connect wallet and mint one above.
             </p>
           )}
@@ -519,24 +521,26 @@ export default function LifecyclePage() {
       </div>
 
       {/* Event Log */}
-      <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-        <h2 className="text-sm font-semibold text-gray-300 mb-3">
+      <div className="rounded-xl border border-border bg-muted/60 p-4">
+        <h2 className="text-sm font-semibold text-muted-foreground mb-3">
           Recent Events ({events.length})
         </h2>
         <div className="space-y-1 max-h-48 overflow-y-auto font-mono text-xs">
           {events.length === 0 ? (
-            <p className="text-gray-500 text-center py-4">Transactions will appear here...</p>
+            <p className="text-muted-foreground text-center py-4">
+              Transactions will appear here...
+            </p>
           ) : (
             events.map((ev) => (
-              <div key={ev.id} className="flex items-center gap-2 text-gray-300">
-                <span className="text-gray-500 w-16 flex-shrink-0">{ev.timestamp}</span>
+              <div key={ev.id} className="flex items-center gap-2 text-muted-foreground">
+                <span className="text-muted-foreground w-16 flex-shrink-0">{ev.timestamp}</span>
                 <span className="flex-1">{ev.message}</span>
                 {ev.txHash && (
                   <a
                     href={getExplorerTxUrl(chainId, ev.txHash)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#D4AF37] hover:underline flex-shrink-0"
+                    className="text-brand hover:underline flex-shrink-0"
                   >
                     View
                   </a>
@@ -548,14 +552,14 @@ export default function LifecyclePage() {
       </div>
 
       {/* Contract Info */}
-      <div className="text-center text-xs text-gray-600 space-y-1">
+      <div className="text-center text-xs text-muted-foreground space-y-1">
         <p>
           Contract:{" "}
           <a
             href={`https://sepolia.basescan.org/address/${contracts.TAGITCore}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#D4AF37] hover:underline"
+            className="text-brand hover:underline"
           >
             {shortenAddress(contracts.TAGITCore)}
           </a>

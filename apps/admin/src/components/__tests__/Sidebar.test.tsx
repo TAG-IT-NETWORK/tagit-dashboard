@@ -16,13 +16,15 @@ vi.mock("next/link", () => ({
     href,
     className,
     title,
+    "aria-current": ariaCurrent,
   }: {
     children: React.ReactNode;
     href: string;
     className?: string;
     title?: string;
+    "aria-current"?: "page";
   }) => (
-    <a href={href} className={className} title={title}>
+    <a href={href} className={className} title={title} aria-current={ariaCurrent}>
       {children}
     </a>
   ),
@@ -95,10 +97,11 @@ describe("Sidebar", () => {
     }
   });
 
-  it("renders the TAG IT Admin logo", () => {
+  it("renders the TAG IT logo and 'Staff console' (ADMIN-UX-2)", () => {
     const { ui } = renderDesktop();
-    expect(ui.getByText("TAG IT Admin")).toBeInTheDocument();
-    expect(ui.getByAltText("TAG IT")).toBeInTheDocument();
+    expect(ui.getByText("Staff console")).toBeInTheDocument();
+    // The name sits beside the logo, so the image itself is decorative.
+    expect(ui.getByText("TAG IT")).toBeInTheDocument();
   });
 
   it("renders navigation links with correct hrefs", () => {
@@ -116,15 +119,14 @@ describe("Sidebar", () => {
     mockPathname.mockReturnValue("/assets");
     const { ui } = renderDesktop();
     const assetsLink = ui.getByText("Assets").closest("a");
-    expect(assetsLink).toHaveClass("bg-primary/10");
-    expect(assetsLink).toHaveClass("text-primary");
+    expect(assetsLink).toHaveAttribute("aria-current", "page");
   });
 
   it("highlights parent route when on child route", () => {
     mockPathname.mockReturnValue("/assets/123");
     const { ui } = renderDesktop();
     const assetsLink = ui.getByText("Assets").closest("a");
-    expect(assetsLink).toHaveClass("bg-primary/10");
+    expect(assetsLink).toHaveAttribute("aria-current", "page");
   });
 
   it("shows collapse button", () => {
@@ -135,17 +137,17 @@ describe("Sidebar", () => {
   it("collapses sidebar when collapse button is clicked", async () => {
     const { ui, user } = renderDesktop();
     await user.click(ui.getByTitle("Collapse"));
-    // After collapse, the desktop "TAG IT Admin" text is hidden...
-    expect(ui.queryByText("TAG IT Admin")).not.toBeInTheDocument();
-    // ...but the logo image remains.
-    expect(ui.getByAltText("TAG IT")).toBeInTheDocument();
+    // After collapse, the desktop "Staff console" text is hidden...
+    expect(ui.queryByText("Staff console")).not.toBeInTheDocument();
+    // ...but the logo image remains, and then carries the name.
+    expect(ui.getByAltText("TAG IT staff console")).toBeInTheDocument();
   });
 
   it("expands sidebar when expand button is clicked", async () => {
     const { ui, user } = renderDesktop();
     await user.click(ui.getByTitle("Collapse"));
     await user.click(ui.getByTitle("Expand"));
-    expect(ui.getByText("TAG IT Admin")).toBeInTheDocument();
+    expect(ui.getByText("Staff console")).toBeInTheDocument();
     expect(ui.getByText("Dashboard")).toBeInTheDocument();
   });
 
@@ -181,9 +183,9 @@ describe("Sidebar", () => {
     const { ui } = renderDesktop();
     const station = ui.getByText("Binding Station").closest("a");
     expect(station).toHaveAttribute("href", "/station");
-    expect(station).toHaveClass("bg-primary/10");
+    expect(station).toHaveAttribute("aria-current", "page");
     // The parent Catalog entry is also active on that path — both are true.
-    expect(ui.getByText("Catalog").closest("a")).toHaveClass("bg-primary/10");
+    expect(ui.getByText("Catalog").closest("a")).toHaveAttribute("aria-current", "page");
   });
 
   it("applies correct styling to inactive items", () => {
@@ -191,7 +193,7 @@ describe("Sidebar", () => {
     const { ui } = renderDesktop();
     const assetsLink = ui.getByText("Assets").closest("a");
     expect(assetsLink).toHaveClass("text-muted-foreground");
-    expect(assetsLink).not.toHaveClass("bg-primary/10");
+    expect(assetsLink).not.toHaveAttribute("aria-current");
   });
 });
 

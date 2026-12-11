@@ -195,7 +195,7 @@ function DecommissionDialog({ agentId, chainId, onSuccess }: DecommissionDialogP
       <Button
         variant="destructive"
         onClick={() => setOpen(true)}
-        className="bg-red-600 hover:bg-red-700"
+        className="bg-destructive hover:bg-destructive/90"
       >
         <Trash2 className="h-4 w-4 mr-2" />
         Decommission Agent
@@ -240,7 +240,7 @@ function DecommissionDialog({ agentId, chainId, onSuccess }: DecommissionDialogP
               variant="destructive"
               onClick={() => decommission(BigInt(agentId))}
               disabled={isPending || isConfirming}
-              className="bg-red-600 hover:bg-red-700"
+              className="bg-destructive hover:bg-destructive/90"
             >
               {(isPending || isConfirming) && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               Yes, Decommission Permanently

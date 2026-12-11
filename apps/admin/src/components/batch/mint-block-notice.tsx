@@ -25,9 +25,9 @@ export function MintBlockNotice({ block, templateId, onRecheck }: MintBlockNotic
       role="alert"
       data-testid="mint-block"
       data-kind={block.kind}
-      className="flex items-start gap-3 rounded-md border border-yellow-500/40 bg-yellow-500/10 px-4 py-3 text-sm"
+      className="flex items-start gap-3 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
     >
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-yellow-500" />
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
       <div className="space-y-2">
         <p className="font-medium">{block.title}</p>
         <p className="text-muted-foreground">{block.fix}</p>

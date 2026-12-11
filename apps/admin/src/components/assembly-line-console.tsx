@@ -362,7 +362,7 @@ function StatusPill({
 }) {
   const Icon = ok ? OkIcon : BadIcon;
   return (
-    <div className={`flex items-center gap-2 text-sm ${ok ? "text-green-500" : "text-yellow-500"}`}>
+    <div className={`flex items-center gap-2 text-sm ${ok ? "text-success" : "text-warning"}`}>
       <Icon className="h-4 w-4" />
       {ok ? okLabel : badLabel}
     </div>
@@ -581,7 +581,7 @@ function QueueCard({
       </CardHeader>
       <CardContent>
         {lastEvent && (
-          <div className="mb-3 rounded-md border border-yellow-500/40 bg-yellow-500/10 p-2 text-sm text-yellow-500 flex items-center gap-2">
+          <div className="mb-3 rounded-md border border-warning/40 bg-warning/10 p-2 text-sm text-warning flex items-center gap-2">
             <AlertCircle className="h-4 w-4" />
             {lastEvent.type === "duplicate"
               ? `Duplicate — already #${lastEvent.position} in queue.`
@@ -684,7 +684,7 @@ function StepRow({
     <div className={`flex items-start gap-3 py-3 ${active ? "" : "opacity-60"}`}>
       <div className="mt-0.5">
         {hook.isSuccess ? (
-          <Check className="h-5 w-5 text-green-500" />
+          <Check className="h-5 w-5 text-success" />
         ) : hook.error ? (
           <X className="h-5 w-5 text-destructive" />
         ) : hook.isPending || hook.isConfirming ? (
@@ -789,12 +789,12 @@ function SubmitStepper({
 
 function ResultsPanel({ results, onClear }: { results: RunResultRow[]; onClear: () => void }) {
   return (
-    <Card className="border-green-500/50">
+    <Card className="border-success/50">
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-base flex items-center gap-2">
-              <Check className="h-5 w-5 text-green-500" />
+              <Check className="h-5 w-5 text-success" />
               Run complete — {results.length} chip{results.length === 1 ? "" : "s"}
             </CardTitle>
             <CardDescription>Minted, bound, and ready for the floor.</CardDescription>

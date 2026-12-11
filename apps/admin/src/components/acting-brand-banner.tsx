@@ -64,10 +64,10 @@ export function ActingBrandBanner({ brandId }: { brandId: string }) {
     <div
       role="status"
       data-acting-brand={brandId}
-      className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/40 bg-amber-500/10 px-4 md:px-6 py-2 text-sm"
+      className="flex flex-wrap items-center justify-between gap-3 border-b border-warning/40 bg-warning/10 px-4 md:px-6 py-2 text-sm"
     >
       <span className="flex items-center gap-2">
-        <Building2 className="h-4 w-4 text-amber-500" aria-hidden="true" />
+        <Building2 className="h-4 w-4 text-warning" aria-hidden="true" />
         <span>
           Creating for brand <strong className="font-mono">{brandId}</strong>. You see this
           brand&apos;s products only, and what you make belongs to it.

@@ -84,11 +84,11 @@ function getSupportLabel(support: 0 | 1 | 2): string {
 function getSupportColor(support: 0 | 1 | 2): string {
   switch (support) {
     case 0:
-      return "text-red-500 bg-red-500/10";
+      return "text-destructive bg-destructive/10";
     case 1:
-      return "text-green-500 bg-green-500/10";
+      return "text-success bg-success/10";
     case 2:
-      return "text-gray-500 bg-gray-500/10";
+      return "text-muted-foreground bg-muted";
   }
 }
 
@@ -108,13 +108,13 @@ function getHouseDisplayName(house: string): string {
 function getHouseColor(house: string): string {
   switch (house) {
     case "token":
-      return "bg-blue-500";
+      return "bg-info";
     case "brand":
-      return "bg-purple-500";
+      return "bg-highlight";
     case "technical":
-      return "bg-orange-500";
+      return "bg-warning";
     default:
-      return "bg-gray-500";
+      return "bg-muted-foreground";
   }
 }
 
@@ -176,7 +176,7 @@ function VotingPanel({ proposal, onVote }: VotingPanelProps) {
         <div className="grid grid-cols-3 gap-2">
           <Button
             variant={selectedVote === 1 ? "default" : "outline"}
-            className={selectedVote === 1 ? "bg-green-600 hover:bg-green-700" : ""}
+            className={selectedVote === 1 ? "bg-success hover:bg-success/90" : ""}
             onClick={() => setSelectedVote(1)}
           >
             <CheckCircle className="h-4 w-4 mr-2" />
@@ -184,7 +184,7 @@ function VotingPanel({ proposal, onVote }: VotingPanelProps) {
           </Button>
           <Button
             variant={selectedVote === 0 ? "default" : "outline"}
-            className={selectedVote === 0 ? "bg-red-600 hover:bg-red-700" : ""}
+            className={selectedVote === 0 ? "bg-destructive hover:bg-destructive/90" : ""}
             onClick={() => setSelectedVote(0)}
           >
             <XCircle className="h-4 w-4 mr-2" />
@@ -192,7 +192,7 @@ function VotingPanel({ proposal, onVote }: VotingPanelProps) {
           </Button>
           <Button
             variant={selectedVote === 2 ? "default" : "outline"}
-            className={selectedVote === 2 ? "bg-gray-600 hover:bg-gray-700" : ""}
+            className={selectedVote === 2 ? "bg-muted hover:bg-muted" : ""}
             onClick={() => setSelectedVote(2)}
           >
             <Minus className="h-4 w-4 mr-2" />
@@ -250,12 +250,12 @@ function HouseBreakdown({ houseVotes }: HouseBreakdownProps) {
                 </div>
                 <div className="flex items-center gap-2">
                   {house.quorumReached ? (
-                    <Badge variant="outline" className="text-green-500 border-green-500/50">
+                    <Badge variant="outline" className="text-success border-success/50">
                       <CheckCircle className="h-3 w-3 mr-1" />
                       Quorum
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="text-yellow-500 border-yellow-500/50">
+                    <Badge variant="outline" className="text-warning border-warning/50">
                       <Clock className="h-3 w-3 mr-1" />
                       {house.quorum - total} needed
                     </Badge>
@@ -297,10 +297,7 @@ function VoteList({ votes }: VoteListProps) {
       <CardContent>
         <div className="space-y-3">
           {displayedVotes.map((vote, idx) => (
-            <div
-              key={idx}
-              className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
-            >
+            <div key={idx} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
               <div className="flex items-center gap-3">
                 <Badge className={getSupportColor(vote.support)} variant="outline">
                   {getSupportLabel(vote.support)}
@@ -312,20 +309,14 @@ function VoteList({ votes }: VoteListProps) {
                   {getHouseDisplayName(vote.house)}
                 </Badge>
                 <span className="font-mono">{vote.weight.toLocaleString()}</span>
-                <span className="text-muted-foreground">
-                  {formatRelativeTime(vote.timestamp)}
-                </span>
+                <span className="text-muted-foreground">{formatRelativeTime(vote.timestamp)}</span>
               </div>
             </div>
           ))}
         </div>
 
         {votes.length > 5 && (
-          <Button
-            variant="ghost"
-            className="w-full mt-4"
-            onClick={() => setShowAll(!showAll)}
-          >
+          <Button variant="ghost" className="w-full mt-4" onClick={() => setShowAll(!showAll)}>
             {showAll ? (
               <>
                 <ChevronUp className="h-4 w-4 mr-2" />
@@ -364,9 +355,7 @@ function ExecutionDetails({ proposal }: ExecutionDetailsProps) {
           <Code className="h-5 w-5" />
           Execution Details
         </CardTitle>
-        <CardDescription>
-          Technical details about what this proposal will execute
-        </CardDescription>
+        <CardDescription>Technical details about what this proposal will execute</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {proposal.targets.map((target, idx) => (
@@ -513,7 +502,7 @@ export default function ProposalDetailPage() {
             Created {formatDate(proposal.createdAt)}
           </div>
           {proposal.executedAt && (
-            <div className="flex items-center gap-2 text-green-500">
+            <div className="flex items-center gap-2 text-success">
               <CheckCircle className="h-4 w-4" />
               Executed {formatDate(proposal.executedAt)}
             </div>
@@ -522,9 +511,9 @@ export default function ProposalDetailPage() {
       </div>
 
       {/* Demo Mode Indicator */}
-      <div className="flex items-center gap-2 p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-        <AlertTriangle className="h-4 w-4 text-yellow-600" />
-        <span className="text-sm text-yellow-600">
+      <div className="flex items-center gap-2 p-3 rounded-lg bg-warning/10 border border-warning/20">
+        <AlertTriangle className="h-4 w-4 text-warning" />
+        <span className="text-sm text-warning">
           Demo Mode: Using mock data. Connect to deployed contracts for live governance.
         </span>
       </div>
@@ -539,7 +528,9 @@ export default function ProposalDetailPage() {
               <CardTitle className="text-lg">Vote Results</CardTitle>
               <CardDescription>
                 {totalVotes.toLocaleString()} total votes •{" "}
-                {quorumReached ? "Quorum reached" : `${(proposal.quorum - totalVotes).toLocaleString()} more needed for quorum`}
+                {quorumReached
+                  ? "Quorum reached"
+                  : `${(proposal.quorum - totalVotes).toLocaleString()} more needed for quorum`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -553,20 +544,20 @@ export default function ProposalDetailPage() {
               />
 
               <div className="grid grid-cols-3 gap-4">
-                <div className="p-4 rounded-lg bg-green-500/10 text-center">
-                  <p className="text-2xl font-bold text-green-500">
+                <div className="p-4 rounded-lg bg-success/10 text-center">
+                  <p className="text-2xl font-bold text-success">
                     {proposal.forVotes.toLocaleString()}
                   </p>
                   <p className="text-sm text-muted-foreground">For</p>
                 </div>
-                <div className="p-4 rounded-lg bg-red-500/10 text-center">
-                  <p className="text-2xl font-bold text-red-500">
+                <div className="p-4 rounded-lg bg-destructive/10 text-center">
+                  <p className="text-2xl font-bold text-destructive">
                     {proposal.againstVotes.toLocaleString()}
                   </p>
                   <p className="text-sm text-muted-foreground">Against</p>
                 </div>
-                <div className="p-4 rounded-lg bg-gray-500/10 text-center">
-                  <p className="text-2xl font-bold text-gray-500">
+                <div className="p-4 rounded-lg bg-muted text-center">
+                  <p className="text-2xl font-bold text-muted-foreground">
                     {proposal.abstainVotes.toLocaleString()}
                   </p>
                   <p className="text-sm text-muted-foreground">Abstain</p>
@@ -612,7 +603,7 @@ export default function ProposalDetailPage() {
             <CardContent>
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-green-500" />
+                  <div className="w-2 h-2 rounded-full bg-success" />
                   <div>
                     <p className="text-sm font-medium">Created</p>
                     <p className="text-xs text-muted-foreground">
@@ -621,7 +612,7 @@ export default function ProposalDetailPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-blue-500" />
+                  <div className="w-2 h-2 rounded-full bg-info" />
                   <div>
                     <p className="text-sm font-medium">Voting Started</p>
                     <p className="text-xs text-muted-foreground">
@@ -632,19 +623,17 @@ export default function ProposalDetailPage() {
                 <div className="flex items-center gap-3">
                   <div
                     className={`w-2 h-2 rounded-full ${
-                      proposal.endTime < Date.now() ? "bg-gray-500" : "bg-yellow-500"
+                      proposal.endTime < Date.now() ? "bg-muted-foreground" : "bg-warning"
                     }`}
                   />
                   <div>
                     <p className="text-sm font-medium">Voting Ends</p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDate(proposal.endTime)}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{formatDate(proposal.endTime)}</p>
                   </div>
                 </div>
                 {proposal.executedAt && (
                   <div className="flex items-center gap-3">
-                    <div className="w-2 h-2 rounded-full bg-green-500" />
+                    <div className="w-2 h-2 rounded-full bg-success" />
                     <div>
                       <p className="text-sm font-medium">Executed</p>
                       <p className="text-xs text-muted-foreground">

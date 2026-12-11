@@ -105,13 +105,13 @@ export const STATE_LABELS: Record<number, string> = {
 };
 
 export const STATE_COLORS: Record<number, string> = {
-  0: "bg-gray-500/10 text-gray-400 border-gray-500/30",
-  1: "bg-blue-500/10 text-blue-400 border-blue-500/30",
-  2: "bg-purple-500/10 text-purple-400 border-purple-500/30",
-  3: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-  4: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-  5: "bg-red-500/10 text-red-400 border-red-500/30",
-  6: "bg-gray-500/10 text-gray-500 border-gray-500/30",
+  0: "bg-muted text-muted-foreground border-border",
+  1: "bg-info/10 text-info border-info/30",
+  2: "bg-highlight/10 text-highlight border-highlight/30",
+  3: "bg-success/10 text-success border-success/30",
+  4: "bg-warning/10 text-warning border-warning/30",
+  5: "bg-destructive/10 text-destructive border-destructive/30",
+  6: "bg-muted text-muted-foreground border-border",
 };
 
 export const NEXT_STATE: Record<number, { label: string; value: number }> = {

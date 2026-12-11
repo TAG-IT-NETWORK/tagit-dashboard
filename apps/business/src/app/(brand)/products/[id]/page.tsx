@@ -122,7 +122,7 @@ export default async function ProductPage({
             </Link>
             <Link
               href={`/products/${product.id}/make`}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border bg-white px-3 text-sm font-medium hover:bg-muted"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"
             >
               <Box aria-hidden className="h-4 w-4" /> {makeLabel}
             </Link>
@@ -148,7 +148,7 @@ export default async function ProductPage({
       {saved ? (
         <p
           role="status"
-          className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900"
+          className="rounded-xl border border-success/30 bg-success/10 p-4 text-sm text-success"
         >
           {saved}
         </p>
@@ -207,7 +207,7 @@ export default async function ProductPage({
           This product is archived and can no longer be changed.
         </p>
       ) : (
-        <section className="space-y-3 rounded-2xl border bg-white p-5">
+        <section className="space-y-3 rounded-2xl border bg-card p-5">
           <h2 className="font-semibold">Publishing</h2>
           <p className="text-sm text-muted-foreground">
             {product.missing.length > 0
@@ -231,7 +231,7 @@ export default async function ProductPage({
       )}
 
       {editable ? (
-        <section className="max-w-2xl rounded-2xl border bg-white p-5">
+        <section className="max-w-2xl rounded-2xl border bg-card p-5">
           <h2 className="mb-4 font-semibold">Product details</h2>
           <ProductForm
             // A fresh form after each save, so it shows what was stored.

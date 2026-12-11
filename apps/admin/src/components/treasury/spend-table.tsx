@@ -65,43 +65,59 @@ function formatAmount(wei: string): string {
 function getEventIcon(type: SpendEvent["type"]) {
   switch (type) {
     case "deposit":
-      return <ArrowDownLeft className="h-4 w-4 text-green-500" />;
+      return <ArrowDownLeft className="h-4 w-4 text-success" />;
     case "withdrawal_executed":
-      return <ArrowUpRight className="h-4 w-4 text-red-500" />;
+      return <ArrowUpRight className="h-4 w-4 text-destructive" />;
     case "withdrawal_queued":
-      return <Clock className="h-4 w-4 text-yellow-500" />;
+      return <Clock className="h-4 w-4 text-warning" />;
     case "withdrawal_canceled":
-      return <Ban className="h-4 w-4 text-gray-500" />;
+      return <Ban className="h-4 w-4 text-muted-foreground" />;
     case "allocation":
-      return <Landmark className="h-4 w-4 text-blue-500" />;
+      return <Landmark className="h-4 w-4 text-info" />;
     case "emergency_sweep":
-      return <CircleDot className="h-4 w-4 text-red-600" />;
+      return <CircleDot className="h-4 w-4 text-destructive" />;
     default:
-      return <CircleDot className="h-4 w-4 text-gray-400" />;
+      return <CircleDot className="h-4 w-4 text-muted-foreground" />;
   }
 }
 
 function getEventLabel(type: SpendEvent["type"]): string {
   switch (type) {
-    case "deposit": return "Deposit";
-    case "withdrawal_executed": return "Spent";
-    case "withdrawal_queued": return "Queued";
-    case "withdrawal_canceled": return "Canceled";
-    case "allocation": return "Allocation";
-    case "emergency_sweep": return "Sweep";
-    default: return type;
+    case "deposit":
+      return "Deposit";
+    case "withdrawal_executed":
+      return "Spent";
+    case "withdrawal_queued":
+      return "Queued";
+    case "withdrawal_canceled":
+      return "Canceled";
+    case "allocation":
+      return "Allocation";
+    case "emergency_sweep":
+      return "Sweep";
+    default:
+      return type;
   }
 }
 
-function getEventVariant(type: SpendEvent["type"]): "default" | "destructive" | "outline" | "secondary" {
+function getEventVariant(
+  type: SpendEvent["type"],
+): "default" | "destructive" | "outline" | "secondary" {
   switch (type) {
-    case "deposit": return "default";
-    case "withdrawal_executed": return "destructive";
-    case "withdrawal_queued": return "secondary";
-    case "withdrawal_canceled": return "outline";
-    case "allocation": return "default";
-    case "emergency_sweep": return "destructive";
-    default: return "outline";
+    case "deposit":
+      return "default";
+    case "withdrawal_executed":
+      return "destructive";
+    case "withdrawal_queued":
+      return "secondary";
+    case "withdrawal_canceled":
+      return "outline";
+    case "allocation":
+      return "default";
+    case "emergency_sweep":
+      return "destructive";
+    default:
+      return "outline";
   }
 }
 
@@ -125,9 +141,7 @@ function getColumns(chainId: number): ColumnDef<SpendEvent>[] {
       header: "Type",
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-full bg-muted">
-            {getEventIcon(row.original.type)}
-          </div>
+          <div className="p-1.5 rounded-full bg-muted">{getEventIcon(row.original.type)}</div>
           <Badge variant={getEventVariant(row.original.type)}>
             {getEventLabel(row.original.type)}
           </Badge>
@@ -147,9 +161,7 @@ function getColumns(chainId: number): ColumnDef<SpendEvent>[] {
         </Button>
       ),
       cell: ({ row }) => (
-        <span className="font-mono font-medium">
-          {formatAmount(row.original.amount)}
-        </span>
+        <span className="font-mono font-medium">{formatAmount(row.original.amount)}</span>
       ),
     },
     {
@@ -157,11 +169,7 @@ function getColumns(chainId: number): ColumnDef<SpendEvent>[] {
       header: "Recipient",
       cell: ({ row }) =>
         row.original.recipient ? (
-          <AddressBadge
-            address={row.original.recipient}
-            showCopy={false}
-            showEtherscan={false}
-          />
+          <AddressBadge address={row.original.recipient} showCopy={false} showEtherscan={false} />
         ) : (
           <span className="text-muted-foreground">—</span>
         ),
@@ -221,9 +229,7 @@ interface SpendTableProps {
 
 export function SpendTable({ events }: SpendTableProps) {
   const chainId = useChainId();
-  const [sorting, setSorting] = useState<SortingState>([
-    { id: "timestamp", desc: true },
-  ]);
+  const [sorting, setSorting] = useState<SortingState>([{ id: "timestamp", desc: true }]);
   const [globalFilter, setGlobalFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
 
@@ -251,9 +257,7 @@ export function SpendTable({ events }: SpendTableProps) {
     <Card data-testid="spend-table">
       <CardHeader>
         <CardTitle>Spend Events</CardTitle>
-        <CardDescription>
-          Treasury allocations, withdrawals, and deposits
-        </CardDescription>
+        <CardDescription>Treasury allocations, withdrawals, and deposits</CardDescription>
       </CardHeader>
       <CardContent>
         {/* Filters */}
@@ -356,8 +360,7 @@ export function SpendTable({ events }: SpendTableProps) {
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <span className="text-sm">
-              Page {table.getState().pagination.pageIndex + 1} of{" "}
-              {table.getPageCount()}
+              Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
             </span>
             <Button
               variant="outline"

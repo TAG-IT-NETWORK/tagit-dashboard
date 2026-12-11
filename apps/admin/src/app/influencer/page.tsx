@@ -32,15 +32,7 @@ import {
   DialogFooter,
   DialogClose,
 } from "@tagit/ui";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from "recharts";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import {
   Megaphone,
   Plus,
@@ -112,13 +104,13 @@ function formatDate(iso: string | null): string {
 
 function statusColor(status: ContentStatus): string {
   const map: Record<ContentStatus, string> = {
-    draft: "bg-gray-500/10 text-gray-400 border-gray-500/20",
-    pending_review: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    approved: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-    rejected: "bg-red-500/10 text-red-400 border-red-500/20",
-    scheduled: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-    published: "bg-green-500/10 text-green-400 border-green-500/20",
-    killed: "bg-red-500/10 text-red-400 border-red-500/20",
+    draft: "bg-muted text-muted-foreground border-border",
+    pending_review: "bg-warning/10 text-warning border-warning/20",
+    approved: "bg-info/10 text-info border-info/20",
+    rejected: "bg-destructive/10 text-destructive border-destructive/20",
+    scheduled: "bg-highlight/10 text-highlight border-highlight/20",
+    published: "bg-success/10 text-success border-success/20",
+    killed: "bg-destructive/10 text-destructive border-destructive/20",
   };
   return map[status] ?? "";
 }
@@ -155,9 +147,9 @@ function channelLabel(ch: Channel): string {
 
 function rateLimitColor(remaining: number | undefined): string {
   if (remaining === undefined) return "text-muted-foreground";
-  if (remaining > 50) return "text-green-400";
-  if (remaining > 10) return "text-amber-400";
-  return "text-red-400";
+  if (remaining > 50) return "text-success";
+  if (remaining > 10) return "text-warning";
+  return "text-destructive";
 }
 
 // ── Table columns ───────────────────────────────────────────────
@@ -176,9 +168,7 @@ const contentColumns: ColumnDef<ContentItem>[] = [
       </Button>
     ),
     cell: ({ row }) => (
-      <span className="font-medium text-sm line-clamp-1 max-w-[300px]">
-        {row.original.title}
-      </span>
+      <span className="font-medium text-sm line-clamp-1 max-w-[300px]">{row.original.title}</span>
     ),
   },
   {
@@ -221,18 +211,14 @@ const contentColumns: ColumnDef<ContentItem>[] = [
     accessorKey: "scheduledAt",
     header: "Scheduled",
     cell: ({ row }) => (
-      <span className="text-sm text-muted-foreground">
-        {formatDate(row.original.scheduledAt)}
-      </span>
+      <span className="text-sm text-muted-foreground">{formatDate(row.original.scheduledAt)}</span>
     ),
   },
   {
     accessorKey: "publishedAt",
     header: "Published",
     cell: ({ row }) => (
-      <span className="text-sm text-muted-foreground">
-        {formatDate(row.original.publishedAt)}
-      </span>
+      <span className="text-sm text-muted-foreground">{formatDate(row.original.publishedAt)}</span>
     ),
   },
 ];
@@ -260,7 +246,8 @@ export default function InfluencerPage() {
   const [killSwitch, setKillSwitch] = useState<KillSwitchStatus>(mockKillSwitchStatus);
   const [content, setContent] = useState<ContentItem[]>(mockContentItems);
   const [engagementData] = useState(mockEngagementChartData);
-  const [channelStatus, setChannelStatus] = useState<Record<Channel, ChannelStatus>>(mockChannelStatus);
+  const [channelStatus, setChannelStatus] =
+    useState<Record<Channel, ChannelStatus>>(mockChannelStatus);
 
   // Kill switch dialog
   const [killReason, setKillReason] = useState("");
@@ -296,13 +283,15 @@ export default function InfluencerPage() {
       setLoading(false);
     }
     fetchData();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Pending review items
   const pendingItems = useMemo(
     () => content.filter((c) => c.status === "pending_review"),
-    [content]
+    [content],
   );
 
   // Calendar items: scheduled + approved (upcoming)
@@ -310,12 +299,8 @@ export default function InfluencerPage() {
     () =>
       content
         .filter((c) => ["scheduled", "approved"].includes(c.status) && c.scheduledAt)
-        .sort(
-          (a, b) =>
-            new Date(a.scheduledAt!).getTime() -
-            new Date(b.scheduledAt!).getTime()
-        ),
-    [content]
+        .sort((a, b) => new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime()),
+    [content],
   );
 
   // Filtered content for table
@@ -350,14 +335,14 @@ export default function InfluencerPage() {
   const handleApproveContent = async (id: number) => {
     await servicesApi.approveContent(id);
     setContent((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: "approved" as const } : c))
+      prev.map((c) => (c.id === id ? { ...c, status: "approved" as const } : c)),
     );
   };
 
   const handleRejectContent = async (id: number) => {
     await servicesApi.rejectContent(id, "Rejected by admin");
     setContent((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: "rejected" as const } : c))
+      prev.map((c) => (c.id === id ? { ...c, status: "rejected" as const } : c)),
     );
   };
 
@@ -419,7 +404,8 @@ export default function InfluencerPage() {
                 <DialogHeader>
                   <DialogTitle>Activate Kill Switch</DialogTitle>
                   <DialogDescription>
-                    This will immediately halt all content generation, scheduling, and publishing. Are you sure?
+                    This will immediately halt all content generation, scheduling, and publishing.
+                    Are you sure?
                   </DialogDescription>
                 </DialogHeader>
                 <Input
@@ -458,12 +444,12 @@ export default function InfluencerPage() {
 
       {/* ── B) Kill Switch Banner ──────────────────────── */}
       {killSwitch.active && (
-        <div className="flex items-center justify-between p-4 rounded-lg bg-red-500/10 border border-red-500/30">
+        <div className="flex items-center justify-between p-4 rounded-lg bg-destructive/10 border border-destructive/30">
           <div className="flex items-center gap-3">
-            <ShieldAlert className="h-6 w-6 text-red-500" />
+            <ShieldAlert className="h-6 w-6 text-destructive" />
             <div>
-              <p className="font-semibold text-red-500">Kill Switch Active</p>
-              <p className="text-sm text-red-400">
+              <p className="font-semibold text-destructive">Kill Switch Active</p>
+              <p className="text-sm text-destructive">
                 {killSwitch.reason ?? "All content operations halted"}
                 {killSwitch.activatedAt && (
                   <> — activated {formatRelativeTime(killSwitch.activatedAt)}</>
@@ -473,7 +459,7 @@ export default function InfluencerPage() {
           </div>
           <Button
             variant="outline"
-            className="border-red-500/50 text-red-400 hover:bg-red-500/10"
+            className="border-destructive/50 text-destructive hover:bg-destructive/10"
             onClick={handleDeactivateKillSwitch}
           >
             <ShieldOff className="h-4 w-4 mr-2" />
@@ -494,7 +480,7 @@ export default function InfluencerPage() {
           title="Pending Review"
           value={metrics.pendingReview}
           icon={<Clock className="h-5 w-5" />}
-          className={metrics.pendingReview > 0 ? "border-amber-500/50" : ""}
+          className={metrics.pendingReview > 0 ? "border-warning/50" : ""}
           loading={loading}
         />
         <MetricCard
@@ -511,7 +497,7 @@ export default function InfluencerPage() {
           title="Kill Switch"
           value={killSwitch.active ? "ACTIVE" : "Inactive"}
           icon={<ShieldAlert className="h-5 w-5" />}
-          className={killSwitch.active ? "border-red-500/50" : ""}
+          className={killSwitch.active ? "border-destructive/50" : ""}
           loading={loading}
         />
       </div>
@@ -522,9 +508,7 @@ export default function InfluencerPage() {
         <Card>
           <CardHeader>
             <CardTitle>Approval Queue</CardTitle>
-            <CardDescription>
-              {pendingItems.length} items pending review
-            </CardDescription>
+            <CardDescription>{pendingItems.length} items pending review</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3 max-h-[400px] overflow-y-auto">
@@ -534,29 +518,22 @@ export default function InfluencerPage() {
                 </p>
               ) : (
                 pendingItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="py-3 border-b border-border last:border-0"
-                  >
+                  <div key={item.id} className="py-3 border-b border-border last:border-0">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="font-medium text-sm truncate">
-                            {item.title}
-                          </span>
+                          <span className="font-medium text-sm truncate">{item.title}</span>
                           <Badge variant="outline" className="text-xs shrink-0">
                             {typeLabel(item.contentType)}
                           </Badge>
                         </div>
-                        <p className="text-xs text-muted-foreground line-clamp-2">
-                          {item.body}
-                        </p>
+                        <p className="text-xs text-muted-foreground line-clamp-2">{item.body}</p>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-8 w-8 p-0 text-green-500 hover:text-green-400 hover:border-green-500/50"
+                          className="h-8 w-8 p-0 text-success hover:text-success hover:border-success/50"
                           onClick={() => handleApproveContent(item.id)}
                           title="Approve"
                         >
@@ -565,7 +542,7 @@ export default function InfluencerPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-8 w-8 p-0 text-red-500 hover:text-red-400 hover:border-red-500/50"
+                          className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:border-destructive/50"
                           onClick={() => handleRejectContent(item.id)}
                           title="Reject"
                         >
@@ -587,9 +564,7 @@ export default function InfluencerPage() {
               <CalendarDays className="h-5 w-5" />
               Content Calendar
             </CardTitle>
-            <CardDescription>
-              {calendarItems.length} upcoming items
-            </CardDescription>
+            <CardDescription>{calendarItems.length} upcoming items</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3 max-h-[400px] overflow-y-auto">
@@ -604,17 +579,12 @@ export default function InfluencerPage() {
                     className="flex items-center justify-between py-2 border-b border-border last:border-0"
                   >
                     <div className="flex flex-col gap-1 min-w-0">
-                      <span className="font-medium text-sm truncate">
-                        {item.title}
-                      </span>
+                      <span className="font-medium text-sm truncate">{item.title}</span>
                       <div className="flex items-center gap-2">
                         <Badge variant="outline" className="text-xs">
                           {typeLabel(item.contentType)}
                         </Badge>
-                        <Badge
-                          variant="outline"
-                          className={statusColor(item.status)}
-                        >
+                        <Badge variant="outline" className={statusColor(item.status)}>
                           {statusLabel(item.status)}
                         </Badge>
                       </div>
@@ -637,9 +607,7 @@ export default function InfluencerPage() {
             <BarChart3 className="h-5 w-5" />
             Engagement Metrics
           </CardTitle>
-          <CardDescription>
-            Per-channel impressions, clicks, and conversions
-          </CardDescription>
+          <CardDescription>Per-channel impressions, clicks, and conversions</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="h-[300px] mb-6">
@@ -649,9 +617,7 @@ export default function InfluencerPage() {
                   dataKey="channel"
                   tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
                 />
-                <YAxis
-                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
-                />
+                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
                 <Tooltip
                   content={({ active, payload, label }) => {
                     if (active && payload?.length) {
@@ -659,11 +625,7 @@ export default function InfluencerPage() {
                         <div className="bg-popover border border-border rounded-lg px-3 py-2 shadow-lg">
                           <p className="font-medium mb-1">{label}</p>
                           {payload.map((p) => (
-                            <p
-                              key={p.name}
-                              className="text-sm"
-                              style={{ color: p.color }}
-                            >
+                            <p key={p.name} className="text-sm" style={{ color: p.color }}>
                               {p.name}: {Number(p.value).toLocaleString()}
                             </p>
                           ))}
@@ -674,13 +636,11 @@ export default function InfluencerPage() {
                   }}
                 />
                 <Legend
-                  formatter={(value) => (
-                    <span className="text-sm text-foreground">{value}</span>
-                  )}
+                  formatter={(value) => <span className="text-sm text-foreground">{value}</span>}
                 />
-                <Bar dataKey="impressions" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="clicks" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="conversions" fill="#22c55e" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="impressions" fill="hsl(var(--info))" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="clicks" fill="hsl(var(--highlight))" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="conversions" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -719,9 +679,7 @@ export default function InfluencerPage() {
       <Card>
         <CardHeader>
           <CardTitle>Content Library</CardTitle>
-          <CardDescription>
-            {filteredContent.length} content items
-          </CardDescription>
+          <CardDescription>{filteredContent.length} content items</CardDescription>
         </CardHeader>
         <CardContent>
           {/* Filters */}
@@ -763,10 +721,7 @@ export default function InfluencerPage() {
                       >
                         {header.isPlaceholder
                           ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
+                          : flexRender(header.column.columnDef.header, header.getContext())}
                       </th>
                     ))}
                   </tr>
@@ -785,16 +740,10 @@ export default function InfluencerPage() {
                   ))
                 ) : table.getRowModel().rows.length ? (
                   table.getRowModel().rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="border-b hover:bg-muted/50 transition-colors"
-                    >
+                    <tr key={row.id} className="border-b hover:bg-muted/50 transition-colors">
                       {row.getVisibleCells().map((cell) => (
                         <td key={cell.id} className="px-4 py-3">
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       ))}
                     </tr>
@@ -816,8 +765,7 @@ export default function InfluencerPage() {
           {/* Pagination */}
           <div className="flex items-center justify-between mt-4">
             <div className="text-sm text-muted-foreground">
-              Showing {table.getRowModel().rows.length} of{" "}
-              {filteredContent.length} items
+              Showing {table.getRowModel().rows.length} of {filteredContent.length} items
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -837,8 +785,7 @@ export default function InfluencerPage() {
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <span className="text-sm">
-                Page {table.getState().pagination.pageIndex + 1} of{" "}
-                {table.getPageCount()}
+                Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
               </span>
               <Button
                 variant="outline"

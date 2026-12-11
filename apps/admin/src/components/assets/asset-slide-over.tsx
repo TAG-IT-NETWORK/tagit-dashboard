@@ -198,7 +198,7 @@ export function AssetSlideOver({ tokenId, onClose }: { tokenId: string; onClose:
                   label="Tag"
                   value={
                     bound ? (
-                      <Badge variant="secondary" className="bg-blue-500/10 text-blue-500">
+                      <Badge variant="secondary" className="bg-info/10 text-info">
                         Bound
                       </Badge>
                     ) : (
@@ -233,20 +233,20 @@ export function AssetSlideOver({ tokenId, onClose }: { tokenId: string; onClose:
                   <Field label="Latest version" value={verification?.latestVersion ?? "—"} />
                   <Field label="Anchor status" value={verification?.anchorStatus ?? "—"} />
                   {verdict === "drift" && (
-                    <p className="text-xs text-red-500">
+                    <p className="text-xs text-destructive">
                       The reconciler found the on-chain hash disagreeing with the anchored doc on
                       two independent RPCs — investigate before trusting this item.
                     </p>
                   )}
                   {verdict === "pending" && isReanchorPending(verification) && (
-                    <p className="text-xs text-yellow-500">
+                    <p className="text-xs text-warning">
                       Version {verification?.latestVersion} published — re-anchor pending. The
                       public trust rule keeps serving the last-anchored doc (v
                       {verification?.anchoredVersion}) until the new anchor confirms.
                     </p>
                   )}
                   {verdict === "pending" && !isReanchorPending(verification) && (
-                    <p className="text-xs text-yellow-500">
+                    <p className="text-xs text-warning">
                       Anchor pending — the canonical doc is published but not yet confirmed
                       on-chain.
                     </p>

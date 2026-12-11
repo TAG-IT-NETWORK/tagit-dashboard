@@ -132,17 +132,17 @@ export function TransferModal({ open, onOpenChange, tokenId, onSuccess }: Transf
           )}
 
           {isSuccess && (
-            <div className="rounded-lg border border-green-500/50 bg-green-500/10 p-4">
+            <div className="rounded-lg border border-success/50 bg-success/10 p-4">
               <div className="flex items-center gap-3">
-                <Check className="h-5 w-5 text-green-500" />
+                <Check className="h-5 w-5 text-success" />
                 <div>
-                  <p className="font-medium text-green-500">Transfer Successful!</p>
+                  <p className="font-medium text-success">Transfer Successful!</p>
                   {hash && (
                     <a
                       href={getExplorerTxUrl(chainId, hash)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-sm text-green-500 hover:underline flex items-center gap-1 mt-1"
+                      className="text-sm text-success hover:underline flex items-center gap-1 mt-1"
                     >
                       View transaction
                       <ExternalLink className="h-3 w-3" />
@@ -173,10 +173,7 @@ export function TransferModal({ open, onOpenChange, tokenId, onSuccess }: Transf
             {isSuccess ? "Close" : "Cancel"}
           </Button>
           {!isSuccess && (
-            <Button
-              onClick={handleTransfer}
-              disabled={!validatedAddress || isBusy}
-            >
+            <Button onClick={handleTransfer} disabled={!validatedAddress || isBusy}>
               {isBusy ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />

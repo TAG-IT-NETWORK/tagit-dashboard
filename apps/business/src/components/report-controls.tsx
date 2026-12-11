@@ -96,7 +96,7 @@ export function ItemReportForm({
           {pending ? "Reporting…" : "Report this item"}
         </Button>
         {state.problem ? (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-destructive">
             {state.problem}
           </p>
         ) : null}

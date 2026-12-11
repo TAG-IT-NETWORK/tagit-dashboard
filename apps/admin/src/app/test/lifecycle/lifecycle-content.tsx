@@ -412,9 +412,9 @@ export function LifecycleContent() {
                     <div
                       className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-colors ${
                         isCompleted
-                          ? "bg-green-500 border-green-500 text-white"
+                          ? "bg-success border-success text-success-foreground"
                           : hasError
-                            ? "bg-destructive border-destructive text-white"
+                            ? "bg-destructive border-destructive text-success-foreground"
                             : isActive
                               ? "bg-primary border-primary text-primary-foreground"
                               : "bg-muted border-border text-muted-foreground"
@@ -439,7 +439,7 @@ export function LifecycleContent() {
                   {index < LIFECYCLE_STEPS.length - 1 && (
                     <div
                       className={`w-12 h-0.5 mx-2 ${
-                        stepStates[step.id]?.completed ? "bg-green-500" : "bg-border"
+                        stepStates[step.id]?.completed ? "bg-success" : "bg-border"
                       }`}
                     />
                   )}
@@ -735,7 +735,7 @@ export function LifecycleContent() {
                     <span className="text-muted-foreground">Approvals</span>
                     <span className="font-mono font-medium">
                       {resolveApprovalsNum} / 2{" "}
-                      {resolveQuorumReached && <span className="text-green-500">✓</span>}
+                      {resolveQuorumReached && <span className="text-success">✓</span>}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
@@ -775,7 +775,7 @@ export function LifecycleContent() {
                       )}
                     </Button>
                     {resolveApprovalsNum > 0 && (
-                      <p className="text-xs text-amber-500 mt-2">
+                      <p className="text-xs text-warning mt-2">
                         ⚠️ Now switch to your <strong>second</strong> RESOLVER account in your
                         wallet extension, then approve again. The same address can&apos;t approve
                         twice.
@@ -789,7 +789,7 @@ export function LifecycleContent() {
                   <Button
                     onClick={handleExecuteResolve}
                     disabled={resolvePending || resolveConfirming}
-                    className="w-full bg-green-600 hover:bg-green-700 text-white"
+                    className="w-full bg-success hover:bg-success/90 text-success-foreground"
                   >
                     {resolvePending ? (
                       <>
@@ -815,7 +815,7 @@ export function LifecycleContent() {
             {/* Step 7: Recycle (Optional) */}
             {currentStep === 6 && tokenId && (
               <>
-                <div className="rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-4 mb-4">
+                <div className="rounded-lg border border-warning/50 bg-warning/10 p-4 mb-4">
                   <p className="text-sm">
                     <strong>Optional:</strong> Recycle prepares the asset for reuse with a new tag.
                     This is typically used when the physical item is being repurposed.

@@ -57,12 +57,12 @@ describe("StateBadge", () => {
 
   it("applies correct color class for Minted state", () => {
     const { container } = render(<StateBadge state={1} />);
-    expect(container.firstChild).toHaveClass("bg-gray-500/10");
+    expect(container.firstChild).toHaveClass("bg-muted");
   });
 
   it("applies correct color class for Flagged state", () => {
     const { container } = render(<StateBadge state={5} />);
-    expect(container.firstChild).toHaveClass("bg-red-500/10");
+    expect(container.firstChild).toHaveClass("bg-destructive/10");
   });
 });
 
@@ -84,17 +84,17 @@ describe("getStateLabel", () => {
 });
 
 describe("getStateColor", () => {
-  it("returns correct color for each state", () => {
-    expect(getStateColor(0)).toBe("#4b5563"); // none - dark gray
-    expect(getStateColor(1)).toBe("#6b7280"); // minted - gray
-    expect(getStateColor(2)).toBe("#3b82f6"); // bound - blue
-    expect(getStateColor(3)).toBe("#22c55e"); // activated - green
-    expect(getStateColor(4)).toBe("#a855f7"); // claimed - purple
-    expect(getStateColor(5)).toBe("#ef4444"); // flagged - red
-    expect(getStateColor(6)).toBe("#f97316"); // recycled - orange
+  it("returns the theme colour for each state (ADMIN-UX-2)", () => {
+    expect(getStateColor(0)).toBe("hsl(var(--muted-foreground))"); // none - grey
+    expect(getStateColor(1)).toBe("hsl(var(--muted-foreground))"); // minted - grey
+    expect(getStateColor(2)).toBe("hsl(var(--info))"); // bound - blue
+    expect(getStateColor(3)).toBe("hsl(var(--success))"); // activated - green
+    expect(getStateColor(4)).toBe("hsl(var(--highlight))"); // claimed - purple
+    expect(getStateColor(5)).toBe("hsl(var(--destructive))"); // flagged - red
+    expect(getStateColor(6)).toBe("hsl(var(--warning))"); // recycled - orange
   });
 
   it("returns default gray for unknown states", () => {
-    expect(getStateColor(99)).toBe("#6b7280");
+    expect(getStateColor(99)).toBe("hsl(var(--muted-foreground))");
   });
 });

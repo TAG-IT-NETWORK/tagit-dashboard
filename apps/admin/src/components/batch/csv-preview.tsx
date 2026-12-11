@@ -41,7 +41,7 @@ export function CsvPreviewTable({ preview }: { preview: CsvPreviewData }) {
       <div className="flex items-center gap-2 text-sm">
         {preview.ok ? (
           <>
-            <CheckCircle2 className="h-4 w-4 text-green-500" />
+            <CheckCircle2 className="h-4 w-4 text-success" />
             <span>
               {preview.rows.length} row{preview.rows.length === 1 ? "" : "s"} valid — ready to
               create
@@ -53,8 +53,8 @@ export function CsvPreviewTable({ preview }: { preview: CsvPreviewData }) {
             <span className="text-destructive">
               {preview.errorCount} error{preview.errorCount === 1 ? "" : "s"} across{" "}
               {preview.rows.filter((r) => r.errors.length > 0).length} row
-              {preview.rows.filter((r) => r.errors.length > 0).length === 1 ? "" : "s"} — nothing
-              is created until every row passes
+              {preview.rows.filter((r) => r.errors.length > 0).length === 1 ? "" : "s"} — nothing is
+              created until every row passes
             </span>
           </>
         )}
@@ -98,8 +98,7 @@ export function CsvPreviewTable({ preview }: { preview: CsvPreviewData }) {
       </div>
       {preview.rows.length > MAX_RENDERED_ROWS && (
         <p className="text-xs text-muted-foreground">
-          Showing first {MAX_RENDERED_ROWS} of {preview.rows.length} rows — every row was
-          validated.
+          Showing first {MAX_RENDERED_ROWS} of {preview.rows.length} rows — every row was validated.
         </p>
       )}
     </div>

@@ -4,10 +4,13 @@ test.describe("Navigation", () => {
   test("homepage redirects to dashboard or shows loading", async ({ page }) => {
     await page.goto("/");
 
-    // Should show either the dashboard or loading state ("Admin Console" appears
-    // in both desktop + mobile headers, so scope to the first match for strict mode)
+    // Should show either the dashboard or the loading state. The top bar names
+    // the page (ADMIN-UX-2), so "/" lands on "Dashboard".
     await expect(
-      page.locator("text=Loading").or(page.locator("text=Admin Console").first()).first(),
+      page
+        .locator("text=Loading")
+        .or(page.locator("[data-page-title]", { hasText: "Dashboard" }))
+        .first(),
     ).toBeVisible({ timeout: 10000 });
   });
 

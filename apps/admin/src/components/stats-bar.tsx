@@ -5,14 +5,24 @@ import { type StateDistribution } from "@tagit/contracts";
 import { Card, CardHeader, CardTitle, CardContent } from "@tagit/ui";
 import { BarChart3 } from "lucide-react";
 
-const stateColors: Record<number, string> = {
-  0: "#6b7280",
-  1: "#3b82f6",
-  2: "#22c55e",
-  3: "#a855f7",
-  4: "#ef4444",
-  5: "#f97316",
+// Theme tokens (ADMIN-UX-2): each state's fill and the text that reads on it.
+const stateToken: Record<number, string> = {
+  0: "muted-foreground",
+  1: "info",
+  2: "success",
+  3: "highlight",
+  4: "destructive",
+  5: "warning",
 };
+const stateColors: Record<number, string> = Object.fromEntries(
+  Object.entries(stateToken).map(([k, t]) => [k, `hsl(var(--${t}))`]),
+);
+const stateText: Record<number, string> = Object.fromEntries(
+  Object.entries(stateToken).map(([k, t]) => [
+    k,
+    t === "muted-foreground" ? "hsl(var(--background))" : `hsl(var(--${t}-foreground))`,
+  ]),
+);
 
 interface StatsBarProps {
   distribution: StateDistribution[] | null;
@@ -66,16 +76,17 @@ export function StatsBar({ distribution, loading }: StatsBarProps) {
             seg.percent > 0 ? (
               <div
                 key={seg.state}
-                className="h-full transition-all duration-500 flex items-center justify-center text-[10px] font-bold text-white"
+                className="h-full transition-all duration-500 flex items-center justify-center text-[10px] font-bold"
                 style={{
                   width: `${Math.max(seg.percent, 2)}%`,
                   backgroundColor: stateColors[seg.state],
+                  color: stateText[seg.state],
                 }}
                 title={`${seg.name}: ${seg.value} (${seg.percent.toFixed(1)}%)`}
               >
                 {seg.percent >= 8 ? seg.value : ""}
               </div>
-            ) : null
+            ) : null,
           )}
         </div>
 

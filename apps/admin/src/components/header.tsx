@@ -1,52 +1,58 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { ConnectButton, Badge } from "@tagit/ui";
 import { useCurrentUser } from "@tagit/auth";
-import { Bell, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { ChainSelector } from "./chain-selector";
+import { navItemFor } from "./sidebar";
 
 interface HeaderProps {
   /** Called when the hamburger button is pressed (mobile only). */
   onMenuClick?: () => void;
 }
 
+/**
+ * Top bar in pro's style (ADMIN-UX-2): the page's name on the left, the
+ * network and the wallet on the right. On a phone only the menu button, the
+ * page name and the wallet stay, so the bar never runs wider than the screen.
+ */
 export function Header({ onMenuClick }: HeaderProps) {
   const { badges, isConnected, isLoading } = useCurrentUser();
+  const pathname = usePathname() ?? "";
+  const title = navItemFor(pathname)?.name ?? "Staff console";
 
   return (
-    <header className="flex items-center justify-between h-16 px-4 md:px-6 border-b border-border bg-card flex-shrink-0">
-      <div className="flex items-center gap-3 md:gap-4">
-        {/* Hamburger — visible only below md breakpoint */}
-        <button
-          onClick={onMenuClick}
-          className="md:hidden p-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-          aria-label="Open menu"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-        <h2 className="text-lg font-semibold text-foreground">Admin Console</h2>
+    <header className="sticky top-0 z-20 flex h-16 flex-shrink-0 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur md:px-6 lg:px-8">
+      {/* Hamburger — visible only below md breakpoint */}
+      <button
+        onClick={onMenuClick}
+        className="-ml-1 rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+        aria-label="Open menu"
+      >
+        <Menu className="h-5 w-5" />
+      </button>
+      <p className="min-w-0 flex-1 truncate font-semibold tracking-tight" data-page-title>
+        {title}
+      </p>
+
+      <div className="hidden sm:block">
         <ChainSelector />
       </div>
 
-      <div className="flex items-center gap-4">
-        {/* Badge Display */}
-        {isConnected && !isLoading && badges.length > 0 && (
-          <div className="flex items-center gap-2">
-            {badges.map((badge) => (
-              <Badge key={badge.id} variant="secondary" className="text-xs">
-                {badge.name}
-              </Badge>
-            ))}
-          </div>
-        )}
+      {/* Badge Display */}
+      {isConnected && !isLoading && badges.length > 0 && (
+        <div className="hidden items-center gap-2 lg:flex">
+          {badges.map((badge) => (
+            <Badge key={badge.id} variant="secondary" className="text-xs">
+              {badge.name}
+            </Badge>
+          ))}
+        </div>
+      )}
 
-        {/* Notifications */}
-        <button className="relative p-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
-          <Bell className="h-5 w-5" />
-          <span className="absolute top-1 right-1 w-2 h-2 bg-destructive rounded-full" />
-        </button>
-
-        {/* Wallet Connect */}
+      {/* Wallet Connect */}
+      <div className="shrink-0">
         <ConnectButton />
       </div>
     </header>

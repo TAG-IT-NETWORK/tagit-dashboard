@@ -73,7 +73,7 @@ function eventToLogEntry(event: DemoEvent, id: number): LogEntry {
     "agent:pitched": `Pitched: ${name}`,
     "agent:response": `Response from ${name}: ${(event as Record<string, unknown>).responseType}`,
     "demo:started": `Demo started: ${name}`,
-    "demo:completed": `Demo ${(event as Record<string, unknown>).passed ? "passed" : "failed"}: ${name} (${((event as Record<string, unknown>).confidence as number * 100).toFixed(0)}%)`,
+    "demo:completed": `Demo ${(event as Record<string, unknown>).passed ? "passed" : "failed"}: ${name} (${(((event as Record<string, unknown>).confidence as number) * 100).toFixed(0)}%)`,
     "agent:onboarded": `Onboarded: ${name}`,
     "pipeline:complete": `Pipeline complete! ${(event as Record<string, unknown>).onboarded} onboarded`,
     "pipeline:error": `Error: ${(event as Record<string, unknown>).message}`,
@@ -111,19 +111,19 @@ function eventToActiveStage(type: string): string | null {
 }
 
 const logColorClasses: Record<LogEntry["color"], string> = {
-  green: "text-green-400",
-  amber: "text-amber-400",
-  red: "text-red-400",
-  blue: "text-blue-400",
-  gray: "text-gray-400",
+  green: "text-success",
+  amber: "text-warning",
+  red: "text-destructive",
+  blue: "text-info",
+  gray: "text-muted-foreground",
 };
 
 const logDotClasses: Record<LogEntry["color"], string> = {
-  green: "bg-green-400",
-  amber: "bg-amber-400",
-  red: "bg-red-400",
-  blue: "bg-blue-400",
-  gray: "bg-gray-400",
+  green: "bg-success",
+  amber: "bg-warning",
+  red: "bg-destructive",
+  blue: "bg-info",
+  gray: "bg-muted-foreground",
 };
 
 // ── Page Component ──────────────────────────────────────────────
@@ -221,7 +221,9 @@ export default function DemoPage() {
         }
         if (type === "demo:started") existing.stage = "demo running";
         if (type === "demo:completed") {
-          existing.stage = (event as Record<string, unknown>).passed ? "demo passed" : "demo failed";
+          existing.stage = (event as Record<string, unknown>).passed
+            ? "demo passed"
+            : "demo failed";
         }
         if (type === "agent:onboarded") existing.stage = "onboarded";
 
@@ -289,9 +291,15 @@ export default function DemoPage() {
       if (sseConnected) {
         // Subscribe to all event types
         const eventTypes = [
-          "pipeline:start", "agent:discovered", "agent:qualified",
-          "agent:pitched", "agent:response", "demo:started",
-          "demo:completed", "agent:onboarded", "pipeline:complete",
+          "pipeline:start",
+          "agent:discovered",
+          "agent:qualified",
+          "agent:pitched",
+          "agent:response",
+          "demo:started",
+          "demo:completed",
+          "agent:onboarded",
+          "pipeline:complete",
           "pipeline:error",
         ];
         for (const eventType of eventTypes) {
@@ -322,10 +330,14 @@ export default function DemoPage() {
       const delay = eventTime - firstEventTime;
 
       await new Promise<void>((resolve) => {
-        setTimeout(() => {
-          processEvent({ ...event, timestamp: new Date(baseTime + delay).toISOString() });
-          resolve();
-        }, delay - (i > 0 ? new Date(mockDemoEvents[i - 1]!.timestamp).getTime() - firstEventTime : 0));
+        setTimeout(
+          () => {
+            processEvent({ ...event, timestamp: new Date(baseTime + delay).toISOString() });
+            resolve();
+          },
+          delay -
+            (i > 0 ? new Date(mockDemoEvents[i - 1]!.timestamp).getTime() - firstEventTime : 0),
+        );
       });
     }
   }, [processEvent, resetState]);
@@ -356,7 +368,7 @@ export default function DemoPage() {
                 Mock Data
               </Badge>
             ) : running ? (
-              <Badge variant="outline" className="text-xs gap-1 text-green-400 border-green-500/20">
+              <Badge variant="outline" className="text-xs gap-1 text-success border-success/20">
                 <Radio className="h-3 w-3 animate-pulse" />
                 Live SSE
               </Badge>
@@ -373,7 +385,9 @@ export default function DemoPage() {
           <div className="flex items-center gap-1 rounded-lg border border-border p-1">
             <button
               className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                mode === "controlled" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                mode === "controlled"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
               onClick={() => setMode("controlled")}
               disabled={running}
@@ -382,7 +396,9 @@ export default function DemoPage() {
             </button>
             <button
               className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                mode === "live" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                mode === "live"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
               onClick={() => setMode("live")}
               disabled={running}
@@ -450,9 +466,9 @@ export default function DemoPage() {
                     <div
                       className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 ${
                         isCompleted
-                          ? "bg-green-500/20 text-green-400 ring-2 ring-green-500/40"
+                          ? "bg-success/20 text-success ring-2 ring-success/40"
                           : isActive
-                            ? "bg-amber-500/20 text-amber-400 ring-2 ring-amber-500/40 animate-pulse"
+                            ? "bg-warning/20 text-warning ring-2 ring-warning/40 animate-pulse"
                             : "bg-muted text-muted-foreground"
                       }`}
                     >
@@ -465,9 +481,9 @@ export default function DemoPage() {
                     <span
                       className={`text-xs font-medium ${
                         isCompleted
-                          ? "text-green-400"
+                          ? "text-success"
                           : isActive
-                            ? "text-amber-400"
+                            ? "text-warning"
                             : "text-muted-foreground"
                       }`}
                     >
@@ -477,7 +493,7 @@ export default function DemoPage() {
                   {i < PIPELINE_STAGES.length - 1 && (
                     <div
                       className={`flex-1 h-0.5 mx-2 transition-colors duration-300 ${
-                        isCompleted ? "bg-green-500/40" : "bg-border"
+                        isCompleted ? "bg-success/40" : "bg-border"
                       }`}
                     />
                   )}
@@ -497,9 +513,7 @@ export default function DemoPage() {
               <Radio className="h-4 w-4" />
               Activity Log
             </CardTitle>
-            <CardDescription>
-              {logs.length} events
-            </CardDescription>
+            <CardDescription>{logs.length} events</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-[360px] overflow-y-auto space-y-1 font-mono text-sm">
@@ -513,7 +527,9 @@ export default function DemoPage() {
                     key={log.id}
                     className={`flex items-start gap-2 py-1 ${logColorClasses[log.color]}`}
                   >
-                    <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${logDotClasses[log.color]}`} />
+                    <div
+                      className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${logDotClasses[log.color]}`}
+                    />
                     <span className="text-muted-foreground text-xs flex-shrink-0 w-20">
                       {new Date(log.timestamp).toLocaleTimeString()}
                     </span>
@@ -533,9 +549,7 @@ export default function DemoPage() {
               <Users className="h-4 w-4" />
               Agent Scores
             </CardTitle>
-            <CardDescription>
-              {agents.size} agents discovered
-            </CardDescription>
+            <CardDescription>{agents.size} agents discovered</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-[360px] overflow-y-auto">
@@ -547,10 +561,18 @@ export default function DemoPage() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b bg-muted/50">
-                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Agent</th>
-                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Category</th>
-                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Score</th>
-                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Stage</th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                        Agent
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                        Category
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                        Score
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                        Stage
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -567,10 +589,10 @@ export default function DemoPage() {
                             <span
                               className={`font-mono font-bold text-sm ${
                                 agent.score >= 70
-                                  ? "text-green-400"
+                                  ? "text-success"
                                   : agent.score >= 50
-                                    ? "text-amber-400"
-                                    : "text-red-400"
+                                    ? "text-warning"
+                                    : "text-destructive"
                               }`}
                             >
                               {agent.score}
@@ -584,12 +606,12 @@ export default function DemoPage() {
                             variant="outline"
                             className={`text-xs ${
                               agent.stage === "onboarded"
-                                ? "bg-green-500/10 text-green-400 border-green-500/20"
+                                ? "bg-success/10 text-success border-success/20"
                                 : agent.stage === "declined" || agent.stage === "demo failed"
-                                  ? "bg-red-500/10 text-red-400 border-red-500/20"
+                                  ? "bg-destructive/10 text-destructive border-destructive/20"
                                   : agent.stage === "demo running"
-                                    ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                                    : "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                                    ? "bg-warning/10 text-warning border-warning/20"
+                                    : "bg-info/10 text-info border-info/20"
                             }`}
                           >
                             {agent.stage}
@@ -613,19 +635,19 @@ export default function DemoPage() {
             Elapsed: {formatElapsed(elapsed)}
           </span>
           <span className="flex items-center gap-1">
-            <CheckCircle className="h-4 w-4 text-green-400" />
+            <CheckCircle className="h-4 w-4 text-success" />
             {passCount} passed
           </span>
           {failCount > 0 && (
             <span className="flex items-center gap-1">
-              <XCircle className="h-4 w-4 text-red-400" />
+              <XCircle className="h-4 w-4 text-destructive" />
               {failCount} failed
             </span>
           )}
         </div>
         <div className="flex items-center gap-2">
           {useMock && (
-            <span className="flex items-center gap-1 text-amber-400">
+            <span className="flex items-center gap-1 text-warning">
               <AlertCircle className="h-4 w-4" />
               Running with mock data (services offline)
             </span>

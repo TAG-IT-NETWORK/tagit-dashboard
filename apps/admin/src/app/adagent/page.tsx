@@ -90,36 +90,36 @@ function stageLabel(stage: OutreachStage): string {
 
 function stageColor(stage: OutreachStage): string {
   const map: Record<OutreachStage, string> = {
-    queued: "bg-gray-500/10 text-gray-400 border-gray-500/20",
-    pitched: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-    awaiting_response: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    demo_scheduled: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-    demo_completed: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-    onboarded: "bg-green-500/10 text-green-400 border-green-500/20",
-    declined: "bg-red-500/10 text-red-400 border-red-500/20",
-    no_response: "bg-gray-500/10 text-gray-400 border-gray-500/20",
-    error: "bg-red-500/10 text-red-400 border-red-500/20",
-    cooldown: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+    queued: "bg-muted text-muted-foreground border-border",
+    pitched: "bg-info/10 text-info border-info/20",
+    awaiting_response: "bg-warning/10 text-warning border-warning/20",
+    demo_scheduled: "bg-highlight/10 text-highlight border-highlight/20",
+    demo_completed: "bg-highlight/10 text-highlight border-highlight/20",
+    onboarded: "bg-success/10 text-success border-success/20",
+    declined: "bg-destructive/10 text-destructive border-destructive/20",
+    no_response: "bg-muted text-muted-foreground border-border",
+    error: "bg-destructive/10 text-destructive border-destructive/20",
+    cooldown: "bg-warning/10 text-warning border-warning/20",
   };
   return map[stage] ?? "";
 }
 
 function categoryColor(cat: string): string {
   const map: Record<string, string> = {
-    "e-commerce": "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-    "supply-chain": "bg-blue-500/10 text-blue-400 border-blue-500/20",
-    "defi-rwa": "bg-purple-500/10 text-purple-400 border-purple-500/20",
-    "luxury-fashion": "bg-pink-500/10 text-pink-400 border-pink-500/20",
-    insurance: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    other: "bg-gray-500/10 text-gray-400 border-gray-500/20",
+    "e-commerce": "bg-success/10 text-success border-success/20",
+    "supply-chain": "bg-info/10 text-info border-info/20",
+    "defi-rwa": "bg-highlight/10 text-highlight border-highlight/20",
+    "luxury-fashion": "bg-highlight/10 text-highlight border-highlight/20",
+    insurance: "bg-warning/10 text-warning border-warning/20",
+    other: "bg-muted text-muted-foreground border-border",
   };
   return map[cat] ?? map.other!;
 }
 
 function scoreColor(score: number): string {
-  if (score >= 70) return "text-green-400";
-  if (score >= 50) return "text-amber-400";
-  return "text-red-400";
+  if (score >= 70) return "text-success";
+  if (score >= 50) return "text-warning";
+  return "text-destructive";
 }
 
 // ── Table columns ───────────────────────────────────────────────
@@ -138,7 +138,9 @@ const crmColumns: ColumnDef<OutreachRecord>[] = [
       </Button>
     ),
     cell: ({ row }) => (
-      <div className="font-medium">{row.original.agentName ?? `Agent #${row.original.crawledAgentId}`}</div>
+      <div className="font-medium">
+        {row.original.agentName ?? `Agent #${row.original.crawledAgentId}`}
+      </div>
     ),
   },
   {
@@ -187,9 +189,7 @@ const crmColumns: ColumnDef<OutreachRecord>[] = [
     cell: ({ row }) => {
       const score = row.original.qualificationScore;
       return score != null ? (
-        <span className={`font-mono font-bold ${scoreColor(score)}`}>
-          {score}
-        </span>
+        <span className={`font-mono font-bold ${scoreColor(score)}`}>{score}</span>
       ) : (
         <span className="text-muted-foreground">—</span>
       );
@@ -289,7 +289,9 @@ export default function AdAgentPage() {
       setLoading(false);
     }
     fetchData();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Aggregate metrics across modes
@@ -301,7 +303,7 @@ export default function AdAgentPage() {
         onboarded: acc.onboarded + m.totalOnboarded,
         pitched: acc.pitched + m.totalPitched,
       }),
-      { crawled: 0, qualified: 0, onboarded: 0, pitched: 0 }
+      { crawled: 0, qualified: 0, onboarded: 0, pitched: 0 },
     );
     const demoMode = metrics.find((m) => m.mode === "demo");
     return {
@@ -312,11 +314,8 @@ export default function AdAgentPage() {
 
   // Outreach queue: records at queued/pitched/awaiting_response
   const outreachQueue = useMemo(
-    () =>
-      records.filter((r) =>
-        ["queued", "pitched", "awaiting_response"].includes(r.stage)
-      ),
-    [records]
+    () => records.filter((r) => ["queued", "pitched", "awaiting_response"].includes(r.stage)),
+    [records],
   );
 
   // Filtered CRM data
@@ -427,16 +426,39 @@ export default function AdAgentPage() {
         <CardContent>
           <div className="space-y-3">
             {[
-              { label: "Crawled", value: funnel.crawled, color: "bg-gray-500" },
-              { label: "Qualified", value: funnel.qualified, color: "bg-blue-500" },
-              { label: "Pitched", value: funnel.pitched, color: "bg-amber-500" },
-              { label: "Demo", value: funnel.demo, color: "bg-purple-500" },
-              { label: "Onboarded", value: funnel.onboarded, color: "bg-green-500" },
+              {
+                label: "Crawled",
+                value: funnel.crawled,
+                color: "bg-muted-foreground",
+                fg: "text-background",
+              },
+              {
+                label: "Qualified",
+                value: funnel.qualified,
+                color: "bg-info",
+                fg: "text-info-foreground",
+              },
+              {
+                label: "Pitched",
+                value: funnel.pitched,
+                color: "bg-warning",
+                fg: "text-warning-foreground",
+              },
+              {
+                label: "Demo",
+                value: funnel.demo,
+                color: "bg-highlight",
+                fg: "text-highlight-foreground",
+              },
+              {
+                label: "Onboarded",
+                value: funnel.onboarded,
+                color: "bg-success",
+                fg: "text-success-foreground",
+              },
             ].map((step) => (
               <div key={step.label} className="flex items-center gap-3">
-                <span className="w-24 text-sm text-muted-foreground text-right">
-                  {step.label}
-                </span>
+                <span className="w-24 text-sm text-muted-foreground text-right">{step.label}</span>
                 <div className="flex-1 h-8 bg-muted rounded-md overflow-hidden">
                   <div
                     className={`h-full ${step.color} rounded-md transition-all duration-500 flex items-center px-3`}
@@ -444,9 +466,7 @@ export default function AdAgentPage() {
                       width: `${Math.max((step.value / funnelMax) * 100, 4)}%`,
                     }}
                   >
-                    <span className="text-xs font-bold text-white">
-                      {step.value}
-                    </span>
+                    <span className={`text-xs font-bold ${step.fg}`}>{step.value}</span>
                   </div>
                 </div>
               </div>
@@ -461,16 +481,12 @@ export default function AdAgentPage() {
         <Card>
           <CardHeader>
             <CardTitle>Outreach Queue</CardTitle>
-            <CardDescription>
-              {outreachQueue.length} agents in active pipeline
-            </CardDescription>
+            <CardDescription>{outreachQueue.length} agents in active pipeline</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
               {outreachQueue.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">
-                  No agents in queue
-                </p>
+                <p className="text-sm text-muted-foreground text-center py-4">No agents in queue</p>
               ) : (
                 outreachQueue.map((rec) => (
                   <div
@@ -499,10 +515,7 @@ export default function AdAgentPage() {
                             Score: {rec.qualificationScore}
                           </span>
                         )}
-                        <Badge
-                          variant="outline"
-                          className={`text-xs ${stageColor(rec.stage)}`}
-                        >
+                        <Badge variant="outline" className={`text-xs ${stageColor(rec.stage)}`}>
                           {stageLabel(rec.stage)}
                         </Badge>
                       </div>
@@ -522,9 +535,7 @@ export default function AdAgentPage() {
         <Card>
           <CardHeader>
             <CardTitle>Qualification Review</CardTitle>
-            <CardDescription>
-              {scores.length} scores pending human review
-            </CardDescription>
+            <CardDescription>{scores.length} scores pending human review</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
@@ -540,21 +551,14 @@ export default function AdAgentPage() {
                   >
                     <div className="flex flex-col gap-1 flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span
-                          className={`text-lg font-mono font-bold ${scoreColor(score.score)}`}
-                        >
+                        <span className={`text-lg font-mono font-bold ${scoreColor(score.score)}`}>
                           {score.score}
                         </span>
-                        <Badge
-                          variant="outline"
-                          className={categoryColor(score.category)}
-                        >
+                        <Badge variant="outline" className={categoryColor(score.category)}>
                           {score.category}
                         </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {score.reasoning}
-                      </p>
+                      <p className="text-xs text-muted-foreground truncate">{score.reasoning}</p>
                       <div className="flex gap-2 text-xs text-muted-foreground">
                         <span>Fit: {score.capabilityFit}</span>
                         <span>Rep: {score.reputationScore}</span>
@@ -566,7 +570,7 @@ export default function AdAgentPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 w-8 p-0 text-green-500 hover:text-green-400 hover:border-green-500/50"
+                        className="h-8 w-8 p-0 text-success hover:text-success hover:border-success/50"
                         onClick={() => handleApproveScore(score.id)}
                         title="Approve"
                       >
@@ -575,7 +579,7 @@ export default function AdAgentPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 w-8 p-0 text-red-500 hover:text-red-400 hover:border-red-500/50"
+                        className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:border-destructive/50"
                         onClick={() => handleRejectScore(score.id)}
                         title="Reject"
                       >
@@ -594,9 +598,7 @@ export default function AdAgentPage() {
       <Card>
         <CardHeader>
           <CardTitle>Agent CRM</CardTitle>
-          <CardDescription>
-            {filteredRecords.length} outreach records
-          </CardDescription>
+          <CardDescription>{filteredRecords.length} outreach records</CardDescription>
         </CardHeader>
         <CardContent>
           {/* Filters */}
@@ -638,10 +640,7 @@ export default function AdAgentPage() {
                       >
                         {header.isPlaceholder
                           ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
+                          : flexRender(header.column.columnDef.header, header.getContext())}
                       </th>
                     ))}
                   </tr>
@@ -660,16 +659,10 @@ export default function AdAgentPage() {
                   ))
                 ) : table.getRowModel().rows.length ? (
                   table.getRowModel().rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="border-b hover:bg-muted/50 transition-colors"
-                    >
+                    <tr key={row.id} className="border-b hover:bg-muted/50 transition-colors">
                       {row.getVisibleCells().map((cell) => (
                         <td key={cell.id} className="px-4 py-3">
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       ))}
                     </tr>
@@ -691,8 +684,7 @@ export default function AdAgentPage() {
           {/* Pagination */}
           <div className="flex items-center justify-between mt-4">
             <div className="text-sm text-muted-foreground">
-              Showing {table.getRowModel().rows.length} of{" "}
-              {filteredRecords.length} records
+              Showing {table.getRowModel().rows.length} of {filteredRecords.length} records
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -712,8 +704,7 @@ export default function AdAgentPage() {
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <span className="text-sm">
-                Page {table.getState().pagination.pageIndex + 1} of{" "}
-                {table.getPageCount()}
+                Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
               </span>
               <Button
                 variant="outline"

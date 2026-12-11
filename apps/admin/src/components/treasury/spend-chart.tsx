@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@tagit/ui";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@tagit/ui";
 import {
   ResponsiveContainer,
   BarChart,
@@ -25,8 +19,18 @@ import type { PeriodData } from "@/lib/hooks/use-treasury-spend";
 function formatPeriodLabel(period: string): string {
   const [year, month] = period.split("-");
   const monthNames = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
   ];
   const monthIdx = parseInt(month, 10) - 1;
   return `${monthNames[monthIdx]} ${year}`;
@@ -88,11 +92,7 @@ export function SpendChart({ byPeriod }: SpendChartProps) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-              <XAxis
-                dataKey="period"
-                tick={{ fontSize: 12 }}
-                className="text-muted-foreground"
-              />
+              <XAxis dataKey="period" tick={{ fontSize: 12 }} className="text-muted-foreground" />
               <YAxis
                 tickFormatter={formatCompactAmount}
                 tick={{ fontSize: 12 }}
@@ -112,13 +112,13 @@ export function SpendChart({ byPeriod }: SpendChartProps) {
               <Legend />
               <Bar
                 dataKey="deposited"
-                fill="#22c55e"
+                fill="hsl(var(--success))"
                 name="Deposited"
                 radius={[4, 4, 0, 0]}
               />
               <Bar
                 dataKey="spent"
-                fill="#ef4444"
+                fill="hsl(var(--destructive))"
                 name="Spent"
                 radius={[4, 4, 0, 0]}
               />

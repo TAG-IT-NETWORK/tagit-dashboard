@@ -55,28 +55,31 @@ export function RateLimitProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const handleError = useCallback((error: unknown): boolean => {
-    const errorString = error instanceof Error ? error.message : String(error);
-    const lowerError = errorString.toLowerCase();
+  const handleError = useCallback(
+    (error: unknown): boolean => {
+      const errorString = error instanceof Error ? error.message : String(error);
+      const lowerError = errorString.toLowerCase();
 
-    // Check for rate limit indicators
-    if (
-      lowerError.includes("429") ||
-      lowerError.includes("rate limit") ||
-      lowerError.includes("too many requests") ||
-      lowerError.includes("exceeded") ||
-      lowerError.includes("throttle")
-    ) {
-      // Try to extract retry-after
-      const retryMatch = errorString.match(/retry[- ]?after[:\s]*(\d+)/i);
-      const retryAfter = retryMatch ? parseInt(retryMatch[1]) : 60;
+      // Check for rate limit indicators
+      if (
+        lowerError.includes("429") ||
+        lowerError.includes("rate limit") ||
+        lowerError.includes("too many requests") ||
+        lowerError.includes("exceeded") ||
+        lowerError.includes("throttle")
+      ) {
+        // Try to extract retry-after
+        const retryMatch = errorString.match(/retry[- ]?after[:\s]*(\d+)/i);
+        const retryAfter = retryMatch ? parseInt(retryMatch[1]) : 60;
 
-      setRateLimited(retryAfter);
-      return true;
-    }
+        setRateLimited(retryAfter);
+        return true;
+      }
 
-    return false;
-  }, [setRateLimited]);
+      return false;
+    },
+    [setRateLimited],
+  );
 
   return (
     <RateLimitContext.Provider
@@ -120,14 +123,14 @@ export function RateLimitBanner() {
   if (!isRateLimited) return null;
 
   return (
-    <Card className="border-yellow-500/50 bg-yellow-500/10 mb-4">
+    <Card className="border-warning/50 bg-warning/10 mb-4">
       <CardContent className="py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <AlertCircle className="h-5 w-5 text-yellow-600" />
+            <AlertCircle className="h-5 w-5 text-warning" />
             <div>
-              <p className="font-medium text-yellow-700">Rate Limited</p>
-              <p className="text-sm text-yellow-600 flex items-center gap-1">
+              <p className="font-medium text-warning">Rate Limited</p>
+              <p className="text-sm text-warning flex items-center gap-1">
                 <Clock className="h-3 w-3" />
                 Too many requests. Please wait {retryAfter} seconds before trying again.
               </p>
@@ -148,17 +151,14 @@ export function RateLimitBanner() {
  */
 export function withRateLimitHandler<T extends (...args: unknown[]) => Promise<unknown>>(
   fn: T,
-  onRateLimit: () => void
+  onRateLimit: () => void,
 ): T {
   return (async (...args: Parameters<T>) => {
     try {
       return await fn(...args);
     } catch (error) {
       const errorString = error instanceof Error ? error.message : String(error);
-      if (
-        errorString.includes("429") ||
-        errorString.toLowerCase().includes("rate limit")
-      ) {
+      if (errorString.includes("429") || errorString.toLowerCase().includes("rate limit")) {
         onRateLimit();
       }
       throw error;
@@ -179,7 +179,7 @@ export function getBackoffDelay(attempt: number, baseMs: number = 1000): number 
 export async function retryWithBackoff<T>(
   fn: () => Promise<T>,
   maxAttempts: number = 3,
-  baseDelayMs: number = 1000
+  baseDelayMs: number = 1000,
 ): Promise<T> {
   let lastError: Error | null = null;
 

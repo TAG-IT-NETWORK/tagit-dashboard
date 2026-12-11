@@ -88,13 +88,13 @@ function getCategoryIcon(category: string) {
 function getCategoryColor(category: string): string {
   switch (category) {
     case "kyc":
-      return "bg-blue-500/10 text-blue-500 border-blue-500/20";
+      return "bg-info/10 text-info border-info/20";
     case "role":
-      return "bg-green-500/10 text-green-500 border-green-500/20";
+      return "bg-success/10 text-success border-success/20";
     case "authority":
-      return "bg-red-500/10 text-red-500 border-red-500/20";
+      return "bg-destructive/10 text-destructive border-destructive/20";
     default:
-      return "bg-gray-500/10 text-gray-500 border-gray-500/20";
+      return "bg-muted text-muted-foreground border-border";
   }
 }
 
@@ -149,9 +149,9 @@ function GrantRevokeModal({ badge, mode, onClose }: GrantRevokeModalProps) {
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2">
               {mode === "grant" ? (
-                <Plus className="h-5 w-5 text-green-500" />
+                <Plus className="h-5 w-5 text-success" />
               ) : (
-                <Minus className="h-5 w-5 text-red-500" />
+                <Minus className="h-5 w-5 text-destructive" />
               )}
               {mode === "grant" ? "Grant" : "Revoke"} Badge
             </CardTitle>
@@ -184,22 +184,22 @@ function GrantRevokeModal({ badge, mode, onClose }: GrantRevokeModalProps) {
                 setAddress(e.target.value);
                 setError(null);
               }}
-              className={error ? "border-red-500" : ""}
+              className={error ? "border-destructive" : ""}
             />
             {address && !isValidAddress && (
-              <p className="text-sm text-red-500">Invalid address format</p>
+              <p className="text-sm text-destructive">Invalid address format</p>
             )}
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-red-500/10 text-red-500">
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 text-destructive">
               <AlertCircle className="h-4 w-4" />
               <span className="text-sm">{error}</span>
             </div>
           )}
 
           {success && (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-green-500/10 text-green-500">
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-success/10 text-success">
               <Check className="h-4 w-4" />
               <span className="text-sm">
                 Badge {mode === "grant" ? "granted" : "revoked"} successfully!
@@ -319,8 +319,8 @@ function BadgesContent() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-500/10">
-                <Users className="h-5 w-5 text-blue-500" />
+              <div className="p-2 rounded-lg bg-info/10">
+                <Users className="h-5 w-5 text-info" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Total Badge Holders</p>
@@ -338,8 +338,8 @@ function BadgesContent() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-green-500/10">
-                <Award className="h-5 w-5 text-green-500" />
+              <div className="p-2 rounded-lg bg-success/10">
+                <Award className="h-5 w-5 text-success" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Role Badges</p>
@@ -353,8 +353,8 @@ function BadgesContent() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-red-500/10">
-                <Shield className="h-5 w-5 text-red-500" />
+              <div className="p-2 rounded-lg bg-destructive/10">
+                <Shield className="h-5 w-5 text-destructive" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Authority Badges</p>
@@ -416,10 +416,10 @@ function BadgesContent() {
               <div
                 className={`absolute top-0 left-0 right-0 h-1 ${
                   badge.category === "kyc"
-                    ? "bg-blue-500"
+                    ? "bg-info"
                     : badge.category === "role"
-                      ? "bg-green-500"
-                      : "bg-red-500"
+                      ? "bg-success"
+                      : "bg-destructive"
                 }`}
               />
               <CardHeader>

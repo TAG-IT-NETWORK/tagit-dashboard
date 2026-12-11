@@ -93,7 +93,7 @@ export function TransactionStatus({
 
     if (isSuccess) {
       return (
-        <span className="inline-flex items-center gap-2 text-green-600 text-sm">
+        <span className="inline-flex items-center gap-2 text-success text-sm">
           <CheckCircle2 className="h-4 w-4" />
           Success
           {hash && (
@@ -125,10 +125,10 @@ export function TransactionStatus({
   // Full card version
   if (isPending) {
     return (
-      <Card className="border-blue-500/50 bg-blue-500/5">
+      <Card className="border-info/50 bg-info/5">
         <CardContent className="py-3">
           <div className="flex items-center gap-3">
-            <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+            <Loader2 className="h-5 w-5 animate-spin text-info" />
             <div>
               <p className="font-medium">Waiting for confirmation</p>
               <p className="text-sm text-muted-foreground">
@@ -143,10 +143,10 @@ export function TransactionStatus({
 
   if (isConfirming) {
     return (
-      <Card className="border-blue-500/50 bg-blue-500/5">
+      <Card className="border-info/50 bg-info/5">
         <CardContent className="py-3">
           <div className="flex items-center gap-3">
-            <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+            <Loader2 className="h-5 w-5 animate-spin text-info" />
             <div>
               <p className="font-medium">Processing transaction</p>
               <p className="text-sm text-muted-foreground">
@@ -172,12 +172,12 @@ export function TransactionStatus({
 
   if (isSuccess) {
     return (
-      <Card className="border-green-500/50 bg-green-500/5">
+      <Card className="border-success/50 bg-success/5">
         <CardContent className="py-3">
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-5 w-5 text-green-600" />
+            <CheckCircle2 className="h-5 w-5 text-success" />
             <div>
-              <p className="font-medium text-green-600">Success</p>
+              <p className="font-medium text-success">Success</p>
               <p className="text-sm text-muted-foreground">{successMessage}</p>
               {hash && (
                 <a

@@ -3,14 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Button,
-  MetricCard,
-} from "@tagit/ui";
+import { Card, CardContent, CardHeader, CardTitle, Button, MetricCard } from "@tagit/ui";
 import {
   Wallet,
   TrendingUp,
@@ -92,9 +85,9 @@ function SpendError({ error, onRetry }: { error: Error; onRetry: () => void }) {
           </h1>
         </div>
       </div>
-      <Card className="border-red-500/50">
+      <Card className="border-destructive/50">
         <CardContent className="p-8 text-center">
-          <XCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+          <XCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
           <h3 className="text-lg font-semibold mb-2">Failed to load spend data</h3>
           <p className="text-muted-foreground mb-4">{error.message}</p>
           <Button onClick={onRetry}>
@@ -173,9 +166,9 @@ export default function TreasurySpendPage() {
 
       {/* Demo Mode Indicator */}
       {!process.env.NEXT_PUBLIC_API_URL && (
-        <div className="flex items-center gap-2 p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-          <AlertTriangle className="h-4 w-4 text-yellow-600" />
-          <span className="text-sm text-yellow-600">
+        <div className="flex items-center gap-2 p-3 rounded-lg bg-warning/10 border border-warning/20">
+          <AlertTriangle className="h-4 w-4 text-warning" />
+          <span className="text-sm text-warning">
             Demo Mode: Using mock data. Set NEXT_PUBLIC_API_URL for live treasury data.
           </span>
         </div>
@@ -192,20 +185,20 @@ export default function TreasurySpendPage() {
         <MetricCard
           title="Total Spent"
           value={formatCompact(summary.totalSpent)}
-          icon={<TrendingDown className="h-5 w-5 text-red-500" />}
-          className="border-red-500/50"
+          icon={<TrendingDown className="h-5 w-5 text-destructive" />}
+          className="border-destructive/50"
         />
         <MetricCard
           title="Total Deposited"
           value={formatCompact(summary.totalDeposited)}
-          icon={<TrendingUp className="h-5 w-5 text-green-500" />}
-          className="border-green-500/50"
+          icon={<TrendingUp className="h-5 w-5 text-success" />}
+          className="border-success/50"
         />
         <MetricCard
           title="Pending Withdrawals"
           value={String(summary.pendingWithdrawals)}
-          icon={<Clock className="h-5 w-5 text-yellow-500" />}
-          className="border-yellow-500/50"
+          icon={<Clock className="h-5 w-5 text-warning" />}
+          className="border-warning/50"
         />
       </div>
 
@@ -214,17 +207,17 @@ export default function TreasurySpendPage() {
         <MetricCard
           title="Active Allocations"
           value={String(summary.activeAllocations)}
-          icon={<Layers className="h-5 w-5 text-blue-500" />}
+          icon={<Layers className="h-5 w-5 text-info" />}
         />
         <MetricCard
           title="Executed Withdrawals"
           value={String(summary.executedWithdrawals)}
-          icon={<CheckCircle className="h-5 w-5 text-green-500" />}
+          icon={<CheckCircle className="h-5 w-5 text-success" />}
         />
         <MetricCard
           title="Canceled Withdrawals"
           value={String(summary.canceledWithdrawals)}
-          icon={<XCircle className="h-5 w-5 text-gray-500" />}
+          icon={<XCircle className="h-5 w-5 text-muted-foreground" />}
         />
       </div>
 

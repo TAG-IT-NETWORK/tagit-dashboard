@@ -5,9 +5,9 @@ import type { AnchorVerdict } from "@/lib/catalog/types";
  *   confirmed → green, pending → YELLOW (never green), drift → red.
  */
 const VERDICT_STYLES: Record<AnchorVerdict, { dot: string; text: string; label: string }> = {
-  confirmed: { dot: "bg-green-500", text: "text-green-500", label: "Anchored" },
-  pending: { dot: "bg-yellow-500", text: "text-yellow-500", label: "Anchor pending" },
-  drift: { dot: "bg-red-500", text: "text-red-500", label: "Drift" },
+  confirmed: { dot: "bg-success", text: "text-success", label: "Anchored" },
+  pending: { dot: "bg-warning", text: "text-warning", label: "Anchor pending" },
+  drift: { dot: "bg-destructive", text: "text-destructive", label: "Drift" },
 };
 
 export function AnchorDot({ verdict, showLabel }: { verdict: AnchorVerdict; showLabel?: boolean }) {
