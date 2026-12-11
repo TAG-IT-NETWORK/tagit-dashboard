@@ -13,7 +13,7 @@ import {
   type ProductDraft,
   readDraft,
 } from "@/lib/assistant/draft";
-import { offerDraft } from "@/lib/assistant/fill";
+import { actingBrandNow, offerDraft } from "@/lib/assistant/fill";
 import { conversationToSend, MAX_QUESTION_CHARS } from "@/lib/assistant/limits";
 
 /**
@@ -314,18 +314,6 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
   );
 }
 
-/** Which brand the console is creating for right now, read fresh; undefined when it could not be read. */
-async function actingBrandNow(): Promise<string | null | undefined> {
-  try {
-    const res = await fetch("/api/brand-proxy/acting", { cache: "no-store" });
-    const body = (await res.json().catch(() => null)) as { ok?: unknown; acting?: unknown } | null;
-    if (!res.ok || body?.ok !== true) return undefined;
-    return typeof body.acting === "string" ? body.acting : null;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * One draft, and the only thing it can do: fill a form on screen. A product
  * fills only while the console is creating for the brand the draft was made
@@ -354,7 +342,7 @@ export function DraftCard({ draft, onFilled }: { draft: Draft; onFilled?: () => 
     }
     if (acting !== product.forBrand) {
       setProblem(
-        `This draft is for ${product.forBrand}, but you are ${acting === null ? "not creating for any brand" : `creating for ${acting}`} now. On Brands, press Create for this brand on ${product.forBrand}'s card, then fill again.`,
+        `This draft is for ${product.forBrand}, but you are ${acting === null ? "not creating for any brand" : `creating for ${acting}`} now. On Brands, press Create for this brand on ${product.forBrand}'s card, then ask for the draft again.`,
       );
       return;
     }

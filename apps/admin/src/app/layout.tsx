@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getSessionTenant, getTenantContext } from "@/lib/actor";
+import { getActorRole } from "@/lib/actor-role";
 import { assistantEnabled } from "@/lib/assistant/server";
 import { Inter } from "next/font/google";
 import { ThemeScript } from "@tagit/ui/theme-script";
@@ -24,6 +25,8 @@ export default async function RootLayout({
   const tenant = await getSessionTenant();
   const context = await getTenantContext();
   const actingBrand = context.acting ? context.tenant : null;
+  // Ask TAG IT (ADMIN-AI-1): staff with a role, when its key is set.
+  const assistant = tenant === null && (await getActorRole()) !== null && assistantEnabled();
   return (
     // The theme class is set by ThemeScript before paint (ADMIN-UX-2), so the
     // server and the first client render differ on <html> by design.
@@ -32,12 +35,7 @@ export default async function RootLayout({
         <ThemeScript />
       </head>
       <body className={inter.className}>
-        {/* Ask TAG IT (ADMIN-AI-1): shown only when its key is set; brand accounts get no frame. */}
-        <ClientShell
-          tenant={tenant}
-          actingBrand={actingBrand}
-          assistant={tenant === null && assistantEnabled()}
-        >
+        <ClientShell tenant={tenant} actingBrand={actingBrand} assistant={assistant}>
           {children}
         </ClientShell>
       </body>

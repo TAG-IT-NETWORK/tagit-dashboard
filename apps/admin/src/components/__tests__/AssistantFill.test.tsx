@@ -165,8 +165,32 @@ describe("the Add a brand form (J1)", () => {
 });
 
 describe("the New product dialog", () => {
+  it("creates nothing when staff no longer create for the draft's brand", async () => {
+    for (const acting of ["visora", null]) {
+      calls = [];
+      clearDrafts();
+      serve({
+        "/api/brand-proxy/acting": () => ({ status: 200, body: { ok: true, acting } }),
+        "/api/catalog-proxy/templates": () => ({
+          status: 201,
+          body: { ok: true, template: { id: "tpl_x" } },
+        }),
+      });
+      offerDraft("product-name", PRODUCT);
+      const { unmount } = render(<NewTemplateButton role="admin" />);
+      await screen.findByDisplayValue("Night Cream 50");
+      fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
+      expect(await screen.findByText(/Nothing was created/)).toBeInTheDocument();
+      expect(writes()).toEqual([]);
+      expect(router.push).not.toHaveBeenCalled();
+      unmount();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("opens with the draft's name; Create sends only the name; the rest waits for the editor", async () => {
     serve({
+      "/api/brand-proxy/acting": () => ({ status: 200, body: { ok: true, acting: "aurora-skin" } }),
       "/api/catalog-proxy/templates": () => ({
         status: 201,
         body: { ok: true, template: { id: "tpl_9" } },

@@ -54,6 +54,22 @@ export function takeDraft<S extends FillSlot>(slot: S, templateId?: string): Slo
   return draft;
 }
 
+/**
+ * Which brand the console is creating for right now, read fresh from the
+ * server (a GET); undefined when it could not be read. A product draft is
+ * for one brand, so it is checked when filling and again when creating.
+ */
+export async function actingBrandNow(): Promise<string | null | undefined> {
+  try {
+    const res = await fetch("/api/brand-proxy/acting", { cache: "no-store" });
+    const body = (await res.json().catch(() => null)) as { ok?: unknown; acting?: unknown } | null;
+    if (!res.ok || body?.ok !== true) return undefined;
+    return typeof body.acting === "string" ? body.acting : null;
+  } catch {
+    return undefined;
+  }
+}
+
 /** For tests. */
 export function clearDrafts(): void {
   pending = null;

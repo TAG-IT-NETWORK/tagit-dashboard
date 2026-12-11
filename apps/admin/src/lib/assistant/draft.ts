@@ -57,21 +57,34 @@ export const FIELD_MAX: Record<ProductField, number> = {
 };
 
 /**
- * Characters a draft never holds: control characters (a line break only in
- * a description), and the invisible ones that can make text read differently
- * from what it is (zero-width, direction overrides, byte-order mark). Built
+ * Characters a draft never holds: every control, format, private-use and
+ * line/paragraph-separator character (a line break and a tab only in a
+ * description), and the variation selectors. That covers what can make text
+ * read differently from what it is or hide text from staff while a model
+ * still reads it: zero-width characters, direction marks and overrides, tag
+ * characters, the byte-order mark. Non-ASCII ends of the ranges are built
  * from code points so the source holds no invisible characters itself.
  */
-const span = (from: number, to: number) =>
-  `${String.fromCharCode(from)}-${String.fromCharCode(to)}`;
+const cp = (code: number) => String.fromCodePoint(code);
 const HIDDEN = new RegExp(
-  `[${span(0x00, 0x08)}${span(0x0b, 0x0c)}${span(0x0e, 0x1f)}${span(0x7f, 0x9f)}${span(0x200b, 0x200f)}${span(0x202a, 0x202e)}${span(0x2060, 0x2069)}${String.fromCharCode(0xfeff)}]`,
+  `[\\p{Cc}\\p{Cf}\\p{Co}\\p{Zl}\\p{Zp}${cp(0xfe00)}-${cp(0xfe0f)}${cp(0xe0100)}-${cp(0xe01ef)}]`,
+  "u",
 );
-const LINE_BREAK = /[\r\n]/;
+/** What a description may hold beyond the above: a line break and a tab. */
+const DESCRIPTION_SPACING = /[\n\t]/g;
 
-const WALLET = /0x[0-9a-fA-F]{40}/;
-const WEB = /(https?:\/\/|www\.)\S/i;
+/**
+ * Text a draft never holds, because it points somewhere or is money: a
+ * wallet, a web address (with or without http, www or a path), an IP address,
+ * an email, a price. False refusals are cheap (staff type the field
+ * themselves); a missed address could put a lookalike site in front of
+ * shoppers.
+ */
+const WALLET = /0x[0-9a-f]{40}/i;
+const WEB = /(https?:\/\/|www\.)\S|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}(?![a-z0-9-])/i;
+const IP = /\b\d{1,3}(?:\.\d{1,3}){3}\b/;
 const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+const MONEY = /[$€£¥₩]\s?\d|\d\s?(?:usd|eur|gbp|krw|usdc|dollars?)\b/i;
 
 export class DraftProblem extends Error {}
 
@@ -87,18 +100,25 @@ function readText(
     return undefined;
   }
   if (typeof value !== "string") throw new DraftProblem(`The ${label} must be text.`);
-  const text = value.trim();
+  const text = (multiline ? value.replace(/\r\n?/g, "\n") : value).trim();
   if (text.length === 0) {
     if (required) throw new DraftProblem(`The ${label} is missing.`);
     return undefined;
   }
   if (text.length > max) throw new DraftProblem(`The ${label} is longer than ${max} characters.`);
-  if (HIDDEN.test(text) || (!multiline && LINE_BREAK.test(text))) {
-    throw new DraftProblem(`The ${label} holds characters a draft cannot hold.`);
+  if (HIDDEN.test(multiline ? text.replace(DESCRIPTION_SPACING, " ") : text)) {
+    throw new DraftProblem(
+      `The ${label} holds characters a draft cannot hold (hidden characters${multiline ? "" : " or a line break"}).`,
+    );
   }
-  if (WALLET.test(text) || WEB.test(text) || EMAIL.test(text)) {
+  if (WALLET.test(text) || WEB.test(text) || IP.test(text) || EMAIL.test(text)) {
     throw new DraftProblem(
       `The ${label} holds a wallet, web or email address. Drafts never hold one: leave it out. Staff set those in the console themselves.`,
+    );
+  }
+  if (MONEY.test(text)) {
+    throw new DraftProblem(
+      `The ${label} holds a price. Drafts never hold one: leave it out. Staff set prices in the product editor.`,
     );
   }
   return text;

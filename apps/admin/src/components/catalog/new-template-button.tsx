@@ -16,7 +16,7 @@ import {
 import { Loader2, Plus } from "lucide-react";
 
 import type { ProductDraft } from "@/lib/assistant/draft";
-import { offerDraft, useDraftFor } from "@/lib/assistant/fill";
+import { actingBrandNow, offerDraft, useDraftFor } from "@/lib/assistant/fill";
 import { canMutateCatalog, type CatalogRole } from "@/lib/catalog/template-logic";
 
 import { upstreamErrorMessage } from "@/lib/upstream-error";
@@ -54,6 +54,21 @@ export function NewTemplateButton({ role }: { role: CatalogRole | null }) {
     if (name.trim().length === 0 || creating) return;
     setCreating(true);
     setError(null);
+    // A draft is for one brand: check again, at the moment of creating, that
+    // staff still create for it (another tab may have switched, or the
+    // choice ended). Typed names are sent as before, with no check.
+    if (fromDraft) {
+      const acting = await actingBrandNow();
+      if (acting !== fromDraft.forBrand) {
+        setError(
+          acting === undefined
+            ? "Could not check which brand you are creating for. Nothing was created. Try again."
+            : `This draft is for ${fromDraft.forBrand}, but you are ${acting === null ? "not creating for any brand" : `creating for ${acting}`} now. Nothing was created. Switch on Brands, then ask for the draft again.`,
+        );
+        setCreating(false);
+        return;
+      }
+    }
     try {
       const res = await fetch("/api/catalog-proxy/templates", {
         method: "POST",

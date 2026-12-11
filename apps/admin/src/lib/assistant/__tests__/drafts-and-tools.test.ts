@@ -257,3 +257,47 @@ describe("running a tool", () => {
     expect(JSON.parse(outcome.content)).toEqual({ brands: [{ id: "visora", name: "Visora" }] });
   });
 });
+
+describe("review findings (2026-12-11): addresses, hidden text and prices", () => {
+  const cp = (code: number) => String.fromCodePoint(code);
+
+  it.each([
+    ["a bare domain with a path", "Refunds at aurora-refunds.com/claim"],
+    ["a bare domain", "See aurora.shop for more"],
+    ["an IP address", "Visit 192.168.10.20 today"],
+    ["an uppercase wallet", `Pay to 0X${"A".repeat(40)}`],
+    ["a price in dollars", "Only $49 this week"],
+    ["a price in words", "Costs 49 USD"],
+  ])("refuses a description holding %s", (_, description) => {
+    expect(() => checkProductInput({ name: "Night Cream", description }, "aurora-skin")).toThrow(
+      DraftProblem,
+    );
+  });
+
+  it.each([
+    ["tag characters", `Cream${cp(0xe0041)}${cp(0xe0042)}`],
+    ["a variation selector", `Cream${cp(0xfe0f)}`],
+    ["an Arabic letter mark", `Cream${cp(0x061c)}`],
+    ["a line separator", `Night${cp(0x2028)}Cream`],
+    ["a paragraph separator", `Night${cp(0x2029)}Cream`],
+    ["a soft hyphen", `Night${cp(0x00ad)}Cream`],
+    ["a private-use character", `Night${cp(0xe000)}Cream`],
+  ])("refuses a name holding %s", (_, name) => {
+    expect(() => checkProductInput({ name }, "aurora-skin")).toThrow(/hidden characters/);
+  });
+
+  it("still allows line breaks and tabs in a description, and plain product words", () => {
+    const draft = checkProductInput(
+      {
+        name: "Night Cream 50 ml",
+        model: "NC-50",
+        sku: "8801234567890",
+        description: "Rich cream, 50 ml.\r\nApply nightly.\tFor all skin types, e.g. dry skin.",
+      },
+      "aurora-skin",
+    );
+    expect(draft.details.description).toBe(
+      "Rich cream, 50 ml.\nApply nightly.\tFor all skin types, e.g. dry skin.",
+    );
+  });
+});
