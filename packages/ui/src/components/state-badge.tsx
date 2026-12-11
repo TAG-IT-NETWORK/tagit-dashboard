@@ -1,5 +1,6 @@
 import { Badge } from "./badge";
 import { cn } from "../lib/utils";
+import { lifecycleTone, tone } from "../lib/tone";
 
 const stateConfig: Record<
   number,
@@ -8,37 +9,37 @@ const stateConfig: Record<
   0: {
     label: "None",
     variant: "outline",
-    className: "bg-gray-500/10 text-gray-400 border-gray-500/20",
+    className: "bg-muted text-muted-foreground border-border",
   },
   1: {
     label: "Minted",
     variant: "secondary",
-    className: "bg-gray-500/10 text-gray-500 border-gray-500/20",
+    className: "bg-muted text-muted-foreground border-border",
   },
   2: {
     label: "Bound",
     variant: "secondary",
-    className: "bg-blue-500/10 text-blue-500 border-blue-500/20",
+    className: "bg-info/10 text-info border-info/20",
   },
   3: {
     label: "Activated",
     variant: "secondary",
-    className: "bg-green-500/10 text-green-500 border-green-500/20",
+    className: "bg-success/10 text-success border-success/20",
   },
   4: {
     label: "Claimed",
     variant: "secondary",
-    className: "bg-purple-500/10 text-purple-500 border-purple-500/20",
+    className: "bg-highlight/10 text-highlight border-highlight/20",
   },
   5: {
     label: "Flagged",
     variant: "destructive",
-    className: "bg-red-500/10 text-red-500 border-red-500/20",
+    className: "bg-destructive/10 text-destructive border-destructive/20",
   },
   6: {
     label: "Recycled",
     variant: "secondary",
-    className: "bg-orange-500/10 text-orange-500 border-orange-500/20",
+    className: "bg-warning/10 text-warning border-warning/20",
   },
 };
 
@@ -65,15 +66,11 @@ export function getStateLabel(state: number): string {
   return stateConfig[state]?.label ?? `Unknown (${state})`;
 }
 
+/**
+ * The state's colour as a CSS value that follows the light/dark theme
+ * (ADMIN-UX-2): none and minted grey, bound blue, activated green, claimed
+ * purple, flagged red, recycled orange.
+ */
 export function getStateColor(state: number): string {
-  const colors: Record<number, string> = {
-    0: "#4b5563", // none - dark gray
-    1: "#6b7280", // minted - gray
-    2: "#3b82f6", // bound - blue
-    3: "#22c55e", // activated - green
-    4: "#a855f7", // claimed - purple
-    5: "#ef4444", // flagged - red
-    6: "#f97316", // recycled - orange
-  };
-  return colors[state] ?? "#6b7280";
+  return tone(lifecycleTone(state));
 }

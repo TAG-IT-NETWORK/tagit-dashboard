@@ -43,7 +43,7 @@ export function Panel({
 }) {
   return (
     <section
-      className={`rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}
+      className={`rounded-2xl border bg-card p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}
     >
       {title ? (
         <div className="mb-4 flex items-start justify-between gap-4">
@@ -73,7 +73,7 @@ export function StatCard({
   icon: LucideIcon;
 }) {
   return (
-    <div className="rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div className="rounded-2xl border bg-card p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <div className="flex items-center justify-between gap-3">
         <dt className="text-sm text-muted-foreground">{label}</dt>
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand">
@@ -139,11 +139,11 @@ export function ColumnChart({
 }
 
 const PILL_TONES = {
-  green: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  green: "bg-success/10 text-success ring-success/30",
   blue: "bg-brand-soft text-brand ring-brand/20",
-  amber: "bg-amber-50 text-amber-900 ring-amber-200",
+  amber: "bg-warning/10 text-warning ring-warning/30",
   gray: "bg-muted text-muted-foreground ring-border",
-  red: "bg-red-50 text-red-800 ring-red-200",
+  red: "bg-destructive/10 text-destructive ring-destructive/30",
 } as const;
 
 export function Pill({ tone, children }: { tone: keyof typeof PILL_TONES; children: ReactNode }) {
@@ -186,7 +186,7 @@ export function ProductPhoto({
 }) {
   return src ? (
     <span
-      className={`block overflow-hidden bg-gradient-to-b from-slate-50 to-slate-100 ${className}`}
+      className={`block overflow-hidden bg-gradient-to-b from-plate to-plate-shade ${className}`}
     >
       {/* Our own media host only: lib/brand-product-form.ts accepts no other address. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}

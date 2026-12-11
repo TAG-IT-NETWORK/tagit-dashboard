@@ -104,13 +104,13 @@ function formatDate(iso: string | null): string {
 
 function statusColor(status: ContentStatus): string {
   const map: Record<ContentStatus, string> = {
-    draft: "bg-gray-500/10 text-gray-400 border-gray-500/20",
-    pending_review: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    approved: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-    rejected: "bg-red-500/10 text-red-400 border-red-500/20",
-    scheduled: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-    published: "bg-green-500/10 text-green-400 border-green-500/20",
-    killed: "bg-red-500/10 text-red-400 border-red-500/20",
+    draft: "bg-muted text-muted-foreground border-border",
+    pending_review: "bg-warning/10 text-warning border-warning/20",
+    approved: "bg-info/10 text-info border-info/20",
+    rejected: "bg-destructive/10 text-destructive border-destructive/20",
+    scheduled: "bg-highlight/10 text-highlight border-highlight/20",
+    published: "bg-success/10 text-success border-success/20",
+    killed: "bg-destructive/10 text-destructive border-destructive/20",
   };
   return map[status] ?? "";
 }
@@ -147,9 +147,9 @@ function channelLabel(ch: Channel): string {
 
 function rateLimitColor(remaining: number | undefined): string {
   if (remaining === undefined) return "text-muted-foreground";
-  if (remaining > 50) return "text-green-400";
-  if (remaining > 10) return "text-amber-400";
-  return "text-red-400";
+  if (remaining > 50) return "text-success";
+  if (remaining > 10) return "text-warning";
+  return "text-destructive";
 }
 
 // ── Table columns ───────────────────────────────────────────────
@@ -444,12 +444,12 @@ export default function InfluencerPage() {
 
       {/* ── B) Kill Switch Banner ──────────────────────── */}
       {killSwitch.active && (
-        <div className="flex items-center justify-between p-4 rounded-lg bg-red-500/10 border border-red-500/30">
+        <div className="flex items-center justify-between p-4 rounded-lg bg-destructive/10 border border-destructive/30">
           <div className="flex items-center gap-3">
-            <ShieldAlert className="h-6 w-6 text-red-500" />
+            <ShieldAlert className="h-6 w-6 text-destructive" />
             <div>
-              <p className="font-semibold text-red-500">Kill Switch Active</p>
-              <p className="text-sm text-red-400">
+              <p className="font-semibold text-destructive">Kill Switch Active</p>
+              <p className="text-sm text-destructive">
                 {killSwitch.reason ?? "All content operations halted"}
                 {killSwitch.activatedAt && (
                   <> — activated {formatRelativeTime(killSwitch.activatedAt)}</>
@@ -459,7 +459,7 @@ export default function InfluencerPage() {
           </div>
           <Button
             variant="outline"
-            className="border-red-500/50 text-red-400 hover:bg-red-500/10"
+            className="border-destructive/50 text-destructive hover:bg-destructive/10"
             onClick={handleDeactivateKillSwitch}
           >
             <ShieldOff className="h-4 w-4 mr-2" />
@@ -480,7 +480,7 @@ export default function InfluencerPage() {
           title="Pending Review"
           value={metrics.pendingReview}
           icon={<Clock className="h-5 w-5" />}
-          className={metrics.pendingReview > 0 ? "border-amber-500/50" : ""}
+          className={metrics.pendingReview > 0 ? "border-warning/50" : ""}
           loading={loading}
         />
         <MetricCard
@@ -497,7 +497,7 @@ export default function InfluencerPage() {
           title="Kill Switch"
           value={killSwitch.active ? "ACTIVE" : "Inactive"}
           icon={<ShieldAlert className="h-5 w-5" />}
-          className={killSwitch.active ? "border-red-500/50" : ""}
+          className={killSwitch.active ? "border-destructive/50" : ""}
           loading={loading}
         />
       </div>
@@ -533,7 +533,7 @@ export default function InfluencerPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-8 w-8 p-0 text-green-500 hover:text-green-400 hover:border-green-500/50"
+                          className="h-8 w-8 p-0 text-success hover:text-success hover:border-success/50"
                           onClick={() => handleApproveContent(item.id)}
                           title="Approve"
                         >
@@ -542,7 +542,7 @@ export default function InfluencerPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-8 w-8 p-0 text-red-500 hover:text-red-400 hover:border-red-500/50"
+                          className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:border-destructive/50"
                           onClick={() => handleRejectContent(item.id)}
                           title="Reject"
                         >
@@ -638,9 +638,9 @@ export default function InfluencerPage() {
                 <Legend
                   formatter={(value) => <span className="text-sm text-foreground">{value}</span>}
                 />
-                <Bar dataKey="impressions" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="clicks" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="conversions" fill="#22c55e" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="impressions" fill="hsl(var(--info))" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="clicks" fill="hsl(var(--highlight))" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="conversions" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

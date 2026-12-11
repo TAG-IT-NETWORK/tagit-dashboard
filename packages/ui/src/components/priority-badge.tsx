@@ -12,17 +12,17 @@ const priorityConfig: Record<
 > = {
   HIGH: {
     label: "High",
-    className: "bg-red-500/10 text-red-600 border-red-500/20",
+    className: "bg-destructive/10 text-destructive border-destructive/20",
     icon: AlertTriangle,
   },
   MEDIUM: {
     label: "Medium",
-    className: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
+    className: "bg-warning/10 text-warning border-warning/20",
     icon: AlertCircle,
   },
   LOW: {
     label: "Low",
-    className: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+    className: "bg-info/10 text-info border-info/20",
     icon: Info,
   },
 };

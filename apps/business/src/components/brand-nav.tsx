@@ -136,8 +136,8 @@ export function BrandNav({
                       aria-current={active ? "page" : undefined}
                       className={`flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors ${
                         active
-                          ? "bg-white font-medium text-foreground shadow-sm ring-1 ring-border"
-                          : "text-muted-foreground hover:bg-white/70 hover:text-foreground"
+                          ? "bg-card font-medium text-foreground shadow-sm ring-1 ring-border"
+                          : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
                       }`}
                     >
                       <Icon

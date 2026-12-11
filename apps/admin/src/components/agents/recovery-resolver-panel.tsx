@@ -60,8 +60,8 @@ interface Decision {
 }
 
 const actionStyle: Record<Decision["action"], { icon: typeof CheckCircle; cls: string }> = {
-  approved: { icon: CheckCircle, cls: "text-green-600" },
-  abstained: { icon: MinusCircle, cls: "text-amber-500" },
+  approved: { icon: CheckCircle, cls: "text-success" },
+  abstained: { icon: MinusCircle, cls: "text-warning" },
   skipped: { icon: XCircle, cls: "text-muted-foreground" },
 };
 
@@ -135,7 +135,7 @@ export function RecoveryResolverPanel() {
       <Card className="border-dashed">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Bot className="h-5 w-5 text-violet-500" />
+            <Bot className="h-5 w-5 text-highlight" />
             Recovery Resolver Agent
           </CardTitle>
           <CardDescription>
@@ -148,17 +148,17 @@ export function RecoveryResolverPanel() {
   }
 
   return (
-    <Card className="border-violet-500/30">
+    <Card className="border-highlight/30">
       <CardHeader>
         <div className="flex items-start justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Bot className="h-5 w-5 text-violet-500" />
+              <Bot className="h-5 w-5 text-highlight" />
               Recovery Resolver Agent
               {status?.paused ? (
-                <Badge className="bg-amber-500/15 text-amber-600 border-amber-500/30">paused</Badge>
+                <Badge className="bg-warning/15 text-warning border-warning/30">paused</Badge>
               ) : (
-                <Badge className="bg-green-500/15 text-green-600 border-green-500/30">active</Badge>
+                <Badge className="bg-success/15 text-success border-success/30">active</Badge>
               )}
             </CardTitle>
             <CardDescription>
@@ -202,7 +202,7 @@ export function RecoveryResolverPanel() {
           <div>
             <div className="text-muted-foreground text-xs">RESOLVER capability</div>
             {status?.hasResolverCapability ? (
-              <span className="flex items-center gap-1 text-green-600">
+              <span className="flex items-center gap-1 text-success">
                 <ShieldCheck className="h-4 w-4" /> granted
               </span>
             ) : (

@@ -490,7 +490,7 @@ export function BindingStation({
       </div>
 
       {!writable && (
-        <div className="rounded-md border border-yellow-500/40 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-500">
+        <div className="rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
           Read-only: your role cannot bind. Taps are ignored.
         </div>
       )}
@@ -529,7 +529,7 @@ export function BindingStation({
                 data-testid="activate-offer"
                 data-kind={activatableCount > 0 ? "waiting" : "activated"}
                 className={`flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm ${
-                  activatableCount > 0 ? "border-emerald-500/40" : "text-muted-foreground"
+                  activatableCount > 0 ? "border-success/40" : "text-muted-foreground"
                 }`}
               >
                 {activatableCount > 0 ? (
@@ -584,10 +584,10 @@ export function BindingStation({
           {exceptionCount !== null && exceptionCount > 0 && (
             <div
               data-testid="exceptions-offer"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-yellow-500/40 bg-yellow-500/5 px-4 py-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning/5 px-4 py-3 text-sm"
             >
               <span className="flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-yellow-500" aria-hidden="true" />
+                <AlertTriangle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
                 {exceptionCount} {exceptionCount === 1 ? "exception" : "exceptions"} logged for this
                 batch: skipped chips, reassigned binds or void + remint.
               </span>
@@ -643,13 +643,13 @@ function BridgeStatus({ bridge }: { bridge: ReturnType<typeof useNfcBridge> }) {
       <CardContent className="pt-6">
         <div className="flex flex-wrap items-center gap-6">
           <span
-            className={`flex items-center gap-2 text-sm ${bridge.wsConnected ? "text-green-500" : "text-yellow-500"}`}
+            className={`flex items-center gap-2 text-sm ${bridge.wsConnected ? "text-success" : "text-warning"}`}
           >
             {bridge.wsConnected ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
             {bridge.wsConnected ? "Bridge connected" : "Bridge not connected"}
           </span>
           <span
-            className={`flex items-center gap-2 text-sm ${bridge.readerConnected ? "text-green-500" : "text-yellow-500"}`}
+            className={`flex items-center gap-2 text-sm ${bridge.readerConnected ? "text-success" : "text-warning"}`}
           >
             <Usb className="h-4 w-4" />
             {bridge.readerConnected
@@ -736,10 +736,10 @@ function NextUpCard({
           ? "No exceptions logged."
           : `${exceptionCount} ${exceptionCount === 1 ? "exception" : "exceptions"} logged; see below.`;
     return (
-      <Card className="border-green-500/50">
+      <Card className="border-success/50">
         <CardContent className="space-y-4 pt-6">
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-6 w-6 shrink-0 text-green-500" />
+            <CheckCircle2 className="h-6 w-6 shrink-0 text-success" />
             <div>
               <p className="font-medium">Batch complete — every token is bound.</p>
               <p className="text-sm text-muted-foreground">
@@ -802,7 +802,7 @@ function NextUpCard({
         )}
         {state.phase === "bound" && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <CheckCircle2 className="h-4 w-4 text-green-500" />
+            <CheckCircle2 className="h-4 w-4 text-success" />
             <span>
               Bound. Advancing — or press <kbd className="rounded border px-1">Enter</kbd>.
             </span>
@@ -818,12 +818,12 @@ function NextUpCard({
             className={`rounded-md border p-3 text-sm ${
               state.sunFail.kind === "tamper"
                 ? "border-destructive/60 bg-destructive/10"
-                : "border-yellow-500/40 bg-yellow-500/10"
+                : "border-warning/40 bg-warning/10"
             }`}
           >
             <p
               className={`flex items-center gap-2 font-medium ${
-                state.sunFail.kind === "tamper" ? "text-destructive" : "text-yellow-500"
+                state.sunFail.kind === "tamper" ? "text-destructive" : "text-warning"
               }`}
             >
               <ShieldAlert className="h-4 w-4" />
@@ -980,7 +980,7 @@ function CmacBadge({ cmacVerified }: { cmacVerified: boolean }) {
   return (
     <Badge
       variant="secondary"
-      className="gap-1 bg-yellow-500/15 text-yellow-500"
+      className="gap-1 bg-warning/15 text-warning"
       title="Verified via SUN counter + on-chain state only — the SDM master key is not provisioned on the server, so the chip's CMAC was not cryptographically checked."
     >
       <ShieldAlert className="h-3 w-3" /> counter-only check (SDM key not provisioned)

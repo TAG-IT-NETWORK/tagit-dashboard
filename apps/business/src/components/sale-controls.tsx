@@ -9,7 +9,7 @@ const NOTHING: SellState = { problem: null };
 
 function Problem({ text }: { text: string | null }) {
   return text ? (
-    <p role="alert" className="text-sm text-red-700">
+    <p role="alert" className="text-sm text-destructive">
       {text}
     </p>
   ) : null;

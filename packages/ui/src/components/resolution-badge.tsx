@@ -12,17 +12,17 @@ const resolutionConfig: Record<
 > = {
   CLEAR: {
     label: "Cleared",
-    className: "bg-green-500/10 text-green-600 border-green-500/20",
+    className: "bg-success/10 text-success border-success/20",
     icon: CheckCircle,
   },
   QUARANTINE: {
     label: "Quarantined",
-    className: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
+    className: "bg-warning/10 text-warning border-warning/20",
     icon: AlertTriangle,
   },
   DECOMMISSION: {
     label: "Decommissioned",
-    className: "bg-red-500/10 text-red-600 border-red-500/20",
+    className: "bg-destructive/10 text-destructive border-destructive/20",
     icon: XCircle,
   },
 };

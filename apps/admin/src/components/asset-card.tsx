@@ -17,18 +17,22 @@ import {
   CardContent,
   StateBadge,
   Button,
+  tone,
+  toneText,
+  type Tone,
 } from "@tagit/ui";
 import { Package, ArrowRight, ArrowRightLeft, ExternalLink, Clock } from "lucide-react";
 
 const LIFECYCLE_STATES: AssetStateType[] = [0, 1, 2, 3, 4, 5];
 
-const stateHexColors: Record<number, string> = {
-  0: "#6b7280",
-  1: "#3b82f6",
-  2: "#22c55e",
-  3: "#a855f7",
-  4: "#ef4444",
-  5: "#f97316",
+// Theme tones by position in this rail (ADMIN-UX-2; same hues as before).
+const stateTones: Record<number, Tone> = {
+  0: "muted-foreground",
+  1: "info",
+  2: "success",
+  3: "highlight",
+  4: "destructive",
+  5: "warning",
 };
 
 interface AssetCardProps {
@@ -58,9 +62,7 @@ export function AssetCard({ tokenId, onTransfer }: AssetCardProps) {
     return (
       <Card>
         <CardContent className="p-6">
-          <p className="text-sm text-muted-foreground">
-            Asset #{tokenId.toString()} not found
-          </p>
+          <p className="text-sm text-muted-foreground">Asset #{tokenId.toString()} not found</p>
         </CardContent>
       </Card>
     );
@@ -105,9 +107,7 @@ export function AssetCard({ tokenId, onTransfer }: AssetCardProps) {
 
         {/* Lifecycle Progress */}
         <div className="pt-2 border-t border-border">
-          <p className="text-xs font-medium text-muted-foreground mb-2">
-            Lifecycle Progress
-          </p>
+          <p className="text-xs font-medium text-muted-foreground mb-2">Lifecycle Progress</p>
           <div className="flex items-center gap-1">
             {LIFECYCLE_STATES.map((state) => {
               const isPast = state < asset.state;
@@ -120,10 +120,20 @@ export function AssetCard({ tokenId, onTransfer }: AssetCardProps) {
                     className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold"
                     style={
                       isCurrent
-                        ? { backgroundColor: stateHexColors[state], color: "white", boxShadow: `0 0 0 3px ${stateHexColors[state]}33` }
+                        ? {
+                            backgroundColor: tone(stateTones[state]),
+                            color: toneText(stateTones[state]),
+                            boxShadow: `0 0 0 3px ${tone(stateTones[state], 0.2)}`,
+                          }
                         : isPast
-                          ? { backgroundColor: `${stateHexColors[state]}33`, color: stateHexColors[state] }
-                          : { backgroundColor: "hsl(var(--muted))", color: "hsl(var(--muted-foreground))" }
+                          ? {
+                              backgroundColor: tone(stateTones[state], 0.2),
+                              color: tone(stateTones[state]),
+                            }
+                          : {
+                              backgroundColor: "hsl(var(--muted))",
+                              color: "hsl(var(--muted-foreground))",
+                            }
                     }
                     title={AssetStateNames[state as AssetStateType] ?? `State ${state}`}
                   >
@@ -135,7 +145,7 @@ export function AssetCard({ tokenId, onTransfer }: AssetCardProps) {
                       style={{
                         backgroundColor: isFuture
                           ? "hsl(var(--muted))"
-                          : `${stateHexColors[state]}66`,
+                          : tone(stateTones[state], 0.4),
                       }}
                     />
                   )}
@@ -152,11 +162,7 @@ export function AssetCard({ tokenId, onTransfer }: AssetCardProps) {
         {/* Actions */}
         <div className="flex gap-2 pt-2 border-t border-border">
           {onTransfer && asset.state === AssetState.ACTIVATED && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onTransfer(tokenId)}
-            >
+            <Button size="sm" variant="outline" onClick={() => onTransfer(tokenId)}>
               <ArrowRightLeft className="h-4 w-4 mr-1" />
               Transfer
             </Button>

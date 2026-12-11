@@ -382,7 +382,7 @@ export function BatchWizard({ templateId, role, initialBatchId }: BatchWizardPro
         <aside className="space-y-2">
           <h2 className="text-sm font-medium text-muted-foreground">Recent batches</h2>
           {recentSource === "local" && (
-            <p className="text-xs text-yellow-500">
+            <p className="text-xs text-warning">
               Services batch list unreachable — showing this browser&apos;s offline cache.
             </p>
           )}

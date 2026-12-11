@@ -72,7 +72,7 @@ function Field({
         </p>
       ) : null}
       {error ? (
-        <p id={`${field}-error`} role="alert" className="text-sm text-red-700">
+        <p id={`${field}-error`} role="alert" className="text-sm text-destructive">
           {error}
         </p>
       ) : null}
@@ -101,7 +101,7 @@ export function ProductForm({
       {state.problem ? (
         <p
           role="alert"
-          className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
         >
           {state.problem}
         </p>
@@ -146,7 +146,7 @@ export function ProductForm({
           PNG, JPG or WebP, up to 4 MB.{photoUrl ? " Choose a file only to replace the photo." : ""}
         </p>
         {e.photo ? (
-          <p id="photo-error" role="alert" className="text-sm text-red-700">
+          <p id="photo-error" role="alert" className="text-sm text-destructive">
             {e.photo}
           </p>
         ) : null}
@@ -175,7 +175,7 @@ export function PublishButton({ productId, label }: { productId: string; label: 
         {pending ? "Publishing…" : label}
       </Button>
       {state.problem ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-destructive">
           {state.problem}
         </p>
       ) : null}

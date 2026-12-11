@@ -27,10 +27,10 @@ const TYPE_CONFIG: Record<
   AgentActivityType,
   { label: string; color: string; icon: typeof Activity }
 > = {
-  status_change: { label: "Status", color: "bg-blue-500/20 text-blue-400", icon: Bot },
-  feedback: { label: "Feedback", color: "bg-yellow-500/20 text-yellow-400", icon: Star },
-  validation: { label: "Validation", color: "bg-purple-500/20 text-purple-400", icon: ShieldCheck },
-  reward: { label: "Reward", color: "bg-green-500/20 text-green-400", icon: Coins },
+  status_change: { label: "Status", color: "bg-info/20 text-info", icon: Bot },
+  feedback: { label: "Feedback", color: "bg-warning/20 text-warning", icon: Star },
+  validation: { label: "Validation", color: "bg-highlight/20 text-highlight", icon: ShieldCheck },
+  reward: { label: "Reward", color: "bg-success/20 text-success", icon: Coins },
 };
 
 function formatRelativeTime(timestamp: number): string {

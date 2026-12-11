@@ -12,16 +12,7 @@ import { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import { useChainId, usePublicClient } from "wagmi";
 import { AssetStateNames, getContractsForChain, type AssetStateType } from "@tagit/contracts";
-
-const STATE_HEX: Record<number, string> = {
-  0: "#6b7280",
-  1: "#6b7280",
-  2: "#3b82f6",
-  3: "#22c55e",
-  4: "#a855f7",
-  5: "#ef4444",
-  6: "#f97316",
-};
+import { lifecycleTone, tone } from "@tagit/ui";
 
 interface HistoryEntry {
   from: number;
@@ -132,38 +123,38 @@ export function LifecycleAuditTrail({
   const { entries, isLoading } = useAssetHistory(tokenId);
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6">
-      <div className="mb-4 text-xs font-semibold uppercase tracking-[0.15em] text-gray-400">
+    <div className="rounded-2xl border border-border bg-card/[0.02] p-6">
+      <div className="mb-4 text-xs font-semibold uppercase tracking-[0.15em] text-muted-foreground">
         Audit trail
       </div>
       {isLoading && entries.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">Loading on-chain history…</p>
       ) : entries.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-8 text-center">
-          <History className="h-7 w-7 text-gray-600" />
+          <History className="h-7 w-7 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">No transitions recorded yet.</p>
-          <p className="text-xs text-gray-600">
+          <p className="text-xs text-muted-foreground">
             Lifecycle actions will appear here as they happen.
           </p>
         </div>
       ) : (
         <ol className="space-y-0">
           {entries.map((e, i) => {
-            const hex = STATE_HEX[e.to] ?? "#6b7280";
+            const t = lifecycleTone(e.to);
             return (
               <li key={`${e.txHash}-${i}`} className="flex gap-3">
                 {/* rail */}
                 <div className="flex flex-col items-center">
                   <span
                     className="mt-1 h-3 w-3 shrink-0 rounded-full"
-                    style={{ background: hex, boxShadow: `0 0 8px ${hex}88` }}
+                    style={{ background: tone(t), boxShadow: `0 0 8px ${tone(t, 0.53)}` }}
                   />
-                  {i < entries.length - 1 && <span className="w-px flex-1 bg-white/10" />}
+                  {i < entries.length - 1 && <span className="w-px flex-1 bg-muted" />}
                 </div>
                 {/* entry */}
                 <div className="flex-1 pb-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[15px] font-semibold" style={{ color: hex }}>
+                    <span className="text-[15px] font-semibold" style={{ color: tone(t) }}>
                       {AssetStateNames[e.from as AssetStateType]} →{" "}
                       {AssetStateNames[e.to as AssetStateType]}
                     </span>

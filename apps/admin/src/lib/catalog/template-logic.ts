@@ -55,7 +55,7 @@ export interface StatusStyle {
 
 const STATUS_STYLES: Record<TemplateStatus, StatusStyle> = {
   draft: { label: "Draft", className: "bg-secondary text-secondary-foreground" },
-  published: { label: "Published", className: "bg-green-500/15 text-green-500" },
+  published: { label: "Published", className: "bg-success/15 text-success" },
   archived: { label: "Archived", className: "bg-muted text-muted-foreground line-through" },
 };
 

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Menu, Search, X } from "lucide-react";
+import { ThemeSwitch } from "@tagit/ui";
 
 import { AssistantPanel } from "@/components/assistant-panel";
 import { BrandNav, sectionFor } from "@/components/brand-nav";
@@ -28,7 +29,7 @@ function BrandMark({ brand, size = 36 }: { brand: ShellBrand; size?: number }) {
       width={size}
       height={size}
       referrerPolicy="no-referrer"
-      className="shrink-0 rounded-lg bg-white object-contain ring-1 ring-border"
+      className="shrink-0 rounded-lg bg-plate object-contain ring-1 ring-border"
       style={{ width: size, height: size }}
     />
   ) : (
@@ -55,17 +56,21 @@ function SidebarBody({ brand, onNavigate }: { brand: ShellBrand; onNavigate?: ()
       <nav aria-label="Sections" className="flex-1 overflow-y-auto px-3">
         <BrandNav manager={brand.manager} onNavigate={onNavigate} />
       </nav>
-      <div className="m-3 rounded-xl bg-white p-3 ring-1 ring-border">
+      <div className="m-3 rounded-xl bg-card p-3 ring-1 ring-border">
         <p className="truncate text-sm font-medium">{brand.email}</p>
         <p className="text-xs text-muted-foreground">{brand.roleWords}</p>
         <div className="mt-2 -ml-2">
           <SignOutButton />
         </div>
       </div>
-      <p className="flex items-center gap-2 px-5 pb-4 text-xs text-muted-foreground">
-        <Image src="/tagit_logo.png" alt="" width={14} height={14} />
-        TAG IT Network
-      </p>
+      <div className="flex items-center justify-between gap-2 px-5 pb-4">
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Image src="/tagit_logo.png" alt="" width={14} height={14} className="dark:invert" />
+          TAG IT Network
+        </p>
+        {/* Light / Dark / System (ADMIN-UX-2) */}
+        <ThemeSwitch />
+      </div>
     </div>
   );
 }
@@ -97,7 +102,7 @@ function TopSearch() {
         onChange={(event) => setTerm(event.target.value)}
         placeholder="Search products"
         maxLength={80}
-        className="h-9 w-full rounded-lg border bg-white pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-brand/30"
+        className="h-9 w-full rounded-lg border bg-card pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-brand/30"
       />
     </form>
   );
@@ -158,7 +163,7 @@ export function AppShell({
               type="button"
               aria-label="Close menu"
               onClick={() => setOpen(false)}
-              className="absolute right-3 top-4 rounded-md p-2 text-muted-foreground hover:bg-white"
+              className="absolute right-3 top-4 rounded-md p-2 text-muted-foreground hover:bg-card"
             >
               <X className="h-4 w-4" />
             </button>
@@ -168,7 +173,7 @@ export function AppShell({
       ) : null}
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/90 px-4 backdrop-blur sm:px-6 lg:px-8">
           <button
             type="button"
             aria-label="Open menu"
@@ -190,7 +195,7 @@ export function AppShell({
           ) : null}
           {actions}
         </header>
-        <main className="min-h-[calc(100vh-4rem)] bg-white">
+        <main className="min-h-[calc(100vh-4rem)] bg-card">
           <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">{children}</div>
         </main>
       </div>

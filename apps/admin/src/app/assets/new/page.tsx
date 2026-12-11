@@ -286,7 +286,7 @@ export default function NewAssetPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Package className="h-5 w-5 text-green-500" />
+              <Package className="h-5 w-5 text-success" />
               Asset minted
             </CardTitle>
             <CardDescription>DB-first mint accepted by tagit-services.</CardDescription>
@@ -343,7 +343,7 @@ export default function NewAssetPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               {pending.gaveUp ? (
-                <Package className="h-5 w-5 text-amber-500" />
+                <Package className="h-5 w-5 text-warning" />
               ) : (
                 <Loader2 className="h-5 w-5 animate-spin" />
               )}

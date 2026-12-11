@@ -130,10 +130,10 @@ const AGENT_CONTRACTS: Record<
 // ── Status labels ──
 
 const STATUS_LABELS: Record<number, { label: string; color: string }> = {
-  0: { label: "Pending", color: "bg-yellow-500/20 text-yellow-400" },
-  1: { label: "Active", color: "bg-green-500/20 text-green-400" },
-  2: { label: "Suspended", color: "bg-red-500/20 text-red-400" },
-  3: { label: "Decommissioned", color: "bg-gray-500/20 text-gray-400" },
+  0: { label: "Pending", color: "bg-warning/20 text-warning" },
+  1: { label: "Active", color: "bg-success/20 text-success" },
+  2: { label: "Suspended", color: "bg-destructive/20 text-destructive" },
+  3: { label: "Decommissioned", color: "bg-muted text-muted-foreground" },
 };
 
 // ── Types ──
@@ -426,8 +426,8 @@ export default function AgentsPage() {
                       </div>
                       {agent.validation.isValidated ? (
                         <div className="flex items-center gap-1.5">
-                          <CheckCircle className="h-4 w-4 text-green-500" />
-                          <span className="text-xs text-green-500 font-medium">
+                          <CheckCircle className="h-4 w-4 text-success" />
+                          <span className="text-xs text-success font-medium">
                             Validated ({agent.validation.latestScore}%)
                           </span>
                         </div>

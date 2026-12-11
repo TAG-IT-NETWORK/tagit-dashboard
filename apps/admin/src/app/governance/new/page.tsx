@@ -97,7 +97,7 @@ function StepIndicator({ currentStep }: { currentStep: number }) {
               currentStep === step.id
                 ? "bg-primary text-primary-foreground"
                 : currentStep > step.id
-                  ? "bg-green-500/10 text-green-500"
+                  ? "bg-success/10 text-success"
                   : "bg-muted text-muted-foreground"
             }`}
           >
@@ -110,7 +110,7 @@ function StepIndicator({ currentStep }: { currentStep: number }) {
           </div>
           {idx < STEPS.length - 1 && (
             <div
-              className={`w-8 h-0.5 mx-2 ${currentStep > step.id ? "bg-green-500" : "bg-muted"}`}
+              className={`w-8 h-0.5 mx-2 ${currentStep > step.id ? "bg-success" : "bg-muted"}`}
             />
           )}
         </div>
@@ -215,11 +215,11 @@ function ActionsStep({ draft, onUpdate }: ActionsStepProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2 p-4 rounded-lg bg-blue-500/10 border border-blue-500/20">
-        <Info className="h-5 w-5 text-blue-500" />
-        <div className="text-sm text-blue-500">
+      <div className="flex items-center gap-2 p-4 rounded-lg bg-info/10 border border-info/20">
+        <Info className="h-5 w-5 text-info" />
+        <div className="text-sm text-info">
           <p className="font-medium">What are proposal actions?</p>
-          <p className="text-blue-500/80">
+          <p className="text-info/80">
             Actions are the on-chain transactions that will be executed if the proposal passes. Each
             action consists of a target contract, value (in wei), and calldata.
           </p>
@@ -251,7 +251,7 @@ function ActionsStep({ draft, onUpdate }: ActionsStepProps) {
                     variant="ghost"
                     size="sm"
                     onClick={() => removeAction(idx)}
-                    className="text-red-500 hover:text-red-600"
+                    className="text-destructive hover:text-destructive"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -390,11 +390,11 @@ function ReviewStep({ draft }: ReviewStepProps) {
       </Card>
 
       {/* Submission Info */}
-      <div className="flex items-center gap-2 p-4 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-        <AlertTriangle className="h-5 w-5 text-yellow-600" />
-        <div className="text-sm text-yellow-600">
+      <div className="flex items-center gap-2 p-4 rounded-lg bg-warning/10 border border-warning/20">
+        <AlertTriangle className="h-5 w-5 text-warning" />
+        <div className="text-sm text-warning">
           <p className="font-medium">Before submitting</p>
-          <p className="text-yellow-600/80">
+          <p className="text-warning/80">
             Review all details carefully. Once submitted, the proposal cannot be edited. You will
             need to sign a transaction to create the proposal on-chain.
           </p>
@@ -480,9 +480,9 @@ export default function CreateProposalPage() {
       <StepIndicator currentStep={currentStep} />
 
       {/* Demo Mode Indicator */}
-      <div className="flex items-center gap-2 p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-        <AlertTriangle className="h-4 w-4 text-yellow-600" />
-        <span className="text-sm text-yellow-600">
+      <div className="flex items-center gap-2 p-3 rounded-lg bg-warning/10 border border-warning/20">
+        <AlertTriangle className="h-4 w-4 text-warning" />
+        <span className="text-sm text-warning">
           Demo Mode: Proposals will not be submitted on-chain. Connect wallet for live governance.
         </span>
       </div>

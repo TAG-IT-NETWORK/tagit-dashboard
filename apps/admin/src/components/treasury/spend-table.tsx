@@ -65,19 +65,19 @@ function formatAmount(wei: string): string {
 function getEventIcon(type: SpendEvent["type"]) {
   switch (type) {
     case "deposit":
-      return <ArrowDownLeft className="h-4 w-4 text-green-500" />;
+      return <ArrowDownLeft className="h-4 w-4 text-success" />;
     case "withdrawal_executed":
-      return <ArrowUpRight className="h-4 w-4 text-red-500" />;
+      return <ArrowUpRight className="h-4 w-4 text-destructive" />;
     case "withdrawal_queued":
-      return <Clock className="h-4 w-4 text-yellow-500" />;
+      return <Clock className="h-4 w-4 text-warning" />;
     case "withdrawal_canceled":
-      return <Ban className="h-4 w-4 text-gray-500" />;
+      return <Ban className="h-4 w-4 text-muted-foreground" />;
     case "allocation":
-      return <Landmark className="h-4 w-4 text-blue-500" />;
+      return <Landmark className="h-4 w-4 text-info" />;
     case "emergency_sweep":
-      return <CircleDot className="h-4 w-4 text-red-600" />;
+      return <CircleDot className="h-4 w-4 text-destructive" />;
     default:
-      return <CircleDot className="h-4 w-4 text-gray-400" />;
+      return <CircleDot className="h-4 w-4 text-muted-foreground" />;
   }
 }
 

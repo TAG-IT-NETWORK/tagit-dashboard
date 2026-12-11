@@ -89,7 +89,7 @@ export default async function ItemRunPage({
       {run.state === "made" ? (
         <section
           role="status"
-          className="space-y-3 rounded-xl border border-emerald-300 bg-emerald-50 p-5 text-emerald-900"
+          className="space-y-3 rounded-xl border border-success/30 bg-success/10 p-5 text-success"
         >
           <h2 className="font-semibold">{items} made.</h2>
           <p className="text-sm">Next, TAG IT attaches a tag to each one.</p>
@@ -102,7 +102,7 @@ export default async function ItemRunPage({
       ) : null}
 
       {run.state === "failed" ? (
-        <section className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-900">
+        <section className="space-y-3 rounded-xl border border-warning/30 bg-warning/10 p-5 text-warning">
           {run.unconfirmed ? (
             <>
               <h2 className="font-semibold">We could not confirm these items were made.</h2>

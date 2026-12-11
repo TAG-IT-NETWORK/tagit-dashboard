@@ -66,7 +66,7 @@ function goTo(targetId: string) {
 }
 
 const ICON: Record<CheckState, { Icon: typeof Circle; className: string; text: string }> = {
-  done: { Icon: CheckCircle2, className: "text-emerald-500", text: "Done" },
+  done: { Icon: CheckCircle2, className: "text-success", text: "Done" },
   todo: { Icon: Circle, className: "text-muted-foreground", text: "To do" },
   unknown: { Icon: HelpCircle, className: "text-muted-foreground", text: "Not known" },
   optional: { Icon: CircleDashed, className: "text-muted-foreground", text: "Optional" },
@@ -113,10 +113,10 @@ export function BrandChecklist({
         />
       ) : next === null && complete ? (
         <p
-          className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm"
+          className="flex items-center gap-2 rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm"
           data-brand-ready
         >
-          <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
           {brand.name} is set up.
         </p>
       ) : next === null && notKnown.length > 0 ? (

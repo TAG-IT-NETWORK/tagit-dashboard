@@ -169,9 +169,7 @@ export function getTreasuryStats(): TreasuryStats {
   const totalValueUSD = mockTreasuryReserves.reduce((sum, r) => sum + r.valueUSD, 0);
 
   const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-  const recentTransactions = mockTreasuryTransactions.filter(
-    (tx) => tx.timestamp >= thirtyDaysAgo
-  );
+  const recentTransactions = mockTreasuryTransactions.filter((tx) => tx.timestamp >= thirtyDaysAgo);
 
   const totalInflows30d = recentTransactions
     .filter((tx) => tx.type === "inflow")
@@ -199,14 +197,14 @@ export function getTreasuryStats(): TreasuryStats {
 export function getTokenColor(symbol: string): string {
   switch (symbol) {
     case "TAGIT":
-      return "#8b5cf6"; // purple
+      return "hsl(var(--highlight))"; // purple
     case "USDC":
-      return "#2775ca"; // blue
+      return "hsl(var(--info))"; // blue
     case "ETH":
-      return "#627eea"; // ethereum blue
+      return "hsl(var(--info))"; // ethereum blue
     case "WBTC":
-      return "#f7931a"; // bitcoin orange
+      return "hsl(var(--warning))"; // bitcoin orange
     default:
-      return "#6b7280"; // gray
+      return "hsl(var(--muted-foreground))"; // gray
   }
 }

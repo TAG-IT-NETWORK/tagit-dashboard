@@ -26,7 +26,7 @@ export function StepExport({ templateId, batch, progress }: StepExportProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-sm">
-        <CheckCircle2 className="h-4 w-4 text-green-500" />
+        <CheckCircle2 className="h-4 w-4 text-success" />
         <span>
           {minted} token{minted === 1 ? "" : "s"} minted
           {batch.tokenStart !== null && batch.tokenEnd !== null && (

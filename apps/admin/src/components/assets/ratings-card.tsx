@@ -34,7 +34,7 @@ function Stars({ value }: { value: number | null }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={`inline h-3.5 w-3.5 ${i <= v ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40"}`}
+          className={`inline h-3.5 w-3.5 ${i <= v ? "fill-warning text-warning" : "text-muted-foreground/40"}`}
         />
       ))}
     </span>
@@ -103,7 +103,7 @@ export function RatingsCard({ tokenId, role }: { tokenId: string; role: CatalogR
         <div className="flex items-start justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
-              <Star className="h-4 w-4 text-amber-400" /> Owner ratings
+              <Star className="h-4 w-4 text-warning" /> Owner ratings
             </CardTitle>
             <CardDescription>
               Signed by the wallet that owns the token; one per owner. Hidden rows stay in the audit

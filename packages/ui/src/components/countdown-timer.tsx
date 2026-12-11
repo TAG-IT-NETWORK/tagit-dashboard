@@ -82,7 +82,7 @@ export function CountdownTimer({
     <div
       className={cn(
         "flex items-center gap-1 font-mono",
-        isUrgent ? "text-red-600" : "text-foreground",
+        isUrgent ? "text-destructive" : "text-foreground",
         className,
       )}
     >

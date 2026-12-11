@@ -127,7 +127,7 @@ export function PublishRail({
             <div
               role="status"
               data-testid="publish-missing"
-              className="rounded-md border border-yellow-500/40 bg-yellow-500/10 px-3 py-2 text-sm"
+              className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm"
             >
               <p className="font-medium">Add these before publishing:</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-5">

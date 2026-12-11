@@ -18,42 +18,42 @@ const stateConfig: Record<ProposalState, { label: string; className: string; ico
   {
     PENDING: {
       label: "Pending",
-      className: "bg-gray-500/10 text-gray-600 border-gray-500/20",
+      className: "bg-muted text-muted-foreground border-border",
       icon: Clock,
     },
     ACTIVE: {
       label: "Active",
-      className: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+      className: "bg-info/10 text-info border-info/20",
       icon: Play,
     },
     CANCELED: {
       label: "Canceled",
-      className: "bg-gray-500/10 text-gray-600 border-gray-500/20",
+      className: "bg-muted text-muted-foreground border-border",
       icon: Ban,
     },
     DEFEATED: {
       label: "Defeated",
-      className: "bg-red-500/10 text-red-600 border-red-500/20",
+      className: "bg-destructive/10 text-destructive border-destructive/20",
       icon: XCircle,
     },
     SUCCEEDED: {
       label: "Succeeded",
-      className: "bg-green-500/10 text-green-600 border-green-500/20",
+      className: "bg-success/10 text-success border-success/20",
       icon: CheckCircle,
     },
     QUEUED: {
       label: "Queued",
-      className: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
+      className: "bg-warning/10 text-warning border-warning/20",
       icon: Timer,
     },
     EXPIRED: {
       label: "Expired",
-      className: "bg-orange-500/10 text-orange-600 border-orange-500/20",
+      className: "bg-warning/10 text-warning border-warning/20",
       icon: Clock,
     },
     EXECUTED: {
       label: "Executed",
-      className: "bg-purple-500/10 text-purple-600 border-purple-500/20",
+      className: "bg-highlight/10 text-highlight border-highlight/20",
       icon: Rocket,
     },
   };

@@ -90,36 +90,36 @@ function stageLabel(stage: OutreachStage): string {
 
 function stageColor(stage: OutreachStage): string {
   const map: Record<OutreachStage, string> = {
-    queued: "bg-gray-500/10 text-gray-400 border-gray-500/20",
-    pitched: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-    awaiting_response: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    demo_scheduled: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-    demo_completed: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-    onboarded: "bg-green-500/10 text-green-400 border-green-500/20",
-    declined: "bg-red-500/10 text-red-400 border-red-500/20",
-    no_response: "bg-gray-500/10 text-gray-400 border-gray-500/20",
-    error: "bg-red-500/10 text-red-400 border-red-500/20",
-    cooldown: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+    queued: "bg-muted text-muted-foreground border-border",
+    pitched: "bg-info/10 text-info border-info/20",
+    awaiting_response: "bg-warning/10 text-warning border-warning/20",
+    demo_scheduled: "bg-highlight/10 text-highlight border-highlight/20",
+    demo_completed: "bg-highlight/10 text-highlight border-highlight/20",
+    onboarded: "bg-success/10 text-success border-success/20",
+    declined: "bg-destructive/10 text-destructive border-destructive/20",
+    no_response: "bg-muted text-muted-foreground border-border",
+    error: "bg-destructive/10 text-destructive border-destructive/20",
+    cooldown: "bg-warning/10 text-warning border-warning/20",
   };
   return map[stage] ?? "";
 }
 
 function categoryColor(cat: string): string {
   const map: Record<string, string> = {
-    "e-commerce": "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-    "supply-chain": "bg-blue-500/10 text-blue-400 border-blue-500/20",
-    "defi-rwa": "bg-purple-500/10 text-purple-400 border-purple-500/20",
-    "luxury-fashion": "bg-pink-500/10 text-pink-400 border-pink-500/20",
-    insurance: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    other: "bg-gray-500/10 text-gray-400 border-gray-500/20",
+    "e-commerce": "bg-success/10 text-success border-success/20",
+    "supply-chain": "bg-info/10 text-info border-info/20",
+    "defi-rwa": "bg-highlight/10 text-highlight border-highlight/20",
+    "luxury-fashion": "bg-highlight/10 text-highlight border-highlight/20",
+    insurance: "bg-warning/10 text-warning border-warning/20",
+    other: "bg-muted text-muted-foreground border-border",
   };
   return map[cat] ?? map.other!;
 }
 
 function scoreColor(score: number): string {
-  if (score >= 70) return "text-green-400";
-  if (score >= 50) return "text-amber-400";
-  return "text-red-400";
+  if (score >= 70) return "text-success";
+  if (score >= 50) return "text-warning";
+  return "text-destructive";
 }
 
 // ── Table columns ───────────────────────────────────────────────
@@ -426,11 +426,36 @@ export default function AdAgentPage() {
         <CardContent>
           <div className="space-y-3">
             {[
-              { label: "Crawled", value: funnel.crawled, color: "bg-gray-500" },
-              { label: "Qualified", value: funnel.qualified, color: "bg-blue-500" },
-              { label: "Pitched", value: funnel.pitched, color: "bg-amber-500" },
-              { label: "Demo", value: funnel.demo, color: "bg-purple-500" },
-              { label: "Onboarded", value: funnel.onboarded, color: "bg-green-500" },
+              {
+                label: "Crawled",
+                value: funnel.crawled,
+                color: "bg-muted-foreground",
+                fg: "text-background",
+              },
+              {
+                label: "Qualified",
+                value: funnel.qualified,
+                color: "bg-info",
+                fg: "text-info-foreground",
+              },
+              {
+                label: "Pitched",
+                value: funnel.pitched,
+                color: "bg-warning",
+                fg: "text-warning-foreground",
+              },
+              {
+                label: "Demo",
+                value: funnel.demo,
+                color: "bg-highlight",
+                fg: "text-highlight-foreground",
+              },
+              {
+                label: "Onboarded",
+                value: funnel.onboarded,
+                color: "bg-success",
+                fg: "text-success-foreground",
+              },
             ].map((step) => (
               <div key={step.label} className="flex items-center gap-3">
                 <span className="w-24 text-sm text-muted-foreground text-right">{step.label}</span>
@@ -441,7 +466,7 @@ export default function AdAgentPage() {
                       width: `${Math.max((step.value / funnelMax) * 100, 4)}%`,
                     }}
                   >
-                    <span className="text-xs font-bold text-white">{step.value}</span>
+                    <span className={`text-xs font-bold ${step.fg}`}>{step.value}</span>
                   </div>
                 </div>
               </div>
@@ -545,7 +570,7 @@ export default function AdAgentPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 w-8 p-0 text-green-500 hover:text-green-400 hover:border-green-500/50"
+                        className="h-8 w-8 p-0 text-success hover:text-success hover:border-success/50"
                         onClick={() => handleApproveScore(score.id)}
                         title="Approve"
                       >
@@ -554,7 +579,7 @@ export default function AdAgentPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 w-8 p-0 text-red-500 hover:text-red-400 hover:border-red-500/50"
+                        className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:border-destructive/50"
                         onClick={() => handleRejectScore(score.id)}
                         title="Reject"
                       >

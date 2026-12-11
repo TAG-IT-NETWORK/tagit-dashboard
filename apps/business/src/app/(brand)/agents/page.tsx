@@ -104,7 +104,7 @@ export default function AgentsPage() {
           return (
             <li
               key={agent.name}
-              className="flex flex-col gap-4 rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+              className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
             >
               <div className="flex items-start justify-between gap-3">
                 <span className="flex items-center gap-3">
@@ -131,7 +131,7 @@ export default function AgentsPage() {
               </p>
               <a
                 href={`mailto:info@tagit.network?subject=${encodeURIComponent(`Pilot: ${agent.name}`)}`}
-                className="mt-auto inline-flex h-9 w-fit items-center rounded-lg border bg-white px-3 text-sm font-medium hover:bg-muted"
+                className="mt-auto inline-flex h-9 w-fit items-center rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"
               >
                 Join the pilot
               </a>

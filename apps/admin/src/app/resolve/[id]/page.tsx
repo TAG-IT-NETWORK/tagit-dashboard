@@ -162,7 +162,7 @@ function ResolutionModal({ isOpen, onClose, onConfirm, tokenId }: ResolutionModa
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <CheckCircle className="h-5 w-5 text-green-600" />
+            <CheckCircle className="h-5 w-5 text-success" />
             Start Resolution
           </DialogTitle>
           <DialogDescription>
@@ -210,7 +210,7 @@ function ResolutionModal({ isOpen, onClose, onConfirm, tokenId }: ResolutionModa
           <Button
             onClick={handleSubmit}
             disabled={!canSubmit}
-            className="bg-green-600 hover:bg-green-700 text-white"
+            className="bg-success hover:bg-success/90 text-success-foreground"
           >
             Begin Approval
           </Button>
@@ -223,8 +223,8 @@ function ResolutionModal({ isOpen, onClose, onConfirm, tokenId }: ResolutionModa
 function AccessDenied() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
-      <div className="p-4 rounded-full bg-red-500/10">
-        <Shield className="h-12 w-12 text-red-500" />
+      <div className="p-4 rounded-full bg-destructive/10">
+        <Shield className="h-12 w-12 text-destructive" />
       </div>
       <h1 className="text-2xl font-bold">Access Denied</h1>
       <p className="text-muted-foreground text-center max-w-md">
@@ -446,10 +446,10 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
             Back to Queue
           </Link>
         </Button>
-        <Card className="border-green-500">
+        <Card className="border-success">
           <CardContent className="py-12 text-center space-y-4">
-            <CheckCircle className="h-12 w-12 text-green-500 mx-auto" />
-            <h2 className="text-lg font-semibold text-green-600">Resolution Successful!</h2>
+            <CheckCircle className="h-12 w-12 text-success mx-auto" />
+            <h2 className="text-lg font-semibold text-success">Resolution Successful!</h2>
             <p className="text-muted-foreground">
               Asset #{tokenId} has been resolved. Current state:{" "}
               {AssetStateNames[contractAsset.state as keyof typeof AssetStateNames]}
@@ -535,7 +535,7 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Flag className="h-5 w-5 text-red-500" />
+                <Flag className="h-5 w-5 text-destructive" />
                 Flag Details
               </CardTitle>
             </CardHeader>
@@ -675,13 +675,13 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
                       <div
                         key={i}
                         className={`flex items-center gap-2 p-2 rounded text-sm ${
-                          attempt.result ? "bg-green-500/10" : "bg-red-500/10"
+                          attempt.result ? "bg-success/10" : "bg-destructive/10"
                         }`}
                       >
                         {attempt.result ? (
-                          <CheckCircle className="h-4 w-4 text-green-600" />
+                          <CheckCircle className="h-4 w-4 text-success" />
                         ) : (
-                          <XCircle className="h-4 w-4 text-red-600" />
+                          <XCircle className="h-4 w-4 text-destructive" />
                         )}
                         <span>{attempt.result ? "Passed" : "Failed"}</span>
                         <span className="text-muted-foreground">at {attempt.location}</span>
@@ -784,12 +784,10 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
         <div className="space-y-6">
           {/* Transaction Status */}
           {(anyTxBusy || approveError || resolveError) && (
-            <Card
-              className={approveError || resolveError ? "border-destructive" : "border-blue-500"}
-            >
+            <Card className={approveError || resolveError ? "border-destructive" : "border-info"}>
               <CardContent className="pt-6">
                 {(approvePending || isPending) && (
-                  <div className="flex items-center gap-2 text-blue-600">
+                  <div className="flex items-center gap-2 text-info">
                     <Clock className="h-4 w-4 animate-pulse" />
                     <span className="text-sm">
                       {approvePending
@@ -799,7 +797,7 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
                   </div>
                 )}
                 {(approveConfirming || isConfirming) && (
-                  <div className="flex items-center gap-2 text-blue-600">
+                  <div className="flex items-center gap-2 text-info">
                     <Clock className="h-4 w-4 animate-spin" />
                     <span className="text-sm">
                       {approveConfirming ? "Approval confirming..." : "Resolve confirming..."}
@@ -836,8 +834,8 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
             </CardHeader>
             <CardContent className="space-y-3">
               {!isFlagged && (
-                <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20 mb-4">
-                  <p className="text-sm text-yellow-600">
+                <div className="p-3 rounded-lg bg-warning/10 border border-warning/20 mb-4">
+                  <p className="text-sm text-warning">
                     This asset is in state "
                     {AssetStateNames[contractAsset.state as keyof typeof AssetStateNames]}" and
                     cannot be resolved.
@@ -850,7 +848,7 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
                 <>
                   <Button
                     onClick={() => setShowResolveModal(true)}
-                    className="w-full bg-green-600 hover:bg-green-700 text-white"
+                    className="w-full bg-success hover:bg-success/90 text-success-foreground"
                     disabled={anyTxBusy}
                   >
                     <CheckCircle className="h-4 w-4 mr-2" />
@@ -871,7 +869,7 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-muted-foreground">Approvals</span>
                       <span className="font-mono font-medium">
-                        {approvals} / 2 {quorumReached && <span className="text-green-600">✓</span>}
+                        {approvals} / 2 {quorumReached && <span className="text-success">✓</span>}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
@@ -901,7 +899,7 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
                       <div className="pt-2 border-t space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-muted-foreground">Approval 1</span>
-                          <Badge className="bg-violet-500/15 text-violet-600 border-violet-500/30 gap-1">
+                          <Badge className="bg-highlight/15 text-highlight border-highlight/30 gap-1">
                             <Shield className="h-3 w-3" />
                             Recovery Agent (auto)
                           </Badge>
@@ -931,8 +929,8 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
                   </div>
 
                   {recipientConflict && (
-                    <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20">
-                      <p className="text-xs text-red-600">
+                    <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+                      <p className="text-xs text-destructive">
                         The first approver locked recipient {lockedRecipient?.slice(0, 10)}…, which
                         differs from the address you entered. Approvals must agree — the locked
                         recipient will be used.
@@ -952,7 +950,7 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
                         Approve with this wallet ({approvals === 0 ? "1st" : "2nd"} of 2)
                       </Button>
                       {approvals > 0 && (
-                        <p className="text-xs text-amber-600">
+                        <p className="text-xs text-warning">
                           ⚠️ Now switch to your <strong>second</strong> RESOLVER account in your
                           wallet extension (MetaMask → switch account), then click Approve again.
                           The same address cannot approve twice.
@@ -965,7 +963,7 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
                   {quorumReached && (
                     <Button
                       onClick={handleExecuteResolve}
-                      className="w-full bg-green-600 hover:bg-green-700 text-white"
+                      className="w-full bg-success hover:bg-success/90 text-success-foreground"
                       disabled={anyTxBusy}
                     >
                       <CheckCircle className="h-4 w-4 mr-2" />

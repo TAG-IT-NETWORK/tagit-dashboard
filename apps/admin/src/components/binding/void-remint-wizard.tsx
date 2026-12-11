@@ -176,7 +176,7 @@ export function VoidRemintWizard({
 
         {step === "done" && result && (
           <div className="space-y-3 text-sm">
-            <p className="flex items-center gap-2 font-medium text-green-500">
+            <p className="flex items-center gap-2 font-medium text-success">
               <CheckCircle2 className="h-4 w-4" />
               Token #{tokenId} voided — remint underway.
             </p>

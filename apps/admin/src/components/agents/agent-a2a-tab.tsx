@@ -173,7 +173,7 @@ function HistoryItem({ entry, index }: HistoryItemProps) {
           {hasError ? (
             <XCircle className="h-4 w-4 shrink-0 text-destructive" />
           ) : (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-green-500" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
           )}
           <span className="text-muted-foreground text-xs font-mono shrink-0">#{index + 1}</span>
           <span className="truncate text-xs text-muted-foreground">
@@ -376,7 +376,7 @@ export function AgentA2ATab({ agentId, agentUri }: AgentA2ATabProps) {
           className={
             responseIsError
               ? "border-destructive/50 bg-destructive/5"
-              : "border-green-500/30 bg-green-500/5"
+              : "border-success/30 bg-success/5"
           }
         >
           <CardHeader className="pb-3">
@@ -384,7 +384,7 @@ export function AgentA2ATab({ agentId, agentUri }: AgentA2ATabProps) {
               {responseIsError ? (
                 <XCircle className="h-4 w-4 text-destructive" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <CheckCircle2 className="h-4 w-4 text-success" />
               )}
               Response
             </CardTitle>

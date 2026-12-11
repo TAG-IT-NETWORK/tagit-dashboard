@@ -13,7 +13,7 @@ const chainLabels: Record<number, string> = {
 };
 
 const chainColors: Record<number, string> = {
-  84532: "bg-blue-600",
+  84532: "bg-info",
 };
 
 /**
@@ -55,7 +55,9 @@ export function ChainSelector() {
                 : "bg-muted text-muted-foreground hover:bg-muted/80"
             }`}
           >
-            <span className={`w-2 h-2 rounded-full ${chainColors[chain.id] ?? "bg-gray-500"}`} />
+            <span
+              className={`w-2 h-2 rounded-full ${chainColors[chain.id] ?? "bg-muted-foreground"}`}
+            />
             {label}
             {multiChain && (
               <span className={`text-[10px] ${role === "mirror" ? "opacity-60" : ""}`}>

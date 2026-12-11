@@ -117,7 +117,7 @@ export function OverridesEditor({
         </span>
       </div>
       {result && (
-        <p className={`text-xs ${result.kind === "ok" ? "text-green-500" : "text-destructive"}`}>
+        <p className={`text-xs ${result.kind === "ok" ? "text-success" : "text-destructive"}`}>
           {result.message}
         </p>
       )}

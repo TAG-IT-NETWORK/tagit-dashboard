@@ -41,7 +41,7 @@ export function CsvPreviewTable({ preview }: { preview: CsvPreviewData }) {
       <div className="flex items-center gap-2 text-sm">
         {preview.ok ? (
           <>
-            <CheckCircle2 className="h-4 w-4 text-green-500" />
+            <CheckCircle2 className="h-4 w-4 text-success" />
             <span>
               {preview.rows.length} row{preview.rows.length === 1 ? "" : "s"} valid — ready to
               create

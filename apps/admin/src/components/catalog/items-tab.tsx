@@ -126,8 +126,8 @@ export function ItemsTab({ template, publishState, writable }: ItemsTabProps) {
     <div className="space-y-4">
       {/* Drift banner — computed from the enumerated rows (WB-05) */}
       {behind.length > 0 && (
-        <div className="flex items-start gap-2 rounded-md border border-yellow-500/40 bg-yellow-500/10 px-4 py-3 text-sm">
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-yellow-500" />
+        <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-warning" />
           <div className="space-y-2">
             <p>
               {behind.length} of {rows.length} enumerated item{rows.length === 1 ? "" : "s"} still
@@ -295,7 +295,7 @@ function ItemRow({ row, latestVersion }: { row: TemplateItemRow; latestVersion: 
       <td className="px-3 py-1.5 font-mono text-xs">{row.serial ?? "—"}</td>
       <td className="px-3 py-1.5 text-xs">{row.lifecycle ?? "—"}</td>
       <td
-        className={snapshotBehind ? "px-3 py-1.5 text-xs text-yellow-500" : "px-3 py-1.5 text-xs"}
+        className={snapshotBehind ? "px-3 py-1.5 text-xs text-warning" : "px-3 py-1.5 text-xs"}
         title={
           snapshotBehind
             ? `renders v${row.templateVersion} — latest published is v${latestVersion}`
@@ -305,7 +305,7 @@ function ItemRow({ row, latestVersion }: { row: TemplateItemRow; latestVersion: 
         {row.templateVersion !== null ? `v${row.templateVersion}` : "—"}
         {snapshotBehind && " ⚠"}
       </td>
-      <td className={anchorBehind ? "px-3 py-1.5 text-xs text-yellow-500" : "px-3 py-1.5 text-xs"}>
+      <td className={anchorBehind ? "px-3 py-1.5 text-xs text-warning" : "px-3 py-1.5 text-xs"}>
         {anchor}
       </td>
       <td className="px-3 py-1.5">

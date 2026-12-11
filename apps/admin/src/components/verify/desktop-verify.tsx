@@ -244,7 +244,7 @@ function DesktopVerifyContent() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <ScanLine className="h-6 w-6 text-emerald-500" /> Verify
+            <ScanLine className="h-6 w-6 text-success" /> Verify
           </h1>
           <p className="text-muted-foreground">
             Tap a tagged product on the desktop reader. Same check as the phone: chip signature,
@@ -273,13 +273,13 @@ function DesktopVerifyContent() {
       <Card>
         <CardContent className="flex flex-wrap items-center gap-4 pt-6 text-sm">
           <span
-            className={`flex items-center gap-2 ${bridge.wsConnected ? "text-green-500" : "text-yellow-500"}`}
+            className={`flex items-center gap-2 ${bridge.wsConnected ? "text-success" : "text-warning"}`}
           >
             {bridge.wsConnected ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
             {bridge.wsConnected ? "Bridge connected" : "Bridge not connected"}
           </span>
           <span
-            className={`flex items-center gap-2 ${bridge.readerConnected ? "text-green-500" : "text-muted-foreground"}`}
+            className={`flex items-center gap-2 ${bridge.readerConnected ? "text-success" : "text-muted-foreground"}`}
           >
             <Usb className="h-4 w-4" />
             {bridge.readerConnected
@@ -398,11 +398,11 @@ function DesktopVerifyContent() {
 
 function levelText(level: Verdict["level"]): string {
   return level === "authentic"
-    ? "text-green-500"
+    ? "text-success"
     : level === "tamper"
       ? "text-destructive"
       : level === "warning"
-        ? "text-yellow-500"
+        ? "text-warning"
         : "text-muted-foreground";
 }
 
@@ -415,11 +415,11 @@ function VerdictBanner({ verdict }: { verdict: Verdict }) {
         : ShieldQuestion;
   const box =
     verdict.level === "authentic"
-      ? "border-green-500/50 bg-green-500/10"
+      ? "border-success/50 bg-success/10"
       : verdict.level === "tamper"
         ? "border-destructive/60 bg-destructive/10"
         : verdict.level === "warning"
-          ? "border-yellow-500/40 bg-yellow-500/10"
+          ? "border-warning/40 bg-warning/10"
           : "border-border bg-muted/40";
   return (
     <div className={`flex items-start gap-3 rounded-lg border p-4 ${box}`}>
@@ -640,7 +640,7 @@ function ChipCard({
                   label="Signature (bridge)"
                   value={
                     scan.sun.cmacVerified ? (
-                      <span className="flex items-center justify-end gap-1 text-green-500">
+                      <span className="flex items-center justify-end gap-1 text-success">
                         <CheckCircle2 className="h-4 w-4" /> valid
                       </span>
                     ) : (
@@ -656,7 +656,7 @@ function ChipCard({
                     ) : server.skipped ? (
                       <span className="text-muted-foreground">{server.skipped}</span>
                     ) : server.verified ? (
-                      <span className="text-green-500">
+                      <span className="text-success">
                         {server.cmacVerified ? "CMAC verified" : "counter check passed"}
                       </span>
                     ) : (

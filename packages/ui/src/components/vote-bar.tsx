@@ -33,17 +33,17 @@ export function VoteBar({
       <div className="relative h-4 rounded-full overflow-hidden bg-muted">
         {/* For votes (green) */}
         <div
-          className="absolute left-0 top-0 h-full bg-green-500 transition-all duration-300"
+          className="absolute left-0 top-0 h-full bg-success transition-all duration-300"
           style={{ width: `${forPercent}%` }}
         />
         {/* Against votes (red) */}
         <div
-          className="absolute top-0 h-full bg-red-500 transition-all duration-300"
+          className="absolute top-0 h-full bg-destructive transition-all duration-300"
           style={{ left: `${forPercent}%`, width: `${againstPercent}%` }}
         />
         {/* Abstain votes (gray) */}
         <div
-          className="absolute top-0 h-full bg-gray-400 transition-all duration-300"
+          className="absolute top-0 h-full bg-muted-foreground transition-all duration-300"
           style={{
             left: `${forPercent + againstPercent}%`,
             width: `${abstainPercent}%`,
@@ -63,15 +63,15 @@ export function VoteBar({
       {showLabels && (
         <div className="flex justify-between text-xs text-muted-foreground">
           <div className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-green-500" />
+            <span className="w-2 h-2 rounded-full bg-success" />
             <span>For {forPercent.toFixed(1)}%</span>
           </div>
           <div className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-red-500" />
+            <span className="w-2 h-2 rounded-full bg-destructive" />
             <span>Against {againstPercent.toFixed(1)}%</span>
           </div>
           <div className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-gray-400" />
+            <span className="w-2 h-2 rounded-full bg-muted-foreground" />
             <span>Abstain {abstainPercent.toFixed(1)}%</span>
           </div>
         </div>
@@ -79,9 +79,9 @@ export function VoteBar({
 
       {/* Vote counts */}
       <div className="flex justify-between text-sm">
-        <span className="text-green-600 font-medium">{forVotes.toLocaleString()}</span>
-        <span className="text-red-600 font-medium">{againstVotes.toLocaleString()}</span>
-        <span className="text-gray-600 font-medium">{abstainVotes.toLocaleString()}</span>
+        <span className="text-success font-medium">{forVotes.toLocaleString()}</span>
+        <span className="text-destructive font-medium">{againstVotes.toLocaleString()}</span>
+        <span className="text-muted-foreground font-medium">{abstainVotes.toLocaleString()}</span>
       </div>
 
       {/* Quorum status */}
@@ -89,7 +89,7 @@ export function VoteBar({
         <div className="text-xs text-muted-foreground">
           Quorum: {total.toLocaleString()} / {quorum.toLocaleString()} (
           {((total / quorum) * 100).toFixed(1)}%)
-          {total >= quorum && <span className="ml-1 text-green-600">✓ Reached</span>}
+          {total >= quorum && <span className="ml-1 text-success">✓ Reached</span>}
         </div>
       )}
     </div>

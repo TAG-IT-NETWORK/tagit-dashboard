@@ -200,7 +200,7 @@ export function PropagateModal({
                 job?.error ? (
                   <XCircle className="h-4 w-4 text-destructive" />
                 ) : (
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  <CheckCircle2 className="h-4 w-4 text-success" />
                 )
               ) : (
                 <Loader2 className="h-4 w-4 animate-spin" />

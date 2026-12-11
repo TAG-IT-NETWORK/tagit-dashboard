@@ -99,7 +99,7 @@ export function StationLanding({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <Nfc className="h-6 w-6 text-emerald-500" /> Binding Station
+            <Nfc className="h-6 w-6 text-success" /> Binding Station
           </h1>
           <p className="text-muted-foreground">
             Attach NFC chips to minted items. Pick a batch below — the station opens on its next
@@ -115,13 +115,13 @@ export function StationLanding({
       <Card>
         <CardContent className="flex flex-wrap items-center gap-4 pt-6 text-sm">
           <span
-            className={`flex items-center gap-2 ${bridge.wsConnected ? "text-green-500" : "text-yellow-500"}`}
+            className={`flex items-center gap-2 ${bridge.wsConnected ? "text-success" : "text-warning"}`}
           >
             {bridge.wsConnected ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
             {bridge.wsConnected ? "Bridge connected" : "Bridge not connected"}
           </span>
           <span
-            className={`flex items-center gap-2 ${bridge.readerConnected ? "text-green-500" : "text-muted-foreground"}`}
+            className={`flex items-center gap-2 ${bridge.readerConnected ? "text-success" : "text-muted-foreground"}`}
           >
             <Usb className="h-4 w-4" />
             {bridge.readerConnected
@@ -214,7 +214,7 @@ export function StationLanding({
 function BatchCard({ batch, primary = false }: { batch: BatchStationSummary; primary?: boolean }) {
   const canOpen = batch.templateId !== null;
   return (
-    <Card className={primary ? "border-emerald-500/40" : undefined}>
+    <Card className={primary ? "border-success/40" : undefined}>
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between gap-3">
           <div>

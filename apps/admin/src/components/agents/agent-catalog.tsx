@@ -36,10 +36,10 @@ import {
 } from "@/lib/agents/catalog";
 
 const STATUS_CLASSES: Record<AgentStatus, string> = {
-  live: "bg-green-500/10 text-green-500 border-green-500/30",
-  beta: "bg-amber-500/10 text-amber-500 border-amber-500/30",
-  planned: "bg-zinc-500/10 text-zinc-400 border-zinc-500/30",
-  proposed: "bg-violet-500/10 text-violet-400 border-violet-500/30",
+  live: "bg-success/10 text-success border-success/30",
+  beta: "bg-warning/10 text-warning border-warning/30",
+  planned: "bg-muted text-muted-foreground border-border",
+  proposed: "bg-highlight/10 text-highlight border-highlight/30",
 };
 
 interface RunState {
@@ -110,7 +110,7 @@ export function AgentCatalog({ canRun }: { canRun: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <Bot className="h-6 w-6 text-amber-500" /> Agent Catalog
+            <Bot className="h-6 w-6 text-warning" /> Agent Catalog
           </h1>
           <p className="text-muted-foreground">
             Every agent of the TAG IT mesh from the whitepaper, plus what runs today and a few we
@@ -210,9 +210,9 @@ function AgentCard({ agent, canRun }: { agent: CatalogAgent; canRun: boolean }) 
     <Card
       className={
         agent.status === "live"
-          ? "border-green-500/30"
+          ? "border-success/30"
           : agent.status === "beta"
-            ? "border-amber-500/20"
+            ? "border-warning/20"
             : undefined
       }
     >
@@ -355,9 +355,9 @@ function LogisticsPanel({ canRun }: { canRun: boolean }) {
   };
 
   return (
-    <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3">
+    <div className="space-y-2 rounded-md border border-warning/30 bg-warning/5 p-3">
       <p className="flex items-center gap-2 text-xs font-medium">
-        <Truck className="h-4 w-4 text-amber-500" /> Track a shipment
+        <Truck className="h-4 w-4 text-warning" /> Track a shipment
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1">
@@ -402,7 +402,7 @@ function LogisticsPanel({ canRun }: { canRun: boolean }) {
         <div className="space-y-1 text-xs">
           <p className="flex items-center gap-2 font-medium">
             <CheckCircle2
-              className={`h-4 w-4 ${result.status === "delivered" ? "text-green-500" : result.status === "exception" ? "text-destructive" : "text-amber-500"}`}
+              className={`h-4 w-4 ${result.status === "delivered" ? "text-success" : result.status === "exception" ? "text-destructive" : "text-warning"}`}
             />
             {result.statusText}
             {result.eta && (

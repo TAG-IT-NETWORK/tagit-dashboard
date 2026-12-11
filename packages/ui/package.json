@@ -8,7 +8,9 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./globals.css": "./src/globals.css"
+    "./globals.css": "./src/globals.css",
+    "./theme.css": "./src/theme.css",
+    "./theme-script": "./src/components/theme-script.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

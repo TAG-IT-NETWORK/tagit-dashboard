@@ -174,7 +174,7 @@ function ChipToolsContent({ writable }: { writable: boolean }) {
     <div className="space-y-6">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <Cpu className="h-6 w-6 text-emerald-500" /> Chip Tools
+          <Cpu className="h-6 w-6 text-success" /> Chip Tools
         </h1>
         <p className="text-muted-foreground">
           Decode any NTAG 424 DNA on the desktop reader, program SDM against any base URL, write a
@@ -185,13 +185,13 @@ function ChipToolsContent({ writable }: { writable: boolean }) {
       <Card>
         <CardContent className="flex flex-wrap items-center gap-4 pt-6 text-sm">
           <span
-            className={`flex items-center gap-2 ${bridge.wsConnected ? "text-green-500" : "text-yellow-500"}`}
+            className={`flex items-center gap-2 ${bridge.wsConnected ? "text-success" : "text-warning"}`}
           >
             {bridge.wsConnected ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
             {bridge.wsConnected ? "Bridge connected" : "Bridge not connected"}
           </span>
           <span
-            className={`flex items-center gap-2 ${bridge.readerConnected ? "text-green-500" : "text-muted-foreground"}`}
+            className={`flex items-center gap-2 ${bridge.readerConnected ? "text-success" : "text-muted-foreground"}`}
           >
             <Usb className="h-4 w-4" />
             {bridge.readerConnected
@@ -221,8 +221,8 @@ function ChipToolsContent({ writable }: { writable: boolean }) {
         </div>
       )}
       {notes.length > 0 && (
-        <div className="rounded-md border border-green-500/40 bg-green-500/10 px-4 py-3 text-sm">
-          <p className="mb-1 flex items-center gap-2 font-medium text-green-500">
+        <div className="rounded-md border border-success/40 bg-success/10 px-4 py-3 text-sm">
+          <p className="mb-1 flex items-center gap-2 font-medium text-success">
             <CheckCircle2 className="h-4 w-4" /> Done
           </p>
           <ul className="list-disc space-y-0.5 pl-5 font-mono text-xs text-muted-foreground">
@@ -292,7 +292,7 @@ function ChipToolsContent({ writable }: { writable: boolean }) {
                       label="Signature"
                       value={
                         decoded.sun.cmacVerified ? (
-                          <span className="text-green-500">valid under our master key</span>
+                          <span className="text-success">valid under our master key</span>
                         ) : (
                           <span className="text-destructive">INVALID</span>
                         )
@@ -413,7 +413,7 @@ function ChipToolsContent({ writable }: { writable: boolean }) {
                 </p>
               )}
             </div>
-            <p className="flex items-start gap-1 text-xs text-yellow-500">
+            <p className="flex items-start gap-1 text-xs text-warning">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Turns a TAG IT chip into a
               plain tag. Program SDM again to restore verification.
             </p>
@@ -471,7 +471,7 @@ function ChipToolsContent({ writable }: { writable: boolean }) {
         </p>
       )}
       {card && !chipOk && (
-        <p className="text-xs text-yellow-500">
+        <p className="text-xs text-warning">
           Writes are available for NTAG 424 DNA only (detected {card.chip}).
         </p>
       )}

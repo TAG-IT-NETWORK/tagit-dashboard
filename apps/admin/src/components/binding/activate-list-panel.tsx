@@ -111,12 +111,12 @@ export function ActivateListPanel({
   };
 
   return (
-    <Card className="border-emerald-500/40">
+    <Card className="border-success/40">
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <Zap className="h-5 w-5 text-emerald-500" /> Activate &amp; list
+              <Zap className="h-5 w-5 text-success" /> Activate &amp; list
             </CardTitle>
             <CardDescription>
               Every bound token goes ACTIVATED on-chain through the relayer, then is listed for sale
@@ -181,7 +181,7 @@ export function ActivateListPanel({
             This button only touches the bound ones; use it again after binding the rest.
           </p>
         )}
-        {!writable && <p className="text-xs text-yellow-500">Operator role required.</p>}
+        {!writable && <p className="text-xs text-warning">Operator role required.</p>}
         {error && (
           <div className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}
@@ -189,12 +189,10 @@ export function ActivateListPanel({
         )}
         {outcome && (
           <div
-            className={`rounded-md border px-3 py-2 text-sm ${outcome.ok ? "border-green-500/40 bg-green-500/10" : "border-yellow-500/40 bg-yellow-500/10"}`}
+            className={`rounded-md border px-3 py-2 text-sm ${outcome.ok ? "border-success/40 bg-success/10" : "border-warning/40 bg-warning/10"}`}
           >
             <p className="mb-1 flex items-center gap-2 font-medium">
-              <CheckCircle2
-                className={`h-4 w-4 ${outcome.ok ? "text-green-500" : "text-yellow-500"}`}
-              />
+              <CheckCircle2 className={`h-4 w-4 ${outcome.ok ? "text-success" : "text-warning"}`} />
               {outcome.ok ? "Done" : "Partly done"}
               {outcome.explorerUrl && (
                 <a

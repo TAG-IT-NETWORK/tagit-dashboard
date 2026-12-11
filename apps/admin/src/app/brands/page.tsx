@@ -445,7 +445,7 @@ function BrandLinksForm({
           Plain names, separated by commas. Every link below must be on one of them.
         </p>
         {domainsProblem && (
-          <p role="alert" className="text-xs text-red-700">
+          <p role="alert" className="text-xs text-destructive">
             {domainsProblem}
           </p>
         )}
@@ -464,7 +464,7 @@ function BrandLinksForm({
               onChange={(e) => setLinks((now) => ({ ...now, [field]: e.target.value }))}
             />
             {problems[field] && (
-              <p role="alert" className="text-xs text-red-700">
+              <p role="alert" className="text-xs text-destructive">
                 {problems[field]}
               </p>
             )}

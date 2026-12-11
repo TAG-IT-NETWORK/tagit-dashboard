@@ -35,6 +35,7 @@ import {
   Button,
   StateBadge,
   Badge,
+  tone,
 } from "@tagit/ui";
 import {
   Package,
@@ -55,13 +56,14 @@ import {
 } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
 
+// Theme colours for the chart (ADMIN-UX-2; same hues as before).
 const stateColors: Record<number, string> = {
-  0: "#6b7280",
-  1: "#3b82f6",
-  2: "#22c55e",
-  3: "#a855f7",
-  4: "#ef4444",
-  5: "#f97316",
+  0: tone("muted-foreground"),
+  1: tone("info"),
+  2: tone("success"),
+  3: tone("highlight"),
+  4: tone("destructive"),
+  5: tone("warning"),
 };
 
 function formatRelativeTime(timestamp: number): string {
@@ -275,7 +277,9 @@ function DashboardContent() {
               <ShieldAlert className="h-5 w-5" />
             )
           }
-          className={(useSubgraphData ? flaggedAssets : attention) > 0 ? "border-red-500/50" : ""}
+          className={
+            (useSubgraphData ? flaggedAssets : attention) > 0 ? "border-destructive/50" : ""
+          }
           loading={subgraphLoading || catalogLoading}
         />
       </div>
@@ -598,18 +602,18 @@ function DashboardContent() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Contract Status</span>
-                <span className="flex items-center gap-1.5 text-sm text-green-500">
-                  <span className="w-2 h-2 rounded-full bg-green-500" />
+                <span className="flex items-center gap-1.5 text-sm text-success">
+                  <span className="w-2 h-2 rounded-full bg-success" />
                   Operational
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Catalog API</span>
                 <span
-                  className={`flex items-center gap-1.5 text-sm ${stats ? "text-green-500" : catalogError ? "text-red-500" : "text-muted-foreground"}`}
+                  className={`flex items-center gap-1.5 text-sm ${stats ? "text-success" : catalogError ? "text-destructive" : "text-muted-foreground"}`}
                 >
                   <span
-                    className={`w-2 h-2 rounded-full ${stats ? "bg-green-500" : catalogError ? "bg-red-500" : "bg-muted-foreground"}`}
+                    className={`w-2 h-2 rounded-full ${stats ? "bg-success" : catalogError ? "bg-destructive" : "bg-muted-foreground"}`}
                   />
                   {stats ? "Live" : catalogError ? "Unavailable" : "Loading"}
                 </span>
@@ -617,10 +621,10 @@ function DashboardContent() {
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Indexer (subgraph)</span>
                 <span
-                  className={`flex items-center gap-1.5 text-sm ${useSubgraphData ? "text-green-500" : "text-muted-foreground"}`}
+                  className={`flex items-center gap-1.5 text-sm ${useSubgraphData ? "text-success" : "text-muted-foreground"}`}
                 >
                   <span
-                    className={`w-2 h-2 rounded-full ${useSubgraphData ? "bg-green-500" : "bg-muted-foreground"}`}
+                    className={`w-2 h-2 rounded-full ${useSubgraphData ? "bg-success" : "bg-muted-foreground"}`}
                   />
                   {useSubgraphData ? "Synced" : "Not configured"}
                 </span>

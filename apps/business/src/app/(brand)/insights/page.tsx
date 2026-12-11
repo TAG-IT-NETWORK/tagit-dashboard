@@ -34,7 +34,7 @@ function BarRow({ label, value, most }: { label: string; value: number; most: nu
 
 function Tile({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div className="rounded-2xl border bg-card p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="mt-2 text-3xl font-semibold tabular-nums tracking-tight">{value}</dd>
       <dd className="mt-1 text-xs text-muted-foreground">{hint}</dd>
@@ -101,7 +101,7 @@ export default async function InsightsPage() {
               </p>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-2xl border bg-white p-5">
+                <div className="rounded-2xl border bg-card p-5">
                   <h3 className="text-sm font-medium">Most tapped items, 30 days</h3>
                   <ol className="mt-3 space-y-2 text-sm">
                     {taps.topItems.map((row) => (
@@ -117,7 +117,7 @@ export default async function InsightsPage() {
                     ))}
                   </ol>
                 </div>
-                <div className="rounded-2xl border bg-white p-5">
+                <div className="rounded-2xl border bg-card p-5">
                   <h3 className="text-sm font-medium">Where taps came from, 30 days</h3>
                   {taps.topCountries.length === 0 ? (
                     <p className="mt-3 text-sm text-muted-foreground">Not known yet.</p>
@@ -187,7 +187,7 @@ function TapDetails({ taps }: { taps: TapNumbers }) {
       </dl>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border bg-white p-5">
+        <div className="rounded-2xl border bg-card p-5">
           <h3 className="text-sm font-medium">Phones, 30 days</h3>
           {phoneTotal === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">Not known yet.</p>
@@ -226,7 +226,7 @@ function TapDetails({ taps }: { taps: TapNumbers }) {
           ) : null}
         </div>
 
-        <div className="rounded-2xl border bg-white p-5">
+        <div className="rounded-2xl border bg-card p-5">
           <h3 className="text-sm font-medium">Regions and cities, 30 days</h3>
           {taps.topRegions.length === 0 && taps.topCities.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">Not known yet.</p>
@@ -271,7 +271,7 @@ function TapDetails({ taps }: { taps: TapNumbers }) {
         </div>
       </div>
 
-      <div className="rounded-2xl border bg-white p-5">
+      <div className="rounded-2xl border bg-card p-5">
         <h3 className="text-sm font-medium">When people tap, 30 days</h3>
         {busiest === null ? (
           <p className="mt-3 text-sm text-muted-foreground">Not known yet.</p>

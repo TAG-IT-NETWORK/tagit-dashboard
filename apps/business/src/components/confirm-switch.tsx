@@ -24,13 +24,13 @@ export function ConfirmSwitch({ on }: { on: boolean }) {
         }`}
       >
         <span
-          className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${
+          className={`h-4 w-4 rounded-full bg-plate shadow transition-transform ${
             state.on ? "translate-x-[18px]" : "translate-x-0.5"
           }`}
         />
       </button>
       {state.problem ? (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="text-xs text-destructive">
           {state.problem}
         </p>
       ) : null}

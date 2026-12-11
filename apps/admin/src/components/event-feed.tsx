@@ -33,9 +33,9 @@ function formatRelativeTime(timestamp: number): string {
 }
 
 const eventIcons = {
-  state_change: <Activity className="h-4 w-4 text-blue-500" />,
-  transfer: <ArrowRightLeft className="h-4 w-4 text-green-500" />,
-  flag: <AlertTriangle className="h-4 w-4 text-red-500" />,
+  state_change: <Activity className="h-4 w-4 text-info" />,
+  transfer: <ArrowRightLeft className="h-4 w-4 text-success" />,
+  flag: <AlertTriangle className="h-4 w-4 text-destructive" />,
 };
 
 const eventLabels = {
@@ -45,9 +45,9 @@ const eventLabels = {
 };
 
 const sourceBadge = {
-  subgraph: { label: "Subgraph", className: "bg-green-500/15 text-green-500 border-green-500/25" },
-  rpc: { label: "RPC", className: "bg-blue-500/15 text-blue-500 border-blue-500/25" },
-  mock: { label: "Mock", className: "bg-yellow-500/15 text-yellow-500 border-yellow-500/25" },
+  subgraph: { label: "Subgraph", className: "bg-success/15 text-success border-success/25" },
+  rpc: { label: "RPC", className: "bg-info/15 text-info border-info/25" },
+  mock: { label: "Mock", className: "bg-warning/15 text-warning border-warning/25" },
 } as const;
 
 export function EventFeed() {
@@ -63,14 +63,14 @@ export function EventFeed() {
   return (
     <div className="space-y-4">
       {/* Testnet Banner */}
-      <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-500/10 border border-blue-500/20">
-        <Radio className="h-4 w-4 text-blue-500 animate-pulse" />
-        <span className="text-sm font-medium text-blue-500">BASE SEPOLIA TESTNET — LIVE FEED</span>
+      <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-info/10 border border-info/20">
+        <Radio className="h-4 w-4 text-info animate-pulse" />
+        <span className="text-sm font-medium text-info">BASE SEPOLIA TESTNET — LIVE FEED</span>
         <Badge variant="outline" className={`ml-auto text-xs gap-1 ${badge.className}`}>
           {badge.label}
         </Badge>
         <Badge variant="outline" className="text-xs gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+          <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
           Auto-refresh 5s
         </Badge>
       </div>

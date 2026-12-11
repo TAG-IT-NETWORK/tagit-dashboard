@@ -72,3 +72,9 @@ export { useToast } from "./hooks/use-toast";
 
 // Utils
 export { cn } from "./lib/utils";
+
+// Light / dark theme (ADMIN-UX-2). The <head> script is imported by the root
+// layouts from "@tagit/ui/theme-script" (a server-safe path).
+export { ThemeSwitch, applyTheme, isDark, readThemeChoice } from "./components/theme-switch";
+export { THEME_STORAGE_KEY, type ThemeChoice } from "./components/theme-script";
+export { tone, toneText, lifecycleTone, LIFECYCLE_TONE, type Tone } from "./lib/tone";

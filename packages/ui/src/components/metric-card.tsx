@@ -35,7 +35,7 @@ export function MetricCard({
               <div
                 className={cn(
                   "flex items-center gap-1 text-sm",
-                  change >= 0 ? "text-green-500" : "text-red-500",
+                  change >= 0 ? "text-success" : "text-destructive",
                 )}
               >
                 {change >= 0 ? (

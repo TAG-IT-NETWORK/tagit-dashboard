@@ -118,7 +118,7 @@ export default function IntegrationsPage() {
             {group.items.map((item) => (
               <li
                 key={item.name}
-                className="flex items-start gap-4 rounded-2xl border bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+                className="flex items-start gap-4 rounded-2xl border bg-card p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
               >
                 <Initials name={item.name} />
                 <div className="min-w-0 flex-1">

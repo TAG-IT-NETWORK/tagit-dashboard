@@ -28,7 +28,7 @@ function OffSwitch({ label }: { label: string }) {
       aria-label={label}
       className="relative inline-flex h-5 w-9 shrink-0 cursor-not-allowed items-center rounded-full bg-muted ring-1 ring-inset ring-border"
     >
-      <span className="ml-0.5 h-4 w-4 rounded-full bg-white shadow" />
+      <span className="ml-0.5 h-4 w-4 rounded-full bg-plate shadow" />
     </span>
   );
 }
@@ -63,7 +63,7 @@ export default async function SettingsPage() {
                 src={profile.logoUrl}
                 alt=""
                 referrerPolicy="no-referrer"
-                className="h-14 w-14 rounded-xl bg-white object-contain ring-1 ring-border"
+                className="h-14 w-14 rounded-xl bg-plate object-contain ring-1 ring-border"
               />
             ) : (
               <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary text-lg font-semibold text-primary-foreground">

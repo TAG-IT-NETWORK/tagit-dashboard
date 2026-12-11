@@ -52,9 +52,7 @@ export function StarRating({ value, onChange, readonly = false, size = "md" }: S
               className={cn(
                 iconClass,
                 "transition-colors",
-                filled
-                  ? "fill-yellow-400 text-yellow-400"
-                  : "fill-transparent text-muted-foreground",
+                filled ? "fill-warning text-warning" : "fill-transparent text-muted-foreground",
               )}
             />
           </button>

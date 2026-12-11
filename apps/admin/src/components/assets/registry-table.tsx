@@ -16,19 +16,19 @@ import { AssetSlideOver } from "./asset-slide-over";
  */
 
 const CHAIN_STATE_CLASSES: Record<string, string> = {
-  MINTED: "bg-zinc-500/10 text-zinc-400",
-  BOUND: "bg-blue-500/10 text-blue-500",
-  ACTIVATED: "bg-green-500/10 text-green-500",
-  CLAIMED: "bg-violet-500/10 text-violet-400",
-  FLAGGED: "bg-red-500/10 text-red-500",
-  RECYCLED: "bg-zinc-500/10 text-zinc-500",
+  MINTED: "bg-muted text-muted-foreground",
+  BOUND: "bg-info/10 text-info",
+  ACTIVATED: "bg-success/10 text-success",
+  CLAIMED: "bg-highlight/10 text-highlight",
+  FLAGGED: "bg-destructive/10 text-destructive",
+  RECYCLED: "bg-muted text-muted-foreground",
 };
 
 const LIFECYCLE_CLASSES: Record<string, string> = {
   draft: "bg-secondary text-secondary-foreground",
-  minted: "bg-blue-500/10 text-blue-500",
-  bound: "bg-indigo-500/10 text-indigo-500",
-  anchored: "bg-green-500/10 text-green-500",
+  minted: "bg-info/10 text-info",
+  bound: "bg-info/10 text-info",
+  anchored: "bg-success/10 text-success",
   recycled: "bg-muted text-muted-foreground line-through",
 };
 
@@ -101,9 +101,7 @@ export function RegistryTable({ rows }: { rows: RegistryRow[] }) {
                       <td className="px-4 py-3">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 truncate font-medium">
-                            {row.name ?? (
-                              <span className="text-yellow-500">Needs product info</span>
-                            )}
+                            {row.name ?? <span className="text-warning">Needs product info</span>}
                             {row.restricted && (
                               <span
                                 className="flex items-center gap-1 text-xs text-muted-foreground"
@@ -168,7 +166,7 @@ export function RegistryTable({ rows }: { rows: RegistryRow[] }) {
                       </td>
                       <td className="hidden px-4 py-3 md:table-cell">
                         {row.bound ? (
-                          <Badge variant="secondary" className="bg-blue-500/10 text-blue-500">
+                          <Badge variant="secondary" className="bg-info/10 text-info">
                             Bound
                           </Badge>
                         ) : (

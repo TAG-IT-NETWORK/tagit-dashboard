@@ -102,7 +102,7 @@ const columns: ColumnDef<FlaggedAssetRow>[] = [
         type="checkbox"
         checked={table.getIsAllPageRowsSelected()}
         onChange={(e) => table.toggleAllPageRowsSelected(e.target.checked)}
-        className="rounded border-gray-300"
+        className="rounded border-border"
       />
     ),
     cell: ({ row }) => (
@@ -110,7 +110,7 @@ const columns: ColumnDef<FlaggedAssetRow>[] = [
         type="checkbox"
         checked={row.getIsSelected()}
         onChange={(e) => row.toggleSelected(e.target.checked)}
-        className="rounded border-gray-300"
+        className="rounded border-border"
       />
     ),
     enableSorting: false,
@@ -211,8 +211,8 @@ const priorityFilters: { value: Priority | "ALL"; label: string }[] = [
 function AccessDenied() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
-      <div className="p-4 rounded-full bg-red-500/10">
-        <Shield className="h-12 w-12 text-red-500" />
+      <div className="p-4 rounded-full bg-destructive/10">
+        <Shield className="h-12 w-12 text-destructive" />
       </div>
       <h1 className="text-2xl font-bold">Access Denied</h1>
       <p className="text-muted-foreground text-center max-w-md">
@@ -297,7 +297,7 @@ function FlagQueueContent() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Flag className="h-6 w-6 text-red-500" />
+            <Flag className="h-6 w-6 text-destructive" />
             Resolution Queue
           </h1>
           <p className="text-muted-foreground">
@@ -337,13 +337,13 @@ function FlagQueueContent() {
           title="Total Flagged"
           value={stats.totalFlagged}
           icon={<AlertTriangle className="h-5 w-5" />}
-          className="border-red-500/50"
+          className="border-destructive/50"
         />
         <MetricCard
           title="Pending Review"
           value={stats.pendingReview}
           icon={<Clock className="h-5 w-5" />}
-          className={stats.pendingReview > 0 ? "border-yellow-500/50" : ""}
+          className={stats.pendingReview > 0 ? "border-warning/50" : ""}
         />
         <MetricCard
           title="Resolved Today"
@@ -391,9 +391,9 @@ function FlagQueueContent() {
       </Card>
 
       {/* Info: Flag details require indexer */}
-      <div className="flex items-center gap-2 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
-        <AlertTriangle className="h-4 w-4 text-blue-600" />
-        <span className="text-sm text-blue-600">
+      <div className="flex items-center gap-2 p-3 rounded-lg bg-info/10 border border-info/20">
+        <AlertTriangle className="h-4 w-4 text-info" />
+        <span className="text-sm text-info">
           Note: Flag reason and reporter details require event indexer (Phase 5). Currently showing
           on-chain asset data.
         </span>
