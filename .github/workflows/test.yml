@@ -2,28 +2,60 @@ name: Test Admin Console
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
-    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
 
 env:
   CI: true
 
 jobs:
+  # Keep the existing full-history check on every branch push and PR.
+  scan:
+    name: secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify full history and Gitleaks CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          test "$(git -C "$GITHUB_WORKSPACE" rev-parse --is-shallow-repository)" = false
+          curl -fsSL --retry 2 --proto '=https' --proto-redir '=https' \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o gitleaks.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+      - name: Scan history privately
+        run: |
+          # Do not publish matches, filenames or commit details in public logs.
+          "$RUNNER_TEMP/gitleaks" detect --source . --config .gitleaks.toml \
+            --redact --exit-code 1 >/dev/null 2>&1
+
+  # Tests and the aggregate apply to main pushes and PRs targeting main.
+  # Give skipped jobs distinct names so feature pushes cannot satisfy main checks.
   unit-tests:
-    name: Unit Tests
+    name: ${{ (github.base_ref || github.ref_name) == 'main' && 'Unit Tests' || 'Unit Tests (out of scope)' }}
+    if: (github.base_ref || github.ref_name) == 'main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v2
+        uses: pnpm/action-setup@eae0cfeb286e66ffb5155f1a79b90583a127a68b # v2
         with:
           version: 9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: "pnpm"
@@ -44,7 +76,8 @@ jobs:
         run: pnpm --filter @tagit/business test
 
   e2e-tests:
-    name: E2E Tests
+    name: ${{ (github.base_ref || github.ref_name) == 'main' && 'E2E Tests' || 'E2E Tests (out of scope)' }}
+    if: (github.base_ref || github.ref_name) == 'main'
     # Pinned: `ubuntu-latest` moved to Ubuntu 26.04, and the Playwright version
     # this repo installs (1.58) has no browser build for it, so the install step
     # failed on every pull request. Go back to `ubuntu-latest` once Playwright
@@ -52,15 +85,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v2
+        uses: pnpm/action-setup@eae0cfeb286e66ffb5155f1a79b90583a127a68b # v2
         with:
           version: 9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: "pnpm"
@@ -78,7 +113,7 @@ jobs:
         run: pnpm --filter @tagit/admin test:e2e --project=chromium
 
       - name: Upload test results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: playwright-report
@@ -86,19 +121,22 @@ jobs:
           retention-days: 7
 
   typecheck:
-    name: Type Check
+    name: ${{ (github.base_ref || github.ref_name) == 'main' && 'Type Check' || 'Type Check (out of scope)' }}
+    if: (github.base_ref || github.ref_name) == 'main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v2
+        uses: pnpm/action-setup@eae0cfeb286e66ffb5155f1a79b90583a127a68b # v2
         with:
           version: 9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: "pnpm"
@@ -108,3 +146,23 @@ jobs:
 
       - name: Run typecheck
         run: pnpm typecheck
+
+  security:
+    name: ${{ (github.base_ref || github.ref_name) == 'main' && 'TAG IT / security' || 'Security (out of scope)' }}
+    if: always() && (github.base_ref || github.ref_name) == 'main'
+    needs: [unit-tests, e2e-tests, typecheck, scan]
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require all four checks to succeed
+        env:
+          UNIT: ${{ needs.unit-tests.result }}
+          E2E: ${{ needs.e2e-tests.result }}
+          TYPES: ${{ needs.typecheck.result }}
+          SECRETS_SCAN: ${{ needs.scan.result }}
+        run: |
+          if [[ "$UNIT" != success || "$E2E" != success || "$TYPES" != success || "$SECRETS_SCAN" != success ]]; then
+            echo "::error::A required check did not complete successfully."
+            exit 1
+          fi
