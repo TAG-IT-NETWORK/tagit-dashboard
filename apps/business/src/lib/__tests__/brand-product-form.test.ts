@@ -15,6 +15,7 @@ import {
   parseProductDetail,
   parseProductForm,
   parseProductId,
+  parseSaveFailure,
   parseUploadedPhoto,
   PHOTO_MAX_BYTES,
   photoProblem,
@@ -41,6 +42,46 @@ describe("who may do what", () => {
     expect(
       [null, "viewer", "operator", "admin"].map((r) => canPublishProducts(r as never)),
     ).toEqual([false, false, false, true]);
+  });
+});
+
+describe("parseSaveFailure", () => {
+  it("maps only known field names, once per field, without the service's message", () => {
+    for (const status of [400, 422]) {
+      expect(
+        parseSaveFailure(status, {
+          message: "sku: short; priceUsdc6: invalid; description: long; sku: duplicate; brand: x",
+        }),
+      ).toEqual({ ok: false, reason: "validation", fields: ["sku", "price", "description"] });
+    }
+  });
+
+  it("ignores unexpected names, shapes and fields beyond the message limit", () => {
+    for (const message of [
+      "constructor: x; __proto__: z; toString: w; attributes.0: x; price: y",
+      "invalid name: bad",
+      "x".repeat(2200) + "; sku: bad",
+      1,
+      null,
+    ]) {
+      expect(parseSaveFailure(400, { message })).toEqual({
+        ok: false,
+        reason: "validation",
+        fields: [],
+      });
+    }
+  });
+
+  it("classifies conflicts and outages without treating them as field errors", () => {
+    const archived = { error: "TEMPLATE_ARCHIVED", message: "name: internal detail" };
+    expect(parseSaveFailure(409, archived)).toEqual({ ok: false, reason: "archived" });
+    expect(parseSaveFailure(409, { message: "name: invalid" })).toEqual({
+      ok: false,
+      reason: "conflict",
+    });
+    for (const status of [0, 200, 201, 401, 403, 404, 429, 500, 503]) {
+      expect(parseSaveFailure(status, archived)).toEqual({ ok: false, reason: "unavailable" });
+    }
   });
 });
 

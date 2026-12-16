@@ -55,6 +55,19 @@ describe("Details tab: product facts", () => {
   }
   const save = () => fireEvent.click(screen.getByRole("button", { name: /save details/i }));
 
+  it.each([
+    ["Cotton.\n\n  Linen.\tMade locally.\r\n", "Cotton. Linen. Made locally."],
+    [" \n\t\n ", null],
+    ["  A light jacket.  ", "A light jacket."],
+  ])("saves the pasted description %j as one paragraph or clears it", async (input, expected) => {
+    const { onSave } = renderTab(makeTemplate({ category: "apparel" }));
+    type("Description", input);
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0]![0].description).toBe(expected);
+    expect(screen.getByLabelText("Description")).toHaveAccessibleDescription(/line breaks/i);
+  });
+
   it("offers the five facts for a cosmetics product, labelled in plain words", () => {
     renderTab(makeTemplate());
 
