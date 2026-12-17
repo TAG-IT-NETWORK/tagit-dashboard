@@ -1,0 +1,78 @@
+.preview {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  max-width: 550px;
+  margin-inline: auto;
+}
+
+.product {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  filter: drop-shadow(0 2cqw 1.8cqw #0b0f171f);
+}
+
+/* Follow the tilt and proportions of the three service rows in the artwork. */
+.actions, .detail {
+  position: absolute;
+  transform-origin: top left;
+  transform: rotate(3.2deg);
+}
+.actions {
+  top: 53.33%;
+  left: 53%;
+  width: 38.1%;
+  height: 31.35%;
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  gap: 3%;
+}
+.actions button {
+  border-radius: 1.65cqw;
+  cursor: pointer;
+  transition: background-color .18s, box-shadow .18s;
+}
+.actions button:focus-visible { outline-offset: 0; }
+@media (hover: hover) {
+  .actions button:hover {
+    background: #0b72d90e;
+    box-shadow: inset 0 0 0 1.5px #0b72d975;
+  }
+}
+.actions button:active { background: #0b72d928; }
+
+.detail {
+  top: 52%;
+  left: 52.1%;
+  width: 40%;
+  height: 36%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2cqw;
+  padding-inline: 1.4cqw;
+  background: white;
+  font-size: max(13px, 2.85cqw);
+  line-height: 1.35;
+}
+.detail strong { font-size: max(14px, 3.45cqw); letter-spacing: -.03em; }
+.detail button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5cqw;
+  min-height: max(36px, 8cqw);
+  font-weight: 600;
+  color: var(--blue);
+  background: var(--band);
+  border-radius: 1.65cqw;
+}
+.detail button:hover { background: #dfedfc; }
+.detail svg { width: 1.1em; height: 1.1em; }
+
+/* Use the space below the store name for readable text on small screens. */
+@container (max-width: 460px) {
+  .detail { top: 20.5%; left: 53.85%; height: 67.5%; gap: 3cqw; }
+}
