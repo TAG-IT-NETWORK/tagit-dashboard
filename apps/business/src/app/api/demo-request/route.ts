@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { DEMO_PLANS } from "@/lib/demo-plans";
+
 /*
- * Lead capture for the public marketing landing (RequestAccessForm).
+ * Lead capture for the public marketing landing (DemoForm).
  *
  * Sinks, tried in order — the lead is stored if AT LEAST ONE succeeds:
  *   1. LEADS_WEBHOOK_URL   — generic JSON POST (Zapier/Make/etc.). Slack incoming
@@ -82,7 +84,13 @@ async function sendToNotion(lead: Lead): Promise<boolean> {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { name?: unknown; email?: unknown; company?: unknown; website?: unknown };
+  let body: {
+    name?: unknown;
+    email?: unknown;
+    company?: unknown;
+    website?: unknown;
+    plan?: unknown;
+  };
   try {
     body = await req.json();
   } catch {
@@ -109,12 +117,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "field too long" }, { status: 400 });
   }
 
+  // Preserve the existing source for general enquiries and older clients.
+  const plan = DEMO_PLANS.find((name) => name === body.plan);
   const lead: Lead = {
     name,
     email,
     company,
     receivedAt: new Date().toISOString(),
-    source: "pro.tagit.network landing",
+    source: plan ? `pro.tagit.network landing (${plan})` : "pro.tagit.network landing",
   };
 
   const sinkConfigured = Boolean(WEBHOOK_URL || (NOTION_API_KEY && NOTION_PARENT_PAGE_ID));

@@ -7,7 +7,9 @@ const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "TAG IT Business",
-  description: "Prove your products are real. Manage your verified products in one place.",
+  icons: { icon: "/tagit_logo.png" },
+  description:
+    "Give each item a digital ID so customers can tap to find returns, warranty and repairs on your site.",
 };
 
 export default function RootLayout({
