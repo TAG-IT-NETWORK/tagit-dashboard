@@ -19,8 +19,9 @@ import "server-only";
  * authenticated project with its own threat model, its own key handling and its
  * own audit — not a fourth entry in this array.
  *
- * ENFORCED, NOT REQUESTED. scripts/test-mcp.ts enumerates the tools the live
- * server advertises and FAILS if the set is not exactly
+ * ENFORCED, NOT REQUESTED. src/lib/__tests__/mcp-tool-set.test.ts runs on every
+ * pull request and scripts/test-mcp.ts runs against a live server; both
+ * enumerate the tools the server advertises and FAIL if the set is not exactly
  * {verify_asset, get_lifecycle_history, check_flagged}. Adding a tool therefore
  * breaks a test on purpose: a future addition has to be a deliberate act with a
  * green-tests argument behind it, not a drive-by import. If you are here because
@@ -312,6 +313,14 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => Promise<ToolRe
 export function isKnownTool(name: string): boolean {
   return Object.prototype.hasOwnProperty.call(HANDLERS, name);
 }
+
+/**
+ * The names tools/call will dispatch, for the closed-set guard only
+ * (src/lib/__tests__/mcp-tool-set.test.ts). tools/list reads TOOLS and
+ * tools/call reads HANDLERS, so a handler added here without a TOOLS entry
+ * would be callable but never listed. The guard compares the two.
+ */
+export const HANDLER_NAMES: readonly string[] = Object.freeze(Object.keys(HANDLERS));
 
 /**
  * Dispatch a tool call. The caller has already established that `name` is known.
