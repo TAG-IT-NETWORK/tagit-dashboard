@@ -294,13 +294,13 @@ describe("product editing calls", () => {
     expect(last()[1].method).toBe("GET");
 
     fetchMock.mockReturnValueOnce(answer(201, { ok: true, template }));
-    expect(await createBrandProduct(session, body)).toBe("tpl_1");
+    expect(await createBrandProduct(session, body)).toEqual({ ok: true, id: "tpl_1" });
     expect(last()[0]).toBe("https://services.test/api/v1/admin/templates");
     expect(last()[1].method).toBe("POST");
     expect(JSON.parse(last()[1].body as string)).toEqual(body);
 
     fetchMock.mockReturnValueOnce(answer(200, { ok: true, template }));
-    expect(await updateBrandProduct(session, "tpl_1", body)).toBe(true);
+    expect(await updateBrandProduct(session, "tpl_1", body)).toEqual({ ok: true });
     expect(last()[0]).toBe("https://services.test/api/v1/admin/templates/tpl_1");
     expect(last()[1].method).toBe("PUT");
 
@@ -327,7 +327,10 @@ describe("product editing calls", () => {
       "tpl_a b",
     ]) {
       expect(await getBrandProduct(session, bad), bad).toBeNull();
-      expect(await updateBrandProduct(session, bad, body), bad).toBe(false);
+      expect(await updateBrandProduct(session, bad, body), bad).toEqual({
+        ok: false,
+        reason: "unavailable",
+      });
       expect(await publishBrandProduct(session, bad), bad).toBe(false);
     }
     expect(fetchMock).not.toHaveBeenCalled();
@@ -341,27 +344,49 @@ describe("product editing calls", () => {
     fetchMock.mockReturnValue(
       answer(201, { ok: true, template: { ...template, businessId: "other" } }),
     );
-    expect(await createBrandProduct(session, body)).toBeNull();
+    expect(await createBrandProduct(session, body)).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("returns only known form fields when a save is refused", async () => {
+    for (const status of [400, 422]) {
+      fetchMock.mockImplementation(() =>
+        answer(status, { error: "VALIDATION_ERROR", message: "sku: internal detail; priceUsdc6: invalid" }),
+      );
+      const refusal = { ok: false, reason: "validation", fields: ["sku", "price"] };
+      expect(await createBrandProduct(session, body)).toEqual(refusal);
+      expect(await updateBrandProduct(session, "tpl_1", body)).toEqual(refusal);
+    }
+  });
+
+  it("distinguishes an archived product from a bad field on a rejected edit", async () => {
+    fetchMock.mockReturnValueOnce(
+      answer(409, { error: "TEMPLATE_ARCHIVED", message: "name: internal detail" }),
+    );
+    expect(await updateBrandProduct(session, "tpl_1", body)).toEqual({
+      ok: false,
+      reason: "archived",
+    });
   });
 
   it("report a refusal or an outage as not done, and never throw", async () => {
     for (const status of [400, 403, 404, 409, 500]) {
       fetchMock.mockReturnValue(answer(status, { ok: true, template }));
       expect(await getBrandProduct(session, "tpl_1"), String(status)).toBeNull();
-      expect(await createBrandProduct(session, body), String(status)).toBeNull();
-      expect(await updateBrandProduct(session, "tpl_1", body), String(status)).toBe(false);
+      expect((await createBrandProduct(session, body)).ok, String(status)).toBe(false);
+      expect((await updateBrandProduct(session, "tpl_1", body)).ok, String(status)).toBe(false);
       expect(await publishBrandProduct(session, "tpl_1"), String(status)).toBe(false);
       expect(await uploadBrandPhoto(session, new Blob(["x"])), String(status)).toBeNull();
     }
     fetchMock.mockRejectedValue(new Error("network"));
-    expect(await createBrandProduct(session, body)).toBeNull();
-    expect(await updateBrandProduct(session, "tpl_1", body)).toBe(false);
+    const unavailable = { ok: false, reason: "unavailable" };
+    expect(await createBrandProduct(session, body)).toEqual(unavailable);
+    expect(await updateBrandProduct(session, "tpl_1", body)).toEqual(unavailable);
     expect(await publishBrandProduct(session, "tpl_1")).toBe(false);
     expect(await uploadBrandPhoto(session, new Blob(["x"]))).toBeNull();
     // A 200 whose body says it failed is not a success either.
     fetchMock.mockReset();
     fetchMock.mockReturnValue(answer(200, { ok: false }));
-    expect(await updateBrandProduct(session, "tpl_1", body)).toBe(false);
+    expect(await updateBrandProduct(session, "tpl_1", body)).toEqual(unavailable);
   });
 
   it("upload a photo as one file in the field tagit-services reads, under the same headers", async () => {
