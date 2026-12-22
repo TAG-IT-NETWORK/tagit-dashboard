@@ -16,7 +16,7 @@
   "devDependencies": {
     "turbo": "^2.11.7",
     "typescript": "^5.7.2",
-    "vite": "7.3.7"
+    "vite": "7.3.8"
   },
   "pnpm": {
     "overrides": {
