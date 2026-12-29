@@ -1,10 +1,13 @@
 /**
- * Base Sepolia's badge contracts, as far as reading them goes.
+ * Base Sepolia's badge contracts, for reading them and for granting and revoking.
  *
  * The functions below are copied from the deployed contracts, not from
  * `packages/contracts`: a call to anything else is refused, as the real chain
  * refuses it. The console once asked for `getBadges`, which no contract has,
  * and tests that faked the hooks could not notice.
+ *
+ * Nothing here signs or reaches a network: the wallet hands its requests to this
+ * file, and any method that is not faked fails the test.
  */
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -14,7 +17,9 @@ import {
   decodeFunctionData,
   encodeFunctionResult,
   multicall3Abi,
+  pad,
   parseAbi,
+  toHex,
   type Address,
   type Hex,
 } from "viem";
@@ -37,6 +42,12 @@ const deployed = {
     "function balanceOfBatch(address[] accounts, uint256[] ids) view returns (uint256[])",
     "function hasCapability(address account, uint256 capabilityId) view returns (bool)",
   ]),
+  changes: parseAbi([
+    "function grantIdentity(address account, uint256 badgeId) returns (uint256 tokenId)",
+    "function revokeIdentity(address account, uint256 badgeId)",
+    "function grantCapability(address account, uint256 capabilityId) returns (uint256 amount)",
+    "function revokeCapability(address account, uint256 capabilityId)",
+  ]),
 };
 
 interface Holding {
@@ -53,8 +64,24 @@ export const chain = {
   silent: false,
   /** How many contract calls arrived. */
   asked: 0,
+  /**
+   * What the wallet does with a grant or revoke: sends it, is told to cancel, or
+   * turns it down itself because it would fail. null: its window is still open.
+   */
+  choice: "send" as "send" | "cancel" | "refuse" | null,
+  /**
+   * What becomes of one that was sent. "lost": the provider cannot say.
+   * null: no answer yet.
+   */
+  verdict: "confirm" as "confirm" | "refuse" | "lost" | null,
+  /** Every grant and revoke that reached the wallet. */
+  requests: [] as { to: Address; name: string; args: readonly unknown[] }[],
   reset() {
     this.asked = 0;
+    this.choice = "send";
+    this.verdict = "confirm";
+    this.requests = [];
+    sent.clear();
     this.wallets = {};
     this.refuse = () => false;
     this.silent = false;
@@ -127,9 +154,107 @@ function answer(to: Address, data: Hex): Hex {
   return encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result });
 }
 
+interface Sent {
+  from: Address;
+  to: Address;
+  data: Hex;
+  applied?: boolean;
+}
+const sent = new Map<Hex, Sent>();
+let count = 0;
+
+/** Waits until the test has decided. */
+async function decided<T>(read: () => T | null): Promise<T> {
+  for (;;) {
+    const value = read();
+    if (value !== null) return value;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
+
+/** The wallet receives a grant or revoke. */
+async function send(tx: Sent): Promise<Hex> {
+  const { functionName, args } = decodeFunctionData({ abi: deployed.changes, data: tx.data });
+  chain.requests.push({ to: tx.to, name: functionName, args });
+  const choice = await decided(() => chain.choice);
+  if (choice === "cancel") throw Object.assign(new Error("User rejected"), { code: 4001 });
+  if (choice === "refuse") revert();
+  const hash = pad(toHex(++count), { size: 32 });
+  sent.set(hash, { ...tx });
+  return hash;
+}
+
+/** Makes a confirmed grant or revoke true for every later read. */
+function apply({ data }: Sent) {
+  const { functionName, args } = decodeFunctionData({ abi: deployed.changes, data });
+  const [wallet, id] = args;
+  const before = holding(wallet);
+  const key = Object.keys(chain.wallets).find((w) => same(w, wallet)) ?? wallet;
+  if (functionName === "grantIdentity" || functionName === "revokeIdentity") {
+    const others = (before.badges ?? []).filter((b) => b !== Number(id));
+    const badges = functionName === "grantIdentity" ? [...others, Number(id)] : others;
+    chain.wallets[key] = { ...before, badges };
+    return;
+  }
+  const cap = (Object.keys(CapabilityIds) as CapabilityKey[]).find((k) => CapabilityIds[k] === id)!;
+  const held = Number(copies(wallet, id)) + (functionName === "grantCapability" ? 1 : -1);
+  chain.wallets[key] = { ...before, capabilities: { ...before.capabilities, [cap]: held } };
+}
+
+async function receipt(hash: Hex) {
+  const verdict = await decided(() => chain.verdict);
+  if (verdict === "lost") throw new Error("the provider is down");
+  const tx = sent.get(hash);
+  // Sent by an earlier test: it must not change this one.
+  if (!tx) return null;
+  if (verdict === "confirm" && !tx.applied) {
+    apply(tx);
+    tx.applied = true;
+  }
+  return {
+    transactionHash: hash,
+    status: verdict === "confirm" ? "0x1" : "0x0",
+    from: tx.from,
+    to: tx.to,
+    blockHash: hash,
+    blockNumber: "0x1",
+    transactionIndex: "0x0",
+    logs: [],
+  };
+}
+
+function transaction(hash: Hex) {
+  const { from, to, data } = sent.get(hash)!;
+  const mined = { blockHash: hash, blockNumber: "0x1", transactionIndex: "0x0" };
+  const fees = { type: "0x2", gas: "0x5208", maxFeePerGas: "0x1", maxPriorityFeePerGas: "0x1" };
+  return { hash, from, to, input: data, nonce: "0x1", value: "0x0", ...mined, ...fees };
+}
+
+/** wagmi's mock wallet, which would pass a request on to the real Base Sepolia. */
+function walletOf(account: Address): ReturnType<typeof mock> {
+  const create = mock({ accounts: [account] });
+  const own = ["eth_chainId", "eth_requestAccounts", "wallet_switchEthereumChain"];
+  return ((config: Parameters<typeof create>[0]) => {
+    const connector = create(config);
+    return {
+      ...connector,
+      async getProvider(params?: { chainId?: number }) {
+        const provider = await connector.getProvider(params);
+        const request = async (req: { method: string; params?: unknown }) => {
+          if (req.method === "eth_accounts") return [account];
+          if (req.method === "eth_sendTransaction") return send((req.params as [Sent])[0]);
+          if (!own.includes(req.method)) throw new Error(`not faked: ${req.method}`);
+          return provider.request(req as Parameters<typeof provider.request>[0]);
+        };
+        return { ...provider, request };
+      },
+    };
+  }) as ReturnType<typeof mock>;
+}
+
 /** A console connected to that chain; `wallet` is the connected wallet, if any. */
 export async function onFakeChain(wallet?: Address) {
-  const connector = mock({ accounts: [wallet ?? "0x00000000000000000000000000000000000000ff"] });
+  const connector = walletOf(wallet ?? "0x00000000000000000000000000000000000000ff");
   const config = createConfig({
     chains: [baseSepolia],
     connectors: [connector],
@@ -141,6 +266,9 @@ export async function onFakeChain(wallet?: Address) {
           async request({ method, params }: { method: string; params?: unknown }) {
             if (chain.silent) return new Promise(() => {});
             if (method === "eth_chainId") return "0x14a34";
+            if (method === "eth_blockNumber") return "0x1";
+            if (method === "eth_getTransactionReceipt") return receipt((params as [Hex])[0]);
+            if (method === "eth_getTransactionByHash") return transaction((params as [Hex])[0]);
             if (method !== "eth_call") throw new Error(`not faked: ${method}`);
             const [{ to, data }] = params as [{ to: Address; data: Hex }];
             return answer(to, data);

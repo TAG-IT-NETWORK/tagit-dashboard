@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState, useEffect, use } from "react";
+import { useCallback, useState, useEffect, use } from "react";
 import Link from "next/link";
 import { getAddress } from "viem";
 import {
@@ -27,6 +27,7 @@ import {
   getExplorerAddressUrl,
 } from "@tagit/contracts";
 import { useChainId } from "wagmi";
+import { ChangeStatus } from "@/components/change-status";
 import { WagmiGuard } from "@/components/wagmi-guard";
 import {
   Card,
@@ -117,7 +118,8 @@ function Skeleton({ className }: { className?: string }) {
 // Grant Badge Modal
 interface GrantBadgeModalProps {
   isOpen: boolean;
-  onClose: () => void;
+  /** `finished` is false when the dialog only hides and the request goes on. */
+  onClose: (finished: boolean) => void;
   address: `0x${string}`;
   existingBadges: number[];
   onSuccess: () => void;
@@ -132,19 +134,18 @@ function GrantBadgeModal({
 }: GrantBadgeModalProps) {
   const chainId = useChainId();
   const [selectedBadge, setSelectedBadge] = useState<number | null>(null);
-  const { grantBadge, hash, isPending, isConfirming, isSuccess, error } = useGrantBadge();
+  const { grantBadge, ...change } = useGrantBadge();
+  const { hash, isPending, isConfirming, isSuccess } = change;
+  const close = () => onClose(!isPending && !isConfirming);
 
   // Available badges (not already granted)
   const availableBadges = BadgeIdList.filter((b) => !existingBadges.includes(b.id));
 
   useEffect(() => {
-    if (isSuccess) {
-      onSuccess();
-      setTimeout(() => {
-        onClose();
-        setSelectedBadge(null);
-      }, 1500);
-    }
+    if (!isSuccess) return;
+    onSuccess();
+    const timer = setTimeout(() => onClose(true), 1500);
+    return () => clearTimeout(timer);
   }, [isSuccess, onClose, onSuccess]);
 
   const handleGrant = () => {
@@ -156,7 +157,7 @@ function GrantBadgeModal({
   if (!isOpen) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={close}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -207,26 +208,13 @@ function GrantBadgeModal({
                 </div>
               )}
 
-              {error && (
-                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-                  <p className="text-sm text-destructive">Error: {error.message?.slice(0, 100)}</p>
-                </div>
-              )}
-
-              {(isPending || isConfirming) && (
-                <div className="flex items-center gap-2 text-info">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span className="text-sm">
-                    {isPending ? "Waiting for wallet..." : "Confirming transaction..."}
-                  </span>
-                </div>
-              )}
+              <ChangeStatus action="grant" what="badge" change={change} chainId={chainId} />
             </>
           )}
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isPending || isConfirming}>
+          <Button variant="outline" onClick={close} disabled={isPending || isConfirming}>
             {isSuccess ? "Close" : "Cancel"}
           </Button>
           {!isSuccess && (
@@ -246,7 +234,8 @@ function GrantBadgeModal({
 // Grant Capability Modal
 interface GrantCapabilityModalProps {
   isOpen: boolean;
-  onClose: () => void;
+  /** `finished` is false when the dialog only hides and the request goes on. */
+  onClose: (finished: boolean) => void;
   address: `0x${string}`;
   existingCapabilities: CapabilityHash[];
   onSuccess: () => void;
@@ -261,7 +250,9 @@ function GrantCapabilityModal({
 }: GrantCapabilityModalProps) {
   const chainId = useChainId();
   const [selectedCapabilityId, setSelectedCapabilityId] = useState<CapabilityId | null>(null);
-  const { grantCapability, hash, isPending, isConfirming, isSuccess, error } = useGrantCapability();
+  const { grantCapability, ...change } = useGrantCapability();
+  const { hash, isPending, isConfirming, isSuccess } = change;
+  const close = () => onClose(!isPending && !isConfirming);
 
   // Available capabilities (not already granted) - compare hashes since TAGITAccess returns bytes32
   const availableCapabilities = CapabilityIdList.filter(
@@ -269,13 +260,10 @@ function GrantCapabilityModal({
   );
 
   useEffect(() => {
-    if (isSuccess) {
-      onSuccess();
-      setTimeout(() => {
-        onClose();
-        setSelectedCapabilityId(null);
-      }, 1500);
-    }
+    if (!isSuccess) return;
+    onSuccess();
+    const timer = setTimeout(() => onClose(true), 1500);
+    return () => clearTimeout(timer);
   }, [isSuccess, onClose, onSuccess]);
 
   const handleGrant = () => {
@@ -287,7 +275,7 @@ function GrantCapabilityModal({
   if (!isOpen) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={close}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -340,26 +328,13 @@ function GrantCapabilityModal({
                 </div>
               )}
 
-              {error && (
-                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-                  <p className="text-sm text-destructive">Error: {error.message?.slice(0, 100)}</p>
-                </div>
-              )}
-
-              {(isPending || isConfirming) && (
-                <div className="flex items-center gap-2 text-info">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span className="text-sm">
-                    {isPending ? "Waiting for wallet..." : "Confirming transaction..."}
-                  </span>
-                </div>
-              )}
+              <ChangeStatus action="grant" what="capability" change={change} chainId={chainId} />
             </>
           )}
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isPending || isConfirming}>
+          <Button variant="outline" onClick={close} disabled={isPending || isConfirming}>
             {isSuccess ? "Close" : "Cancel"}
           </Button>
           {!isSuccess && (
@@ -399,6 +374,18 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
   // Modal state
   const [showGrantBadgeModal, setShowGrantBadgeModal] = useState(false);
   const [showGrantCapabilityModal, setShowGrantCapabilityModal] = useState(false);
+  // Counting up gives the next grant a clean dialog. A dialog closed while its
+  // request is under way only hides, so that the result is not lost.
+  const [badgeGrants, setBadgeGrants] = useState(0);
+  const [capabilityGrants, setCapabilityGrants] = useState(0);
+  const closeGrantBadge = useCallback((finished: boolean) => {
+    setShowGrantBadgeModal(false);
+    if (finished) setBadgeGrants((n) => n + 1);
+  }, []);
+  const closeGrantCapability = useCallback((finished: boolean) => {
+    setShowGrantCapabilityModal(false);
+    if (finished) setCapabilityGrants((n) => n + 1);
+  }, []);
 
   // Revoke state
   const [revokingBadge, setRevokingBadge] = useState<number | null>(null);
@@ -429,21 +416,11 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
       : null;
 
   // Revoke hooks
-  const {
-    revokeBadge,
-    isPending: revokeBadgePending,
-    isConfirming: revokeBadgeConfirming,
-    isSuccess: revokeBadgeSuccess,
-    error: revokeBadgeError,
-  } = useRevokeBadge();
+  const { revokeBadge, ...badgeRevoke } = useRevokeBadge();
+  const { isSuccess: revokeBadgeSuccess, error: revokeBadgeError } = badgeRevoke;
 
-  const {
-    revokeCapability,
-    isPending: revokeCapabilityPending,
-    isConfirming: revokeCapabilityConfirming,
-    isSuccess: revokeCapabilitySuccess,
-    error: revokeCapabilityError,
-  } = useRevokeCapability();
+  const { revokeCapability, ...capabilityRevoke } = useRevokeCapability();
+  const { isSuccess: revokeCapabilitySuccess, error: revokeCapabilityError } = capabilityRevoke;
 
   // Handle badge revoke success
   useEffect(() => {
@@ -455,6 +432,11 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
     }
   }, [revokeBadgeSuccess, refetchBadges]);
 
+  // A revoke that failed must not leave the buttons switched off
+  useEffect(() => {
+    if (revokeBadgeError) setRevokingBadge(null);
+  }, [revokeBadgeError]);
+
   // Handle capability revoke success
   useEffect(() => {
     if (revokeCapabilitySuccess) {
@@ -464,6 +446,11 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
       }, 2000);
     }
   }, [revokeCapabilitySuccess, refetchCapabilities]);
+
+  // A revoke that failed must not leave the buttons switched off
+  useEffect(() => {
+    if (revokeCapabilityError) setRevokingCapability(null);
+  }, [revokeCapabilityError]);
 
   const handleRevokeBadge = (badgeId: number) => {
     setRevokingBadge(badgeId);
@@ -555,13 +542,9 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
                   </p>
                 </div>
               )}
-              {revokeBadgeError && (
-                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 mb-4">
-                  <p className="text-sm text-destructive">
-                    Revoke error: {revokeBadgeError.message?.slice(0, 100)}
-                  </p>
-                </div>
-              )}
+              <div className="mb-4 empty:hidden">
+                <ChangeStatus action="revoke" what="badge" change={badgeRevoke} chainId={chainId} />
+              </div>
               {badgesLoading ? (
                 <div className="flex flex-wrap gap-2">
                   <Skeleton className="h-10 w-24" />
@@ -621,13 +604,14 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
                   </p>
                 </div>
               )}
-              {revokeCapabilityError && (
-                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 mb-4">
-                  <p className="text-sm text-destructive">
-                    Revoke error: {revokeCapabilityError.message?.slice(0, 100)}
-                  </p>
-                </div>
-              )}
+              <div className="mb-4 empty:hidden">
+                <ChangeStatus
+                  action="revoke"
+                  what="capability"
+                  change={capabilityRevoke}
+                  chainId={chainId}
+                />
+              </div>
               {capabilitiesLoading ? (
                 <div className="flex flex-wrap gap-2">
                   <Skeleton className="h-10 w-24" />
@@ -853,18 +837,20 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
 
       {/* Grant Modals */}
       <GrantBadgeModal
+        key={`badge-${badgeGrants}`}
         isOpen={showGrantBadgeModal}
-        onClose={() => setShowGrantBadgeModal(false)}
+        onClose={closeGrantBadge}
         address={normalizedAddress}
         existingBadges={badgeIds}
-        onSuccess={() => refetchBadges()}
+        onSuccess={refetchBadges}
       />
       <GrantCapabilityModal
+        key={`capability-${capabilityGrants}`}
         isOpen={showGrantCapabilityModal}
-        onClose={() => setShowGrantCapabilityModal(false)}
+        onClose={closeGrantCapability}
         address={normalizedAddress}
         existingCapabilities={capabilities as CapabilityHash[]}
-        onSuccess={() => refetchCapabilities()}
+        onSuccess={refetchCapabilities}
       />
     </div>
   );
