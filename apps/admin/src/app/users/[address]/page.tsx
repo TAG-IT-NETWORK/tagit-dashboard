@@ -16,6 +16,7 @@ import {
   CapabilityNames,
   type CapabilityHash,
   type CapabilityId,
+  useAllAssets,
   useBadges,
   useCapabilities,
   useGrantBadge,
@@ -53,7 +54,6 @@ import {
   Plus,
   Minus,
   ExternalLink,
-  Hash,
   User,
   Loader2,
   RefreshCw,
@@ -65,43 +65,9 @@ interface UserDetailPageProps {
   params: Promise<{ address: string }>;
 }
 
-// Mock data for user's assets
-const mockUserAssets = Array.from({ length: 8 }, (_, i) => ({
-  tokenId: String(1000 + i * 7),
-  state: Math.floor(Math.random() * 6),
-  createdAt: Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000,
-}));
-
-// Mock activity data
-const mockActivity = [
-  {
-    type: "asset_received" as const,
-    tokenId: "1021",
-    from: "0xManufacturer...1234",
-    timestamp: Date.now() - 1000 * 60 * 30,
-    txHash: "0x1234...abcd",
-  },
-  {
-    type: "badge_granted" as const,
-    badgeId: BadgeIds.KYC_L2,
-    granter: "0xAdmin...5678",
-    timestamp: Date.now() - 1000 * 60 * 60 * 24,
-    txHash: "0x5678...efgh",
-  },
-  {
-    type: "asset_claimed" as const,
-    tokenId: "1014",
-    timestamp: Date.now() - 1000 * 60 * 60 * 48,
-    txHash: "0x9abc...ijkl",
-  },
-  {
-    type: "capability_granted" as const,
-    capability: "MINTER",
-    granter: "0xAdmin...5678",
-    timestamp: Date.now() - 1000 * 60 * 60 * 72,
-    txHash: "0xdef0...mnop",
-  },
-];
+// The chain has no "items owned by this wallet" read, so the page reads every
+// item and keeps this wallet's. With more items than this, it shows no list.
+const MAX_ITEMS_READ = 500;
 
 function formatRelativeTime(timestamp: number): string {
   const seconds = Math.floor((Date.now() - timestamp) / 1000);
@@ -454,6 +420,13 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
     refetch: refetchCapabilities,
   } = useCapabilities(normalizedAddress);
 
+  const allItems = useAllAssets({ pageSize: MAX_ITEMS_READ });
+  // null unless every item was read: a part of the list would look like all of it.
+  const ownedItems =
+    !allItems.error && allItems.totalSupply > 0 && allItems.assets.length === allItems.totalSupply
+      ? allItems.assets.filter((a) => a.owner.toLowerCase() === normalizedAddress.toLowerCase())
+      : null;
+
   // Revoke hooks
   const {
     revokeBadge,
@@ -531,6 +504,7 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
               onClick={() => {
                 refetchBadges();
                 refetchCapabilities();
+                allItems.refetch();
               }}
               disabled={isLoading}
             >
@@ -618,7 +592,7 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
                   ))}
                 </div>
               ) : (
-                <p className="text-muted-foreground">No badges assigned</p>
+                !badgesError && <p className="text-muted-foreground">No badges assigned</p>
               )}
             </CardContent>
           </Card>
@@ -685,7 +659,9 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
                   ))}
                 </div>
               ) : (
-                <p className="text-muted-foreground">No capabilities granted</p>
+                !capabilitiesError && (
+                  <p className="text-muted-foreground">No capabilities granted</p>
+                )
               )}
             </CardContent>
           </Card>
@@ -693,159 +669,86 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
           {/* User's Assets */}
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                  <Package className="h-5 w-5" />
-                  Owned Assets
-                </CardTitle>
-                <Link href={`/assets?owner=${normalizedAddress}`}>
-                  <Button variant="ghost" size="sm">
-                    View All
-                  </Button>
-                </Link>
-              </div>
+              <CardTitle className="flex items-center gap-2">
+                <Package className="h-5 w-5" />
+                Owned Assets
+              </CardTitle>
               <CardDescription>Assets currently owned by this user</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="rounded-md border">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b bg-muted/50">
-                      <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                        Token ID
-                      </th>
-                      <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                        State
-                      </th>
-                      <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                        Created
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {mockUserAssets.slice(0, 5).map((asset) => (
-                      <tr key={asset.tokenId} className="border-b last:border-0">
-                        <td className="px-4 py-3">
-                          <Link
-                            href={`/assets/${asset.tokenId}`}
-                            className="font-mono text-sm hover:text-primary"
-                          >
-                            #{asset.tokenId}
-                          </Link>
-                        </td>
-                        <td className="px-4 py-3">
-                          <StateBadge state={asset.state} />
-                        </td>
-                        <td className="px-4 py-3 text-sm text-muted-foreground">
-                          {formatRelativeTime(asset.createdAt)}
-                        </td>
+              {allItems.isLoading ? (
+                <Skeleton className="h-10 w-full" />
+              ) : !ownedItems ? (
+                <p className="text-muted-foreground">
+                  The full list of assets could not be read, so this user&apos;s assets are not
+                  shown.
+                </p>
+              ) : ownedItems.length === 0 ? (
+                <p className="text-muted-foreground">No assets owned</p>
+              ) : (
+                <div className="max-h-96 overflow-y-auto rounded-md border">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b bg-muted/50">
+                        <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
+                          Token ID
+                        </th>
+                        <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
+                          State
+                        </th>
+                        <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
+                          Last Change
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {mockUserAssets.length > 5 && (
-                <div className="mt-2 text-center">
-                  <Link href={`/assets?owner=${normalizedAddress}`}>
-                    <Button variant="ghost" size="sm">
-                      View all {mockUserAssets.length} assets
-                    </Button>
-                  </Link>
+                    </thead>
+                    <tbody>
+                      {ownedItems.map((asset) => (
+                        <tr key={String(asset.tokenId)} className="border-b last:border-0">
+                          <td className="px-4 py-3">
+                            <Link
+                              href={`/assets/${asset.tokenId}`}
+                              className="font-mono text-sm hover:text-primary"
+                            >
+                              #{String(asset.tokenId)}
+                            </Link>
+                          </td>
+                          <td className="px-4 py-3">
+                            <StateBadge state={asset.state} />
+                          </td>
+                          <td className="px-4 py-3 text-sm text-muted-foreground">
+                            {formatRelativeTime(Number(asset.timestamp) * 1000)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {/* Activity Timeline */}
+          {/* Activity */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Clock className="h-5 w-5" />
                 Recent Activity
               </CardTitle>
-              <CardDescription>Recent events involving this user</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="relative">
-                {/* Timeline line */}
-                <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-border" />
-
-                {/* Timeline events */}
-                <div className="space-y-6">
-                  {mockActivity.map((event, i) => (
-                    <div key={i} className="relative flex gap-4 pl-10">
-                      {/* Timeline dot */}
-                      <div className="absolute left-2.5 w-3 h-3 rounded-full bg-primary border-2 border-background" />
-
-                      <div className="flex-1 bg-muted/50 rounded-lg p-4">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="font-medium">
-                            {event.type === "asset_received" && "Asset Received"}
-                            {event.type === "badge_granted" && "Badge Granted"}
-                            {event.type === "asset_claimed" && "Asset Claimed"}
-                            {event.type === "capability_granted" && "Capability Granted"}
-                          </span>
-                          <span className="text-sm text-muted-foreground">
-                            {formatRelativeTime(event.timestamp)}
-                          </span>
-                        </div>
-                        <div className="text-sm text-muted-foreground space-y-1">
-                          {event.type === "asset_received" && (
-                            <>
-                              <div>
-                                Token{" "}
-                                <Link
-                                  href={`/assets/${event.tokenId}`}
-                                  className="text-primary hover:underline"
-                                >
-                                  #{event.tokenId}
-                                </Link>{" "}
-                                from <code>{event.from}</code>
-                              </div>
-                            </>
-                          )}
-                          {event.type === "badge_granted" && (
-                            <div>
-                              <Badge variant={getBadgeVariant(event.badgeId)}>
-                                {getBadgeName(event.badgeId)}
-                              </Badge>{" "}
-                              granted by <code>{event.granter}</code>
-                            </div>
-                          )}
-                          {event.type === "asset_claimed" && (
-                            <div>
-                              Claimed token{" "}
-                              <Link
-                                href={`/assets/${event.tokenId}`}
-                                className="text-primary hover:underline"
-                              >
-                                #{event.tokenId}
-                              </Link>
-                            </div>
-                          )}
-                          {event.type === "capability_granted" && (
-                            <div>
-                              <Badge variant="outline">{event.capability}</Badge> capability granted
-                              by <code>{event.granter}</code>
-                            </div>
-                          )}
-                          <div className="flex items-center gap-2 mt-1">
-                            <Hash className="h-3 w-3" />
-                            <a
-                              href={getExplorerTxUrl(chainId, event.txHash)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="hover:text-primary"
-                            >
-                              {event.txHash}
-                            </a>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <p className="text-sm text-muted-foreground">
+                This user&apos;s activity and first-seen date are not available here yet. Their
+                transactions are on the{" "}
+                <a
+                  href={getExplorerAddressUrl(chainId, normalizedAddress)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline"
+                >
+                  block explorer
+                </a>
+                .
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -860,14 +763,18 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Assets Owned</span>
-                <span className="font-medium">{mockUserAssets.length}</span>
+                {allItems.isLoading ? (
+                  <Skeleton className="h-5 w-8" />
+                ) : (
+                  <span className="font-medium">{ownedItems?.length ?? "Unknown"}</span>
+                )}
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Identity Badges</span>
                 {badgesLoading ? (
                   <Skeleton className="h-5 w-8" />
                 ) : (
-                  <span className="font-medium">{badgeIds.length}</span>
+                  <span className="font-medium">{badgesError ? "Unknown" : badgeIds.length}</span>
                 )}
               </div>
               <div className="flex items-center justify-between">
@@ -875,12 +782,10 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
                 {capabilitiesLoading ? (
                   <Skeleton className="h-5 w-8" />
                 ) : (
-                  <span className="font-medium">{capabilities.length}</span>
+                  <span className="font-medium">
+                    {capabilitiesError ? "Unknown" : capabilities.length}
+                  </span>
                 )}
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">First Seen</span>
-                <span className="font-medium text-muted-foreground">Requires indexer</span>
               </div>
             </CardContent>
           </Card>
@@ -899,30 +804,18 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
                 </>
               ) : (
                 <>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm">Level 1</span>
-                    {badgeIds.includes(BadgeIds.KYC_L1) ? (
-                      <Badge variant="secondary">Verified</Badge>
-                    ) : (
-                      <Badge variant="outline">Not Verified</Badge>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm">Level 2</span>
-                    {badgeIds.includes(BadgeIds.KYC_L2) ? (
-                      <Badge variant="secondary">Verified</Badge>
-                    ) : (
-                      <Badge variant="outline">Not Verified</Badge>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm">Level 3</span>
-                    {badgeIds.includes(BadgeIds.KYC_L3) ? (
-                      <Badge variant="secondary">Verified</Badge>
-                    ) : (
-                      <Badge variant="outline">Not Verified</Badge>
-                    )}
-                  </div>
+                  {[BadgeIds.KYC_L1, BadgeIds.KYC_L2, BadgeIds.KYC_L3].map((level, i) => (
+                    <div key={level} className="flex items-center justify-between">
+                      <span className="text-sm">Level {i + 1}</span>
+                      {badgesError ? (
+                        <Badge variant="outline">Unknown</Badge>
+                      ) : badgeIds.includes(level) ? (
+                        <Badge variant="secondary">Verified</Badge>
+                      ) : (
+                        <Badge variant="outline">Not Verified</Badge>
+                      )}
+                    </div>
+                  ))}
                 </>
               )}
             </CardContent>
