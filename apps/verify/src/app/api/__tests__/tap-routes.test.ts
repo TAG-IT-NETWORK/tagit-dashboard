@@ -23,6 +23,7 @@ import { GET as dpp } from "@/app/api/dpp/[...segments]/route";
 import { GET as verify } from "@/app/api/verify/route";
 import { encodeAbiParameters, keccak256, parseAbiParameters } from "viem";
 
+import { APP_DEVICE_HEADER, appDeviceOf } from "@/lib/app-device";
 import { TAP_STATES } from "@/lib/consumer-copy";
 import { CONTRACT_ADDRESS, uidToTagHash } from "@/lib/contract";
 import { CHAIN_ID } from "@/lib/dpp";
@@ -200,6 +201,34 @@ describe("GET /api/verify — the app's check", () => {
       country: "FR",
     });
     expect(JSON.stringify(store.openTapLink.mock.calls)).not.toContain("203.0.113.9");
+  });
+
+  it("the app names its own phone: the store is told that one, under the app's label, and not the cookie's", async () => {
+    const id = newTapDeviceId();
+    const sent = "1".repeat(64);
+    const res = await callVerify(tapQuery(), {
+      [TAP_DEVICE_HEADER]: id,
+      [APP_DEVICE_HEADER]: sent,
+    });
+    const { device } = store.openTapLink.mock.calls[0]![0] as { device: string };
+    expect(device).toBe(appDeviceOf(new Headers({ [APP_DEVICE_HEADER]: sent })));
+    expect(device).not.toBe(sent);
+    expect(device).not.toBe(createHash("sha256").update(id).digest("hex"));
+    // It says which phone, and changes nothing about the answer.
+    expect(await res.json()).toMatchObject({ verified: true, tapLink: "fresh" });
+  });
+
+  it("a phone value that is not one is ignored: the cookie's phone is used, as for an older app", async () => {
+    const id = newTapDeviceId();
+    await callVerify(tapQuery(), { [TAP_DEVICE_HEADER]: id, [APP_DEVICE_HEADER]: "not-a-hash" });
+    expect(store.openTapLink.mock.calls[0]![0]).toMatchObject({
+      device: createHash("sha256").update(id).digest("hex"),
+    });
+  });
+
+  it("the passport route does not listen to the app's header", async () => {
+    await callDpp(tapQuery(), { [APP_DEVICE_HEADER]: "1".repeat(64) });
+    expect(store.openTapLink.mock.calls[0]![0]).toMatchObject({ device: null });
   });
 
   it("asks with no device when the request carries none", async () => {
