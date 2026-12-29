@@ -2,8 +2,10 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useChainId } from "wagmi";
 import { BadgeIds, BadgeIdNames, useGrantBadge, useRevokeBadge } from "@tagit/contracts";
+import { ChangeStatus } from "@/components/change-status";
 import { WagmiGuard } from "@/components/wagmi-guard";
 import { getAddress } from "viem";
 import {
@@ -17,7 +19,11 @@ import {
   Input,
 } from "@tagit/ui";
 import { Shield, Award, Users, Plus, Minus, X, Search, Check, AlertCircle } from "lucide-react";
-import { sumHolderCounts, useBadgeHolderCounts } from "@/lib/hooks/use-badge-holder-counts";
+import {
+  COUNTED_WALLETS,
+  sumHolderCounts,
+  useBadgeHolderCounts,
+} from "@/lib/hooks/use-badge-holder-counts";
 
 // Badge static info — holders are resolved from on-chain data
 interface BadgeInfo {
@@ -102,26 +108,36 @@ interface GrantRevokeModalProps {
   badge: BadgeInfo;
   mode: "grant" | "revoke";
   onClose: () => void;
+  /** The chain confirmed the change. */
+  onChanged: () => void;
 }
 
-function GrantRevokeModal({ badge, mode, onClose }: GrantRevokeModalProps) {
+function GrantRevokeModal({ badge, mode, onClose, onChanged }: GrantRevokeModalProps) {
+  const chainId = useChainId();
   const [address, setAddress] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
 
-  const { grantBadge } = useGrantBadge();
-  const { revokeBadge } = useRevokeBadge();
+  const { grantBadge, ...granting } = useGrantBadge();
+  const { revokeBadge, ...revoking } = useRevokeBadge();
+  const change = mode === "grant" ? granting : revoking;
+  const busy = change.isPending || change.isConfirming;
+  const success = change.isSuccess;
+
+  useEffect(() => {
+    if (!success) return;
+    onChanged();
+    const timer = setTimeout(onClose, 1500);
+    return () => clearTimeout(timer);
+  }, [success, onChanged, onClose]);
 
   const isValidAddress = /^0x[a-fA-F0-9]{40}$/.test(address);
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (!isValidAddress) {
       setError("Please enter a valid Ethereum address");
       return;
     }
 
-    setIsSubmitting(true);
     setError(null);
 
     try {
@@ -131,14 +147,8 @@ function GrantRevokeModal({ badge, mode, onClose }: GrantRevokeModalProps) {
       } else {
         revokeBadge(normalizedAddress, badge.id);
       }
-      setSuccess(true);
-      setTimeout(() => {
-        onClose();
-      }, 1500);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Transaction failed");
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -180,6 +190,7 @@ function GrantRevokeModal({ badge, mode, onClose }: GrantRevokeModalProps) {
             <Input
               placeholder="0x..."
               value={address}
+              disabled={busy || success}
               onChange={(e) => {
                 setAddress(e.target.value);
                 setError(null);
@@ -198,26 +209,24 @@ function GrantRevokeModal({ badge, mode, onClose }: GrantRevokeModalProps) {
             </div>
           )}
 
-          {success && (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-success/10 text-success">
-              <Check className="h-4 w-4" />
-              <span className="text-sm">
-                Badge {mode === "grant" ? "granted" : "revoked"} successfully!
-              </span>
-            </div>
+          <ChangeStatus action={mode} what="badge" change={change} chainId={chainId} />
+          {busy && (
+            <p className="text-xs text-muted-foreground">
+              Closing this window does not cancel the request.
+            </p>
           )}
 
           <div className="flex gap-2 pt-2">
-            <Button variant="outline" onClick={onClose} className="flex-1">
-              Cancel
+            <Button variant="outline" onClick={onClose} disabled={busy} className="flex-1">
+              {success ? "Close" : "Cancel"}
             </Button>
             <Button
               onClick={handleSubmit}
-              disabled={!isValidAddress || isSubmitting || success}
+              disabled={!isValidAddress || busy || success}
               className="flex-1"
               variant={mode === "grant" ? "default" : "destructive"}
             >
-              {isSubmitting ? (
+              {busy ? (
                 "Processing..."
               ) : success ? (
                 <>
@@ -260,7 +269,12 @@ function BadgesContent() {
   } | null>(null);
 
   // Live on-chain holder counts among the known wallets; null = could not be read
-  const { counts: holderCounts, isLoading: countsLoading } = useBadgeHolderCounts();
+  const {
+    counts: holderCounts,
+    isLoading: countsLoading,
+    refetch: recount,
+  } = useBadgeHolderCounts();
+  const closeModal = useCallback(() => setModalState(null), []);
 
   const filteredBadges = badgeInfoList.filter((badge) => {
     const matchesSearch =
@@ -365,6 +379,11 @@ function BadgesContent() {
           </CardContent>
         </Card>
       </div>
+
+      <p className="text-sm text-muted-foreground">
+        The counts cover the {COUNTED_WALLETS} wallets on the Users list. A change to any other
+        wallet does not show in them.
+      </p>
 
       {/* Filters */}
       <Card>
@@ -490,7 +509,8 @@ function BadgesContent() {
         <GrantRevokeModal
           badge={modalState.badge}
           mode={modalState.mode}
-          onClose={() => setModalState(null)}
+          onClose={closeModal}
+          onChanged={recount}
         />
       )}
     </div>
