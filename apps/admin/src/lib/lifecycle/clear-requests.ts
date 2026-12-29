@@ -92,7 +92,9 @@ export function warningFor(
   const why =
     request.report.kind === "stolen"
       ? "This item was reported stolen."
-      : "We have no record of why this item was reported.";
+      : request.report.kind === null
+        ? "We have no record of why this item was reported."
+        : "Our record does not say plainly why this item was reported.";
   return `${why} Whoever holds the phone and the item may not be the rightful owner. Confirm with your own customer, through your own channel, before you approve.`;
 }
 

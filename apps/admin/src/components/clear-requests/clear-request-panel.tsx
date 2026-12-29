@@ -44,10 +44,12 @@ export function ClearRequestPanel({
 }) {
   const { requests, error, reload } = useClearRequests(tokenId);
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
-  const [declining, setDeclining] = useState(false);
-  /** The request the tick was made for: a tick never carries over to a later one. */
+  /**
+   * The request the tick was made for, and the one a decline is being written
+   * for: neither ever carries over to a later request.
+   */
   const [askedFor, setAskedFor] = useState<string | null>(null);
-  const [why, setWhy] = useState("");
+  const [decline, setDecline] = useState<{ id: string; why: string } | null>(null);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const ids = useId();
 
@@ -67,6 +69,8 @@ export function ClearRequestPanel({
   const open = latest.status === "open";
   const warning = warningFor(latest);
   const asked = askedFor === latest.id;
+  const declining = decline?.id === latest.id;
+  const why = declining ? decline.why : "";
 
   const send = async (kind: "approve" | "decline", payload: object) => {
     if (busy !== null) return;
@@ -151,7 +155,11 @@ export function ClearRequestPanel({
               {busy === "approve" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Approve ({Math.min(approvals, 2)} of 2 so far)
             </Button>
-            <Button variant="outline" disabled={busy !== null} onClick={() => setDeclining(true)}>
+            <Button
+              variant="outline"
+              disabled={busy !== null}
+              onClick={() => setDecline({ id: latest.id, why: "" })}
+            >
               Decline
             </Button>
           </div>
@@ -162,11 +170,14 @@ export function ClearRequestPanel({
             <label htmlFor={`${ids}-why`} className="text-sm font-medium">
               Why? Only staff see this.
             </label>
+            <p className="text-xs text-muted-foreground">
+              This is kept for good. Leave out names, addresses and phone numbers.
+            </p>
             <textarea
               id={`${ids}-why`}
               value={why}
               maxLength={500}
-              onChange={(e) => setWhy(e.target.value)}
+              onChange={(e) => setDecline({ id: latest.id, why: e.target.value })}
               className="min-h-[80px] w-full resize-none rounded-md border bg-background p-3 text-sm"
             />
             {approvals > 0 ? (
@@ -183,11 +194,7 @@ export function ClearRequestPanel({
                 {busy === "decline" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 Decline the request
               </Button>
-              <Button
-                variant="outline"
-                disabled={busy !== null}
-                onClick={() => setDeclining(false)}
-              >
+              <Button variant="outline" disabled={busy !== null} onClick={() => setDecline(null)}>
                 Back
               </Button>
             </div>

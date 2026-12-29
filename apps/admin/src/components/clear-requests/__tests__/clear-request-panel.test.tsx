@@ -120,6 +120,22 @@ describe("the panel on an item's Resolve page", () => {
     expect(button(/^approve/i).disabled).toBe(true);
   });
 
+  it("a decline written for one request is not sent for the next", async () => {
+    write = { status: 409, body: { message: "This request already has an answer" } };
+    await show();
+    await click(/^decline$/i);
+    expect(page()).toMatch(/kept for good\. Leave out names, addresses and phone numbers/);
+    fireEvent.change(screen.getByLabelText(/only staff see this/i), {
+      target: { value: "Still missing" },
+    });
+    rows = [row({ id: "4" })];
+    await click(/decline the request/i);
+    expect(screen.queryByLabelText(/only staff see this/i)).toBeNull();
+    await click(/^decline$/i);
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/only staff see this/i).value).toBe("");
+    expect(button(/decline the request/i).disabled).toBe(true);
+  });
+
   it("without a warning approve sends no claim about a customer, and never an owner", async () => {
     await show(1);
     expect(screen.queryByRole("alert")).toBeNull();

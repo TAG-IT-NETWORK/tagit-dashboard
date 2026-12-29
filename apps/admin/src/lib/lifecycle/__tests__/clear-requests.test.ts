@@ -68,6 +68,9 @@ describe("the words", () => {
     expect(warningFor({ needsCustomerCheck: true, report: { kind: null, at: null } })).toMatch(
       /no record of why/,
     );
+    expect(warningFor({ needsCustomerCheck: true, report: { kind: "other", at: null } })).toMatch(
+      /does not say plainly why/,
+    );
   });
 
   it("an approve that may have gone through is never called a no", () => {
