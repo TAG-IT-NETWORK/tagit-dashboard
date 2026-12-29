@@ -39,29 +39,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@tagit/ui";
-import {
-  ArrowLeft,
-  Flag,
-  Shield,
-  ExternalLink,
-  Hash,
-  User,
-  Clock,
-  Package,
-  CheckCircle,
-  AlertTriangle,
-  XCircle,
-  FileText,
-  Link2,
-  History,
-  ChevronDown,
-  ChevronRight,
-} from "lucide-react";
-import {
-  mockFlaggedAssets,
-  mockResolutionHistory,
-  type FlaggedAsset,
-} from "@/lib/mocks/flagged-assets";
+import { ArrowLeft, Flag, Shield, ExternalLink, Clock, Package, CheckCircle } from "lucide-react";
 
 interface ResolveDetailPageProps {
   params: Promise<{ id: string }>;
@@ -90,50 +68,6 @@ function formatDate(timestamp: number): string {
     minute: "2-digit",
   });
 }
-
-// Mock ownership chain
-const mockOwnershipChain = [
-  {
-    from: "0x0000000000000000000000000000000000000000",
-    to: "0xManufacturer1234567890abcdef",
-    timestamp: Date.now() - 30 * 24 * 60 * 60 * 1000,
-    txHash: "0xmint...abc",
-  },
-  {
-    from: "0xManufacturer1234567890abcdef",
-    to: "0xDistributor5678901234567890",
-    timestamp: Date.now() - 20 * 24 * 60 * 60 * 1000,
-    txHash: "0xtransfer1...def",
-  },
-  {
-    from: "0xDistributor5678901234567890",
-    to: "0xRetailer0987654321fedcba",
-    timestamp: Date.now() - 10 * 24 * 60 * 60 * 1000,
-    txHash: "0xtransfer2...ghi",
-  },
-];
-
-// Mock verification attempts
-const mockVerificationAttempts = [
-  {
-    timestamp: Date.now() - 5 * 24 * 60 * 60 * 1000,
-    result: true,
-    verifier: "0xVerifier111...",
-    location: "New York, USA",
-  },
-  {
-    timestamp: Date.now() - 2 * 24 * 60 * 60 * 1000,
-    result: false,
-    verifier: "0xVerifier222...",
-    location: "Los Angeles, USA",
-  },
-  {
-    timestamp: Date.now() - 1 * 24 * 60 * 60 * 1000,
-    result: false,
-    verifier: "0xVerifier333...",
-    location: "Chicago, USA",
-  },
-];
 
 interface ResolutionModalProps {
   isOpen: boolean;
@@ -240,12 +174,6 @@ function AccessDenied() {
 function ResolveDetailContent({ tokenId }: { tokenId: string }) {
   const chainId = useChainId();
   const router = useRouter();
-  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
-    ownership: true,
-    verification: false,
-    related: false,
-    similar: false,
-  });
   const [showResolveModal, setShowResolveModal] = useState(false);
   const [txSuccess, setTxSuccess] = useState(false);
   // The rightful owner the operator wants to transfer to. Set when the modal is
@@ -372,13 +300,6 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
     resolve(BigInt(tokenId), effectiveOwner as `0x${string}`);
   };
 
-  // Mock data for investigation panels (requires indexer)
-  const assetResolutions: typeof mockResolutionHistory = [];
-
-  const toggleSection = (section: string) => {
-    setExpandedSections((prev) => ({ ...prev, [section]: !prev[section] }));
-  };
-
   // Loading state
   if (assetLoading) {
     return (
@@ -475,7 +396,8 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
     );
   }
 
-  // Create asset object for display (use contractAsset as source)
+  // Only what the chain says. Nothing here may be filled in with a guess: staff
+  // decide on this page who gets the item back.
   const asset = {
     tokenId,
     owner: contractAsset.owner,
@@ -483,11 +405,7 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
       tagHash && tagHash !== "0x0000000000000000000000000000000000000000000000000000000000000000"
         ? (tagHash as string)
         : null,
-    previousState: AssetState.ACTIVATED, // We don't have previous state without indexer
-    flaggedBy: contractAsset.owner, // Placeholder - requires indexer
     flaggedAt,
-    flagReason: "Flag details require event indexer", // Placeholder
-    txHash: "0x...", // Placeholder - requires indexer
   };
 
   return (
@@ -505,26 +423,15 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
         <div className="space-y-2">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold font-mono">#{tokenId}</h1>
-            <StateBadge state={AssetState.FLAGGED} />
-            <PriorityBadge priority={priority} />
+            <StateBadge state={contractAsset.state} />
+            {isFlagged && <PriorityBadge priority={priority} />}
           </div>
-          <div className="flex items-center gap-4 text-sm text-muted-foreground">
-            <div className="flex items-center gap-1">
+          {isFlagged && (
+            <div className="flex items-center gap-1 text-sm text-muted-foreground">
               <Clock className="h-4 w-4" />
               <span>Flagged {formatTimeOpen(asset.flaggedAt)} ago</span>
             </div>
-            <div className="flex items-center gap-1">
-              <User className="h-4 w-4" />
-              <span>by</span>
-              <AddressBadge address={asset.flaggedBy} showCopy={false} showEtherscan={false} />
-            </div>
-            <div className="flex items-center gap-1">
-              <Package className="h-4 w-4" />
-              <span>
-                Was {AssetStateNames[asset.previousState as keyof typeof AssetStateNames]}
-              </span>
-            </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -532,47 +439,36 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
         {/* Main Content */}
         <div className="lg:col-span-2 space-y-6">
           {/* Flag Details Card */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Flag className="h-5 w-5 text-destructive" />
-                Flag Details
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <div className="text-sm text-muted-foreground mb-1">Reason</div>
-                <p className="text-sm">{asset.flagReason}</p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <div className="text-sm text-muted-foreground mb-1">Flagger</div>
-                  <AddressBadge address={asset.flaggedBy} chainId={chainId} />
+          {isFlagged && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Flag className="h-5 w-5 text-destructive" />
+                  Flag Details
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <div className="text-sm text-muted-foreground mb-1">Flagged At</div>
+                    <div className="text-sm">{formatDate(asset.flaggedAt)}</div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-muted-foreground mb-1">Time Open</div>
+                    <div className="text-sm font-mono">{formatTimeOpen(asset.flaggedAt)}</div>
+                  </div>
                 </div>
-                <div>
-                  <div className="text-sm text-muted-foreground mb-1">Transaction</div>
-                  <a
-                    href={getExplorerTxUrl(chainId, asset.txHash)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1 text-sm text-primary hover:underline"
-                  >
-                    <Hash className="h-3 w-3" />
-                    {asset.txHash}
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-                <div>
-                  <div className="text-sm text-muted-foreground mb-1">Flagged At</div>
-                  <div className="text-sm">{formatDate(asset.flaggedAt)}</div>
-                </div>
-                <div>
-                  <div className="text-sm text-muted-foreground mb-1">Time Open</div>
-                  <div className="text-sm font-mono">{formatTimeOpen(asset.flaggedAt)}</div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+                <p className="text-sm text-muted-foreground">
+                  Who flagged this item, its past owners and its tag checks are not available here
+                  yet. If the owner reported it, their reason is under Owner actions on the{" "}
+                  <Link href={`/assets/${tokenId}`} className="text-primary hover:underline">
+                    asset page
+                  </Link>
+                  .
+                </p>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Asset Summary Card */}
           <Card>
@@ -603,181 +499,6 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
               </div>
             </CardContent>
           </Card>
-
-          {/* Investigation Panel */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5" />
-                Investigation Panel
-              </CardTitle>
-              <CardDescription>Collapsible sections for detailed investigation</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {/* Ownership Chain */}
-              <div className="border rounded-lg">
-                <button
-                  onClick={() => toggleSection("ownership")}
-                  className="w-full flex items-center justify-between p-4 hover:bg-muted/50"
-                >
-                  <div className="flex items-center gap-2">
-                    <Link2 className="h-4 w-4" />
-                    <span className="font-medium">Ownership Chain</span>
-                    <Badge variant="outline">{mockOwnershipChain.length} transfers</Badge>
-                  </div>
-                  {expandedSections.ownership ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" />
-                  )}
-                </button>
-                {expandedSections.ownership && (
-                  <div className="p-4 pt-0 space-y-2">
-                    {mockOwnershipChain.map((transfer, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center gap-2 p-2 rounded bg-muted/30 text-sm"
-                      >
-                        <code className="text-xs">{transfer.from.slice(0, 10)}...</code>
-                        <ArrowLeft className="h-3 w-3 rotate-180" />
-                        <code className="text-xs">{transfer.to.slice(0, 10)}...</code>
-                        <span className="text-muted-foreground ml-auto">
-                          {formatDate(transfer.timestamp)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Verification Attempts */}
-              <div className="border rounded-lg">
-                <button
-                  onClick={() => toggleSection("verification")}
-                  className="w-full flex items-center justify-between p-4 hover:bg-muted/50"
-                >
-                  <div className="flex items-center gap-2">
-                    <Shield className="h-4 w-4" />
-                    <span className="font-medium">Verification Attempts</span>
-                    <Badge variant="outline">
-                      {mockVerificationAttempts.filter((v) => !v.result).length} failed
-                    </Badge>
-                  </div>
-                  {expandedSections.verification ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" />
-                  )}
-                </button>
-                {expandedSections.verification && (
-                  <div className="p-4 pt-0 space-y-2">
-                    {mockVerificationAttempts.map((attempt, i) => (
-                      <div
-                        key={i}
-                        className={`flex items-center gap-2 p-2 rounded text-sm ${
-                          attempt.result ? "bg-success/10" : "bg-destructive/10"
-                        }`}
-                      >
-                        {attempt.result ? (
-                          <CheckCircle className="h-4 w-4 text-success" />
-                        ) : (
-                          <XCircle className="h-4 w-4 text-destructive" />
-                        )}
-                        <span>{attempt.result ? "Passed" : "Failed"}</span>
-                        <span className="text-muted-foreground">at {attempt.location}</span>
-                        <span className="text-muted-foreground ml-auto">
-                          {formatDate(attempt.timestamp)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Related Flags */}
-              <div className="border rounded-lg">
-                <button
-                  onClick={() => toggleSection("related")}
-                  className="w-full flex items-center justify-between p-4 hover:bg-muted/50"
-                >
-                  <div className="flex items-center gap-2">
-                    <Flag className="h-4 w-4" />
-                    <span className="font-medium">Related Flags</span>
-                    <Badge variant="outline">2 assets</Badge>
-                  </div>
-                  {expandedSections.related ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" />
-                  )}
-                </button>
-                {expandedSections.related && (
-                  <div className="p-4 pt-0">
-                    <p className="text-sm text-muted-foreground">
-                      Other assets flagged by the same address or with similar patterns.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Resolution History */}
-          {assetResolutions.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <History className="h-5 w-5" />
-                  Resolution History
-                </CardTitle>
-                <CardDescription>Previous resolutions for this asset</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="rounded-md border">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b bg-muted/50">
-                        <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                          Action
-                        </th>
-                        <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                          Resolver
-                        </th>
-                        <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                          Notes
-                        </th>
-                        <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                          Timestamp
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {assetResolutions.map((record, i) => (
-                        <tr key={i} className="border-b last:border-0">
-                          <td className="px-4 py-3">
-                            <Badge variant="outline">Resolved</Badge>
-                          </td>
-                          <td className="px-4 py-3">
-                            <AddressBadge
-                              address={record.resolver}
-                              showCopy={false}
-                              showEtherscan={false}
-                            />
-                          </td>
-                          <td className="px-4 py-3 text-sm max-w-[200px] truncate">
-                            {record.notes}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-muted-foreground">
-                            {formatDate(record.timestamp)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
-          )}
         </div>
 
         {/* Sidebar - Resolution Actions */}
@@ -984,29 +705,23 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
           </Card>
 
           {/* Quick Stats */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Asset Stats</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Previous State</span>
-                <StateBadge state={asset.previousState} />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Time Open</span>
-                <span className="font-mono text-sm">{formatTimeOpen(asset.flaggedAt)}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Priority</span>
-                <PriorityBadge priority={priority} showIcon={false} />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Past Resolutions</span>
-                <span className="font-medium">{assetResolutions.length}</span>
-              </div>
-            </CardContent>
-          </Card>
+          {isFlagged && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Asset Stats</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Time Open</span>
+                  <span className="font-mono text-sm">{formatTimeOpen(asset.flaggedAt)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Priority</span>
+                  <PriorityBadge priority={priority} showIcon={false} />
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 
