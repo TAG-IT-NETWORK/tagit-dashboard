@@ -41,7 +41,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-// Known badge holder addresses on the network
+// The wallets this page looks at. Some of them hold nothing.
 const KNOWN_ADDRESSES: readonly `0x${string}`[] = [
   "0x458B4d0c3a55006965Fd13D6af7B8509De51Cb3D", // Deployer — all badges + caps
   "0x92C438dd4E806439e422f82d20047c1D168a1154", // TAG IT Network — KYC + RESOLVER
@@ -241,7 +241,7 @@ export default function UsersPage() {
 
       setUsers(results);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch badge holders");
+      setError(err instanceof Error ? err.message : "Failed to read the wallets on this list");
     } finally {
       setLoading(false);
     }
@@ -313,12 +313,13 @@ export default function UsersPage() {
         <div>
           <h1 className="text-2xl font-bold">Users</h1>
           <p className="text-muted-foreground">
-            On-chain badge holders — live data from IdentityBadge + CapabilityBadge contracts
+            A fixed list of wallets, not every holder. The badges and capabilities are read live
+            from the chain.
           </p>
         </div>
         <div className="flex gap-2">
-          <Badge variant="outline" className="font-mono">
-            {users.length} holders
+          <Badge variant="outline" className="font-mono whitespace-nowrap">
+            {KNOWN_ADDRESSES.length} wallets on this list
           </Badge>
           <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading}>
             <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
@@ -476,7 +477,7 @@ export default function UsersPage() {
 
               <div className="flex items-center justify-between mt-4">
                 <div className="text-sm text-muted-foreground">
-                  {table.getRowModel().rows.length} of {filteredData.length} holders
+                  {table.getRowModel().rows.length} of {filteredData.length} wallets
                 </div>
                 <div className="flex items-center gap-2">
                   <Button

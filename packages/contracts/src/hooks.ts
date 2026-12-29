@@ -1005,17 +1005,34 @@ export function useCapabilities(address: `0x${string}` | undefined) {
   };
 }
 
-export function useGrantCapability() {
+/**
+ * What the chain made of a grant or revoke after the wallet sent it. The error
+ * from `useWriteContract` covers only the sending: a request that the contract
+ * then refuses comes back here, and the caller has to be told.
+ */
+function useChainAnswer(hash: `0x${string}` | undefined) {
+  // Read here, not passed in as a number: an app may allow only the networks
+  // it registers, and the demo app does.
   const chainId = useChainId();
-  const contracts = getContractsForChain(chainId);
-
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
+  const { isPending, isSuccess, error } = useWaitForTransactionReceipt({
     hash,
     chainId,
     confirmations: 1,
     pollingInterval: 4_000,
+    // The answer is final. Asking again when staff come back from another tab
+    // would turn a refusal back into "confirming" for a while.
+    query: { refetchOnWindowFocus: false },
   });
+  // isPending, unlike isLoading, stays true while the browser is offline.
+  return { isConfirming: !!hash && isPending, isSuccess, chainError: error };
+}
+
+export function useGrantCapability() {
+  const chainId = useChainId();
+  const contracts = getContractsForChain(chainId);
+
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const grantCapability = (user: `0x${string}`, capabilityId: CapabilityId) => {
     writeContract({
@@ -1028,6 +1045,7 @@ export function useGrantCapability() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { grantCapability, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -1035,13 +1053,8 @@ export function useRevokeCapability() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const revokeCapability = (user: `0x${string}`, capabilityId: CapabilityId) => {
     writeContract({
@@ -1054,6 +1067,7 @@ export function useRevokeCapability() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { revokeCapability, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -1151,13 +1165,8 @@ export function useGrantBadge() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const grantBadge = (to: `0x${string}`, badgeId: number) => {
     writeContract({
@@ -1170,6 +1179,7 @@ export function useGrantBadge() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { grantBadge, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -1177,13 +1187,8 @@ export function useRevokeBadge() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const revokeBadge = (from: `0x${string}`, badgeId: number) => {
     writeContract({
@@ -1196,6 +1201,7 @@ export function useRevokeBadge() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { revokeBadge, hash, isPending, isConfirming, isSuccess, error };
 }
 

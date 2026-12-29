@@ -35,6 +35,9 @@ const CAPABILITY_KEY_LIST = [
   "RECYCLER",
 ] as const;
 
+/** How many wallets the counts below look at. */
+export const COUNTED_WALLETS = KNOWN_HOLDERS.length;
+
 /** How many wallets hold it, or null when the chain did not say for all of them. */
 export type HolderCount = number | null;
 
@@ -50,6 +53,7 @@ export function sumHolderCounts(counts: HolderCount[]): HolderCount {
 export function useBadgeHolderCounts(): {
   counts: Record<BadgeId, HolderCount>;
   isLoading: boolean;
+  refetch: () => void;
 } {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
@@ -65,7 +69,7 @@ export function useBadgeHolderCounts(): {
     })),
   );
 
-  const { data, error, isPending } = useReadContracts({ contracts: calls });
+  const { data, error, isPending, refetch } = useReadContracts({ contracts: calls });
 
   const counts = {} as Record<BadgeId, HolderCount>;
   BADGE_ID_LIST.forEach((badgeId, i) => {
@@ -76,7 +80,7 @@ export function useBadgeHolderCounts(): {
     counts[badgeId] = complete ? answers.filter((a) => a.result === true).length : null;
   });
 
-  return { counts, isLoading: isPending };
+  return { counts, isLoading: isPending, refetch };
 }
 
 /**
@@ -86,6 +90,7 @@ export function useBadgeHolderCounts(): {
 export function useCapabilityHolderCounts(): {
   counts: Record<string, HolderCount>;
   isLoading: boolean;
+  refetch: () => void;
 } {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
@@ -104,7 +109,7 @@ export function useCapabilityHolderCounts(): {
     };
   });
 
-  const { data, error, isPending } = useReadContracts({ contracts: calls });
+  const { data, error, isPending, refetch } = useReadContracts({ contracts: calls });
 
   const counts: Record<string, HolderCount> = {};
   CAPABILITY_KEY_LIST.forEach((key, i) => {
@@ -113,5 +118,5 @@ export function useCapabilityHolderCounts(): {
       answer?.status === "success" ? answer.result.filter((bal) => bal > 0n).length : null;
   });
 
-  return { counts, isLoading: isPending };
+  return { counts, isLoading: isPending, refetch };
 }
