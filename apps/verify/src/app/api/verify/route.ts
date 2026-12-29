@@ -49,11 +49,17 @@
  * Product fields come only from the item's own record: `picc` and `cmac` are
  * the only query parameters this route reads.
  *
+ * One request header is read as well: `x-tagit-app-device`, the SHA-256 of the
+ * id the app keeps on its phone (see @/lib/app-device). It says which phone
+ * opened the link, as the web page's cookie does, and nothing else: it changes
+ * no verdict. A build of the app that does not send it works as before.
+ *
  * Every response carries a `Server-Timing` header with the tap's step
  * durations, and every tap writes one log line with the same numbers (see
  * @/lib/tap-timing) — this is the route the TAG IT app calls, so its taps are
  * measured the same way the web page's are.
  */
+import { appDeviceOf } from "@/lib/app-device";
 import { TAP_STATES } from "@/lib/consumer-copy";
 import { resolveTap, isAuthenticState } from "@/lib/resolve";
 import { addressCommitment } from "@/lib/verdict";
@@ -101,8 +107,9 @@ export async function GET(req: Request) {
       productLookup = timer.time("product", () => loadProduct(tokenId.toString()));
     },
     timer,
-    // Lets the same device ask about its own link again for a few minutes.
-    device: tapDeviceOf(req.headers),
+    // Lets the same device ask about its own link again for a few minutes. The
+    // app names its phone itself; anything else is known by the cookie.
+    device: appDeviceOf(req.headers) ?? tapDeviceOf(req.headers),
     // The country only, for the brand's tap numbers (TAP-T18).
     country: tapCountryOf(req.headers),
     context: tapContextOf(req.headers),
