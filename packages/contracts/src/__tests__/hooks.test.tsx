@@ -27,7 +27,14 @@ import {
   useBatchBind,
   useBatchActivate,
   useBatchFlag,
+  useGrantBadge,
+  useRevokeBadge,
+  useGrantCapability,
+  useRevokeCapability,
 } from "../hooks";
+import { getContractsForChain } from "../addresses";
+import { BadgeIds } from "../abis/IdentityBadge";
+import { CapabilityIds } from "../abis/CapabilityBadge";
 import { Capabilities } from "../abis/TAGITAccess";
 import { computeBatchBindDigest } from "../batch-utils";
 
@@ -265,5 +272,106 @@ describe("useBatchFlag", () => {
         args: [[4n, 5n]],
       }),
     );
+  });
+});
+
+const { IdentityBadge, CapabilityBadge } = getContractsForChain(84532);
+
+describe.each([
+  {
+    name: "useGrantBadge",
+    use: () => {
+      const { grantBadge, ...rest } = useGrantBadge();
+      return { ...rest, send: () => grantBadge(RECIPIENT, BadgeIds.RETAILER) };
+    },
+    call: {
+      address: IdentityBadge,
+      functionName: "grantIdentity",
+      args: [RECIPIENT, BigInt(BadgeIds.RETAILER)],
+    },
+  },
+  {
+    name: "useRevokeBadge",
+    use: () => {
+      const { revokeBadge, ...rest } = useRevokeBadge();
+      return { ...rest, send: () => revokeBadge(RECIPIENT, BadgeIds.RETAILER) };
+    },
+    call: {
+      address: IdentityBadge,
+      functionName: "revokeIdentity",
+      args: [RECIPIENT, BigInt(BadgeIds.RETAILER)],
+    },
+  },
+  {
+    name: "useGrantCapability",
+    use: () => {
+      const { grantCapability, ...rest } = useGrantCapability();
+      return { ...rest, send: () => grantCapability(RECIPIENT, CapabilityIds.FLAGGER) };
+    },
+    call: {
+      address: CapabilityBadge,
+      functionName: "grantCapability",
+      args: [RECIPIENT, CapabilityIds.FLAGGER],
+    },
+  },
+  {
+    name: "useRevokeCapability",
+    use: () => {
+      const { revokeCapability, ...rest } = useRevokeCapability();
+      return { ...rest, send: () => revokeCapability(RECIPIENT, CapabilityIds.FLAGGER) };
+    },
+    call: {
+      address: CapabilityBadge,
+      functionName: "revokeCapability",
+      args: [RECIPIENT, CapabilityIds.FLAGGER],
+    },
+  },
+])("$name", ({ use, call }) => {
+  const wallet = { writeContract: mockWriteContractFn, data: undefined, isPending: false };
+  const sent = { ...wallet, data: "0xabc", error: null };
+
+  it("sends exactly this request, once", () => {
+    const { result } = renderHook(use);
+    result.current.send();
+    expect(mockWriteContractFn).toHaveBeenCalledOnce();
+    expect(mockWriteContractFn.mock.calls[0][0]).toEqual({
+      ...call,
+      abi: expect.anything(),
+      chainId: 84532,
+    });
+  });
+
+  it("is not confirming before anything was sent", () => {
+    // A query that has not started also counts as pending.
+    useWaitForTransactionReceipt.mockReturnValue({ isPending: true, isSuccess: false });
+    expect(renderHook(use).result.current.isConfirming).toBe(false);
+  });
+
+  it("reports the wallet's error", () => {
+    const error = new Error("cancelled");
+    useWriteContract.mockReturnValue({ ...wallet, error });
+    expect(renderHook(use).result.current.error).toBe(error);
+  });
+
+  it("reports a refusal by the chain, which is not a success", () => {
+    const error = new Error("refused");
+    useWriteContract.mockReturnValue(sent);
+    useWaitForTransactionReceipt.mockReturnValue({ isPending: false, isSuccess: false, error });
+    expect(renderHook(use).result.current).toMatchObject({
+      error,
+      isSuccess: false,
+      isConfirming: false,
+    });
+  });
+
+  it("is still confirming while the browser is offline", () => {
+    useWriteContract.mockReturnValue(sent);
+    useWaitForTransactionReceipt.mockReturnValue({
+      isPending: true,
+      isLoading: false,
+      isSuccess: false,
+      error: null,
+    });
+    expect(renderHook(use).result.current.isConfirming).toBe(true);
   });
 });
