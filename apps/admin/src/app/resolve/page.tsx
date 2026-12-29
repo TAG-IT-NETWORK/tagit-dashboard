@@ -50,6 +50,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useFlaggedAssets, type Asset, shortenAddress } from "@tagit/contracts";
+import { ClearRequestList } from "@/components/clear-requests/clear-request-list";
 import { WagmiGuard } from "@/components/wagmi-guard";
 
 // Row type for flagged assets table
@@ -330,6 +331,9 @@ function FlagQueueContent() {
           </CardContent>
         </Card>
       )}
+
+      {/* Owners who have the item and ask to clear the report */}
+      <ClearRequestList />
 
       {/* Stats Row */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
