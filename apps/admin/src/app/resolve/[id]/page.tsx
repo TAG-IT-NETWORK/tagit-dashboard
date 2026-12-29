@@ -16,6 +16,7 @@ import {
   getExplorerTxUrl,
 } from "@tagit/contracts";
 import { useChainId, useAccount } from "wagmi";
+import { ClearRequestPanel } from "@/components/clear-requests/clear-request-panel";
 import { WagmiGuard } from "@/components/wagmi-guard";
 import { RequireCapability, Capabilities } from "@/components/require-capability";
 import {
@@ -438,6 +439,16 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Main Content */}
         <div className="lg:col-span-2 space-y-6">
+          {/* The owner's request to clear the report, and the brand's answer */}
+          <ClearRequestPanel
+            tokenId={tokenId}
+            approvals={approvals}
+            onChanged={() => {
+              refetchAsset();
+              refetchStatus();
+            }}
+          />
+
           {/* Flag Details Card */}
           {isFlagged && (
             <Card>

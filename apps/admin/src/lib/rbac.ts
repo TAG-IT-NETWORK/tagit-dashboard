@@ -138,6 +138,8 @@ export const PATH_ROLES: ReadonlyArray<
   ["/api/catalog-proxy/binding/void-remint", "admin"],
   ["/api/catalog-proxy/lifecycle/recycle", "admin"],
   ["/api/catalog-proxy/lifecycle/resolve", "admin"],
+  // admin: owners' requests to clear a report, read and answered on /resolve
+  ["/api/catalog-proxy/clear-requests", "admin"],
   ["/api/catalog-proxy/sale/settle", "admin"],
   ["/api/catalog-proxy/ratings/*", "admin", ["PUT"]],
 ];
