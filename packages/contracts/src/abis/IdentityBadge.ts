@@ -38,31 +38,14 @@ export const BadgeCategories = {
 } as const;
 
 export const IdentityBadgeABI = [
-  // ERC-1155 base functions
+  // The contract cannot list a wallet's badges: ask about one badge at a time.
   {
     inputs: [
-      { type: "address", name: "owner" },
+      { type: "address", name: "account" },
       { type: "uint256", name: "badgeId" },
     ],
-    name: "balanceOf",
-    outputs: [{ type: "uint256", name: "" }],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [
-      { type: "address[]", name: "owners" },
-      { type: "uint256[]", name: "badgeIds" },
-    ],
-    name: "balanceOfBatch",
-    outputs: [{ type: "uint256[]", name: "" }],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [{ type: "uint256", name: "badgeId" }],
-    name: "uri",
-    outputs: [{ type: "string", name: "" }],
+    name: "hasIdentity",
+    outputs: [{ type: "bool", name: "" }],
     stateMutability: "view",
     type: "function",
   },
@@ -71,21 +54,6 @@ export const IdentityBadgeABI = [
     inputs: [{ type: "uint256", name: "tokenId" }],
     name: "locked",
     outputs: [{ type: "bool", name: "" }],
-    stateMutability: "view",
-    type: "function",
-  },
-  // Identity Badge specific
-  {
-    inputs: [{ type: "uint256", name: "badgeId" }],
-    name: "getBadgeType",
-    outputs: [{ type: "string", name: "" }],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [{ type: "address", name: "owner" }],
-    name: "getBadges",
-    outputs: [{ type: "uint256[]", name: "" }],
     stateMutability: "view",
     type: "function",
   },

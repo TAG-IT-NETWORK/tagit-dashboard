@@ -65,8 +65,14 @@ const CAPABILITY_KEYS = Object.keys(CapabilityIds) as CapabilityKey[];
 // User data interface
 interface User {
   address: `0x${string}`;
-  identityBadges: number[];
-  capabilityBadges: CapabilityKey[];
+  // null = the chain did not answer, which is not the same as holding none
+  identityBadges: number[] | null;
+  capabilityBadges: CapabilityKey[] | null;
+}
+
+/** Does the wallet hold one of `wanted`? One that could not be read stays in view. */
+function matches<T>(held: T[] | null, wanted: T[]): boolean {
+  return wanted.length === 0 || held === null || wanted.some((w) => held.includes(w));
 }
 
 function getBadgeName(badgeId: number): string {
@@ -125,7 +131,11 @@ const columns: ColumnDef<User>[] = [
     header: "Identity Badges",
     cell: ({ row }) => (
       <div className="flex flex-wrap gap-1">
-        {row.original.identityBadges.length > 0 ? (
+        {row.original.identityBadges === null ? (
+          <Badge variant="outline" className="text-xs">
+            Unknown
+          </Badge>
+        ) : row.original.identityBadges.length > 0 ? (
           row.original.identityBadges.map((badgeId) => (
             <Badge key={badgeId} variant={getBadgeVariant(badgeId)} className="text-xs">
               {getBadgeName(badgeId)}
@@ -136,17 +146,19 @@ const columns: ColumnDef<User>[] = [
         )}
       </div>
     ),
-    filterFn: (row, _id, filterValue: number[]) => {
-      if (!filterValue || filterValue.length === 0) return true;
-      return filterValue.some((badge) => row.original.identityBadges.includes(badge));
-    },
+    filterFn: (row, _id, filterValue: number[]) =>
+      matches(row.original.identityBadges, filterValue ?? []),
   },
   {
     accessorKey: "capabilityBadges",
     header: "Capabilities",
     cell: ({ row }) => (
       <div className="flex flex-wrap gap-1">
-        {row.original.capabilityBadges.length > 0 ? (
+        {row.original.capabilityBadges === null ? (
+          <Badge variant="outline" className="text-xs">
+            Unknown
+          </Badge>
+        ) : row.original.capabilityBadges.length > 0 ? (
           row.original.capabilityBadges.map((key) => (
             <Badge key={key} variant="outline" className="text-xs">
               {CapabilityIdNames[key]}
@@ -157,10 +169,8 @@ const columns: ColumnDef<User>[] = [
         )}
       </div>
     ),
-    filterFn: (row, _id, filterValue: CapabilityKey[]) => {
-      if (!filterValue || filterValue.length === 0) return true;
-      return filterValue.some((key) => row.original.capabilityBadges.includes(key));
-    },
+    filterFn: (row, _id, filterValue: CapabilityKey[]) =>
+      matches(row.original.capabilityBadges, filterValue ?? []),
   },
 ];
 
@@ -192,36 +202,38 @@ export default function UsersPage() {
     try {
       const results = await Promise.all(
         KNOWN_ADDRESSES.map(async (address) => {
-          // Fetch identity badges held by this address
-          const identityBadgesRaw = await client
-            .readContract({
-              address: contracts.IdentityBadge,
-              abi: IdentityBadgeABI,
-              functionName: "getBadges",
-              args: [address],
-            })
-            .catch(() => [] as readonly bigint[]);
-
-          const identityBadges = (identityBadgesRaw as readonly bigint[])
-            .map(Number)
-            .filter((id) => IDENTITY_BADGE_IDS.includes(id as (typeof IDENTITY_BADGE_IDS)[number]));
-
-          // Fetch capability badge balances using balanceOfBatch
-          const capAccounts = CAPABILITY_KEYS.map(() => address);
-          const capIds = CAPABILITY_KEYS.map((key) => CapabilityIds[key]);
-
-          const capBalances = await client
-            .readContract({
-              address: contracts.CapabilityBadge,
-              abi: CapabilityBadgeABI,
-              functionName: "balanceOfBatch",
-              args: [capAccounts, capIds],
-            })
-            .catch(() => CAPABILITY_KEYS.map(() => 0n));
-
-          const capabilityBadges = CAPABILITY_KEYS.filter(
-            (_, i) => (capBalances as readonly bigint[])[i] > 0n,
-          );
+          const [identityBadges, capabilityBadges] = await Promise.all([
+            // The contract cannot list a wallet's badges, so ask about each one.
+            // One missing answer makes the whole list unknown.
+            client
+              .multicall({
+                allowFailure: false,
+                contracts: IDENTITY_BADGE_IDS.map((id) => ({
+                  address: contracts.IdentityBadge,
+                  abi: IdentityBadgeABI,
+                  functionName: "hasIdentity" as const,
+                  args: [address, BigInt(id)] as const,
+                })),
+              })
+              .then(
+                (held): number[] => IDENTITY_BADGE_IDS.filter((_, i) => held[i] === true),
+                () => null,
+              ),
+            client
+              .readContract({
+                address: contracts.CapabilityBadge,
+                abi: CapabilityBadgeABI,
+                functionName: "balanceOfBatch",
+                args: [
+                  CAPABILITY_KEYS.map(() => address),
+                  CAPABILITY_KEYS.map((key) => CapabilityIds[key]),
+                ],
+              })
+              .then(
+                (balances) => CAPABILITY_KEYS.filter((_, i) => balances[i] > 0n),
+                () => null,
+              ),
+          ]);
 
           return { address, identityBadges, capabilityBadges };
         }),
@@ -244,18 +256,10 @@ export default function UsersPage() {
   // that into an infinite render loop — see packages/contracts/src/hooks.ts).
   const filteredData = useMemo(
     () =>
-      users.filter((user) => {
-        if (
-          badgeFilter.length > 0 &&
-          !badgeFilter.some((badge) => user.identityBadges.includes(badge))
-        ) {
-          return false;
-        }
-        if (capFilter.length > 0 && !capFilter.some((key) => user.capabilityBadges.includes(key))) {
-          return false;
-        }
-        return true;
-      }),
+      users.filter(
+        (user) =>
+          matches(user.identityBadges, badgeFilter) && matches(user.capabilityBadges, capFilter),
+      ),
     [users, badgeFilter, capFilter],
   );
 
@@ -288,8 +292,8 @@ export default function UsersPage() {
     const headers = ["Address", "Identity Badges", "Capabilities"];
     const data = rows.map((row) => [
       row.original.address,
-      row.original.identityBadges.map((b) => getBadgeName(b)).join("; "),
-      row.original.capabilityBadges.map((k) => CapabilityIdNames[k]).join("; "),
+      row.original.identityBadges?.map((b) => getBadgeName(b)).join("; ") ?? "Unknown",
+      row.original.capabilityBadges?.map((k) => CapabilityIdNames[k]).join("; ") ?? "Unknown",
     ]);
 
     const csv = [headers, ...data].map((row) => row.join(",")).join("\n");

@@ -415,6 +415,7 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
 
   const {
     capabilities,
+    copies,
     isLoading: capabilitiesLoading,
     error: capabilitiesError,
     refetch: refetchCapabilities,
@@ -642,6 +643,9 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
                       <Badge variant="outline">
                         {getCapabilityName(capHash as CapabilityHash)}
                       </Badge>
+                      {copies[capHash] > 1 && (
+                        <span className="text-sm font-medium">x{copies[capHash]}</span>
+                      )}
                       <Button
                         variant="ghost"
                         size="sm"
@@ -662,6 +666,12 @@ function UserDetailContent({ address: rawAddress }: { address: string }) {
                 !capabilitiesError && (
                   <p className="text-muted-foreground">No capabilities granted</p>
                 )
+              )}
+              {capabilities.some((c) => copies[c] > 1) && (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  The number shows how many times a capability was granted. Each revoke removes one,
+                  so this user keeps it until all are revoked.
+                </p>
               )}
             </CardContent>
           </Card>

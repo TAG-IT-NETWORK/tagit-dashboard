@@ -35,43 +35,48 @@ const CAPABILITY_KEY_LIST = [
   "RECYCLER",
 ] as const;
 
+/** How many wallets hold it, or null when the chain did not say for all of them. */
+export type HolderCount = number | null;
+
+/** The sum, or null when any part of it is unknown. */
+export function sumHolderCounts(counts: HolderCount[]): HolderCount {
+  return counts.reduce<HolderCount>((sum, n) => (sum === null || n === null ? null : sum + n), 0);
+}
+
 /**
- * Returns a map of badgeId -> holder count (number of known addresses holding >= 1).
- * Uses balanceOfBatch to batch all known addresses into one call per badge.
+ * Returns a map of badgeId -> holder count (number of known addresses holding it).
+ * The badge contract answers about one wallet and one badge at a time.
  */
 export function useBadgeHolderCounts(): {
-  counts: Record<BadgeId, number>;
+  counts: Record<BadgeId, HolderCount>;
   isLoading: boolean;
 } {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  // One balanceOfBatch call per badge ID — all 4 known addresses in each call.
-  const calls = BADGE_ID_LIST.map((badgeId) => ({
-    address: contracts.IdentityBadge,
-    abi: IdentityBadgeABI,
-    functionName: "balanceOfBatch" as const,
-    args: [
-      KNOWN_HOLDERS as unknown as `0x${string}`[],
-      KNOWN_HOLDERS.map(() => BigInt(badgeId)),
-    ] as [`0x${string}`[], bigint[]],
-    chainId,
-  }));
+  // The answers for one badge sit together: all known addresses, then the next badge.
+  const calls = BADGE_ID_LIST.flatMap((badgeId) =>
+    KNOWN_HOLDERS.map((wallet) => ({
+      address: contracts.IdentityBadge,
+      abi: IdentityBadgeABI,
+      functionName: "hasIdentity" as const,
+      args: [wallet, BigInt(badgeId)] as const,
+      chainId,
+    })),
+  );
 
-  const { data, isLoading } = useReadContracts({ contracts: calls });
+  const { data, error, isPending } = useReadContracts({ contracts: calls });
 
-  const counts = {} as Record<BadgeId, number>;
-  for (let i = 0; i < BADGE_ID_LIST.length; i++) {
-    const badgeId = BADGE_ID_LIST[i];
-    const result = data?.[i];
-    if (result?.status === "success" && Array.isArray(result.result)) {
-      counts[badgeId] = (result.result as bigint[]).filter((bal) => bal > 0n).length;
-    } else {
-      counts[badgeId] = 0;
-    }
-  }
+  const counts = {} as Record<BadgeId, HolderCount>;
+  BADGE_ID_LIST.forEach((badgeId, i) => {
+    const start = i * KNOWN_HOLDERS.length;
+    const answers = error ? [] : (data ?? []).slice(start, start + KNOWN_HOLDERS.length);
+    const complete =
+      answers.length === KNOWN_HOLDERS.length && answers.every((a) => a.status === "success");
+    counts[badgeId] = complete ? answers.filter((a) => a.result === true).length : null;
+  });
 
-  return { counts, isLoading };
+  return { counts, isLoading: isPending };
 }
 
 /**
@@ -79,7 +84,7 @@ export function useBadgeHolderCounts(): {
  * Uses balanceOfBatch to batch all known addresses into one call per capability.
  */
 export function useCapabilityHolderCounts(): {
-  counts: Record<string, number>;
+  counts: Record<string, HolderCount>;
   isLoading: boolean;
 } {
   const chainId = useChainId();
@@ -99,18 +104,14 @@ export function useCapabilityHolderCounts(): {
     };
   });
 
-  const { data, isLoading } = useReadContracts({ contracts: calls });
+  const { data, error, isPending } = useReadContracts({ contracts: calls });
 
-  const counts: Record<string, number> = {};
-  for (let i = 0; i < CAPABILITY_KEY_LIST.length; i++) {
-    const key = CAPABILITY_KEY_LIST[i];
-    const result = data?.[i];
-    if (result?.status === "success" && Array.isArray(result.result)) {
-      counts[key] = (result.result as bigint[]).filter((bal) => bal > 0n).length;
-    } else {
-      counts[key] = 0;
-    }
-  }
+  const counts: Record<string, HolderCount> = {};
+  CAPABILITY_KEY_LIST.forEach((key, i) => {
+    const answer = error ? undefined : data?.[i];
+    counts[key] =
+      answer?.status === "success" ? answer.result.filter((bal) => bal > 0n).length : null;
+  });
 
-  return { counts, isLoading };
+  return { counts, isLoading: isPending };
 }

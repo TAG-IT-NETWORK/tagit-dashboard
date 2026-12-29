@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, ConnectButton } from "@tagit/ui";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  ConnectButton,
+} from "@tagit/ui";
 import { BadgeCategories, BadgeIdNames, type BadgeId, useBadges } from "@tagit/contracts";
 import { useAccount } from "@tagit/contracts";
 import { WagmiGuard } from "@/components/wagmi-guard";
@@ -22,7 +29,7 @@ export default function BadgesPage() {
 
 function BadgesContent() {
   const { address } = useAccount();
-  const { badges, isLoading } = useBadges(address);
+  const { badges, isLoading, error } = useBadges(address);
   const heldBadgeIds = new Set(badges.map((b) => b.id));
 
   return (
@@ -38,10 +45,16 @@ function BadgesContent() {
               <Link href="/" className="px-3 py-2 rounded-md hover:bg-muted transition-colors">
                 Dashboard
               </Link>
-              <Link href="/assets" className="px-3 py-2 rounded-md hover:bg-muted transition-colors">
+              <Link
+                href="/assets"
+                className="px-3 py-2 rounded-md hover:bg-muted transition-colors"
+              >
                 Assets
               </Link>
-              <Link href="/badges" className="px-3 py-2 rounded-md bg-primary/10 text-primary font-medium">
+              <Link
+                href="/badges"
+                className="px-3 py-2 rounded-md bg-primary/10 text-primary font-medium"
+              >
                 Badges
               </Link>
             </nav>
@@ -62,7 +75,9 @@ function BadgesContent() {
           {!address && (
             <Card>
               <CardContent className="pt-6 text-center">
-                <p className="text-muted-foreground mb-4">Please connect your wallet to view badge status.</p>
+                <p className="text-muted-foreground mb-4">
+                  Please connect your wallet to view badge status.
+                </p>
               </CardContent>
             </Card>
           )}
@@ -105,7 +120,7 @@ function BadgesContent() {
                                       : "bg-muted text-muted-foreground"
                                   }`}
                                 >
-                                  {held ? "Held" : "Not held"}
+                                  {error ? "Unknown" : held ? "Held" : "Not held"}
                                 </span>
                               </li>
                             );

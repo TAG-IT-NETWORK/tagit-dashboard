@@ -24,7 +24,7 @@ import {
   Input,
 } from "@tagit/ui";
 import { Shield, Key, Users, Plus, Minus, X, Search, Check, AlertCircle, Copy } from "lucide-react";
-import { useCapabilityHolderCounts } from "@/lib/hooks/use-badge-holder-counts";
+import { sumHolderCounts, useCapabilityHolderCounts } from "@/lib/hooks/use-badge-holder-counts";
 
 type CapabilityKey = keyof typeof CapabilityIds;
 
@@ -297,7 +297,7 @@ function CapabilitiesContent() {
   } | null>(null);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
 
-  // Live on-chain holder counts — one balanceOfBatch call per capability type
+  // Live on-chain holder counts among the known wallets; null = could not be read
   const { counts: holderCounts, isLoading: countsLoading } = useCapabilityHolderCounts();
 
   const handleCopyHash = async (hash: string) => {
@@ -332,7 +332,7 @@ function CapabilitiesContent() {
     },
   ];
 
-  const totalHolders = capabilityInfoList.reduce((sum, c) => sum + (holderCounts[c.key] ?? 0), 0);
+  const totalHolders = sumHolderCounts(capabilityInfoList.map((c) => holderCounts[c.key]));
 
   return (
     <div className="space-y-6">
@@ -371,7 +371,7 @@ function CapabilitiesContent() {
                   {countsLoading ? (
                     <span className="animate-pulse text-muted-foreground">—</span>
                   ) : (
-                    totalHolders
+                    (totalHolders ?? "Unknown")
                   )}
                 </p>
               </div>
@@ -515,7 +515,7 @@ function CapabilitiesContent() {
                         {countsLoading ? (
                           <span className="animate-pulse text-muted-foreground font-medium">—</span>
                         ) : (
-                          <span className="font-medium">{holderCounts[cap.key] ?? 0}</span>
+                          <span className="font-medium">{holderCounts[cap.key] ?? "Unknown"}</span>
                         )}
                       </div>
                     </td>
