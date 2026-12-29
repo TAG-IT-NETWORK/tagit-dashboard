@@ -52,13 +52,6 @@ export const TAGITAccessABI = [
     stateMutability: "view",
     type: "function",
   },
-  {
-    inputs: [{ type: "address", name: "user" }],
-    name: "getCapabilities",
-    outputs: [{ type: "bytes32[]", name: "" }],
-    stateMutability: "view",
-    type: "function",
-  },
   // Write functions (matching deployed contract)
   {
     inputs: [

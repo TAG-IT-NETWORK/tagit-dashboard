@@ -43,7 +43,13 @@ import {
   CapabilityNames,
   type CapabilityHash,
 } from "./abis/TAGITAccess";
-import { IdentityBadgeABI, BadgeIds, BadgeIdNames, type BadgeId } from "./abis/IdentityBadge";
+import {
+  IdentityBadgeABI,
+  BadgeIds,
+  BadgeIdList,
+  BadgeIdNames,
+  type BadgeId,
+} from "./abis/IdentityBadge";
 import {
   CapabilityBadgeABI,
   CapabilityIds,
@@ -928,27 +934,72 @@ export function useCapabilityGate(address: `0x${string}` | undefined, capability
 }
 
 /**
- * Gets all capabilities for an address
+ * Gets all capabilities for an address, out of the ones in CapabilityIdList.
+ *
+ * The contract cannot list them, so each one is asked about. One missing answer
+ * fails the whole read: a shorter list would pass for the full one.
  * @param address - The address to check
+ * @returns `copies` says how often each capability was granted. A revoke takes
+ *   back one, so a wallet with two keeps the capability after it.
  */
 export function useCapabilities(address: `0x${string}` | undefined) {
   const chainId = useChainId();
-  const contracts = getContractsForChain(chainId);
+  const { TAGITAccess, CapabilityBadge } = getContractsForChain(chainId);
 
-  const result = useReadContract({
-    address: contracts.TAGITAccess,
-    abi: TAGITAccessABI,
-    functionName: "getCapabilities",
-    args: address ? [address] : undefined,
-    chainId,
+  // Memoized for the reason given in useAllAssets.
+  const contracts = useMemo(
+    () =>
+      address
+        ? [
+            ...CapabilityIdList.map(({ id }) => ({
+              address: TAGITAccess,
+              abi: TAGITAccessABI,
+              functionName: "hasCapability" as const,
+              args: [address, id] as const,
+              chainId,
+            })),
+            ...CapabilityIdList.map(({ id }) => ({
+              address: CapabilityBadge,
+              abi: CapabilityBadgeABI,
+              functionName: "balanceOf" as const,
+              args: [address, id] as const,
+              chainId,
+            })),
+          ]
+        : [],
+    [address, TAGITAccess, CapabilityBadge, chainId],
+  );
+
+  const result = useReadContracts({
+    allowFailure: false,
+    contracts,
     query: {
       enabled: !!address,
     },
   });
 
+  // After a failed refetch `data` still holds the previous answers.
+  const answers = result.error ? undefined : result.data;
+  const { capabilities, copies } = useMemo(
+    () => ({
+      capabilities: CapabilityIdList.filter((_, i) => answers?.[i] === true).map(
+        ({ hash }): `0x${string}` => hash,
+      ),
+      copies: Object.fromEntries(
+        CapabilityIdList.map(({ hash }, i) => [
+          hash,
+          Number(answers?.[CapabilityIdList.length + i] ?? 0),
+        ]),
+      ) as Record<`0x${string}`, number>,
+    }),
+    [answers],
+  );
+
   return {
-    capabilities: (result.data as `0x${string}`[]) ?? [],
-    isLoading: result.isLoading,
+    capabilities,
+    copies,
+    // isPending, unlike isLoading, stays true while the browser is offline.
+    isLoading: !!address && result.isPending,
     error: result.error,
     refetch: result.refetch,
   };
@@ -1023,7 +1074,7 @@ export function useBadgeCheck(address: `0x${string}` | undefined, badgeId: numbe
   const result = useReadContract({
     address: contracts.IdentityBadge,
     abi: IdentityBadgeABI,
-    functionName: "balanceOf",
+    functionName: "hasIdentity",
     args: address ? [address, BigInt(badgeId)] : undefined,
     chainId,
     query: {
@@ -1031,46 +1082,66 @@ export function useBadgeCheck(address: `0x${string}` | undefined, badgeId: numbe
     },
   });
 
-  const balance = result.data as bigint | undefined;
+  // After a failed refetch `data` still holds the previous answer.
+  const held = result.error ? undefined : result.data;
 
   return {
-    hasBadge: balance !== undefined && balance > BigInt(0),
-    balance,
-    isLoading: result.isLoading,
+    hasBadge: held === true,
+    // A wallet holds a badge once or not at all.
+    balance: held === undefined ? undefined : held ? 1n : 0n,
+    // isPending, unlike isLoading, stays true while the browser is offline.
+    isLoading: !!address && result.isPending,
     error: result.error,
     refetch: result.refetch,
   };
 }
 
 /**
- * Gets all badges for an address
+ * Gets all badges for an address, out of the ones in BadgeIds.
+ *
+ * The contract cannot list them, so each one is asked about. One missing answer
+ * fails the whole read: a shorter list would pass for the full one.
  * @param address - The address to check
  */
 export function useBadges(address: `0x${string}` | undefined) {
   const chainId = useChainId();
-  const contracts = getContractsForChain(chainId);
+  const { IdentityBadge } = getContractsForChain(chainId);
 
-  const result = useReadContract({
-    address: contracts.IdentityBadge,
-    abi: IdentityBadgeABI,
-    functionName: "getBadges",
-    args: address ? [address] : undefined,
-    chainId,
+  // Memoized for the reason given in useAllAssets.
+  const contracts = useMemo(
+    () =>
+      address
+        ? BadgeIdList.map(({ id }) => ({
+            address: IdentityBadge,
+            abi: IdentityBadgeABI,
+            functionName: "hasIdentity" as const,
+            args: [address, BigInt(id)] as const,
+            chainId,
+          }))
+        : [],
+    [address, IdentityBadge, chainId],
+  );
+
+  const result = useReadContracts({
+    allowFailure: false,
+    contracts,
     query: {
       enabled: !!address,
     },
   });
 
-  const badgeIds = (result.data as bigint[] | undefined)?.map((id) => Number(id) as BadgeId) ?? [];
-  const badges = badgeIds.map((id) => ({
-    id,
-    name: BadgeIdNames[id] ?? `Badge #${id}`,
-  }));
+  // After a failed refetch `data` still holds the previous answers.
+  const answers = result.error ? undefined : result.data;
+  const { badges, badgeIds } = useMemo(() => {
+    const held = BadgeIdList.filter((_, i) => answers?.[i] === true);
+    return { badges: held.map(({ id, name }) => ({ id, name })), badgeIds: held.map((b) => b.id) };
+  }, [answers]);
 
   return {
     badges,
     badgeIds,
-    isLoading: result.isLoading,
+    // isPending, unlike isLoading, stays true while the browser is offline.
+    isLoading: !!address && result.isPending,
     error: result.error,
     refetch: result.refetch,
   };

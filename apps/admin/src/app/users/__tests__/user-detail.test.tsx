@@ -54,7 +54,7 @@ function item(tokenId: number, owner: string, state: AssetState = AssetState.CLA
 
 function holds({ badgeIds = [] as number[], capabilities = [] as string[] } = {}) {
   chain.badges = { ...read, badges: [], badgeIds };
-  chain.capabilities = { ...read, capabilities };
+  chain.capabilities = { ...read, capabilities, copies: {} };
 }
 
 /** Everything the page says. */

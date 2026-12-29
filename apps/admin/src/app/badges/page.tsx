@@ -17,7 +17,7 @@ import {
   Input,
 } from "@tagit/ui";
 import { Shield, Award, Users, Plus, Minus, X, Search, Check, AlertCircle } from "lucide-react";
-import { useBadgeHolderCounts } from "@/lib/hooks/use-badge-holder-counts";
+import { sumHolderCounts, useBadgeHolderCounts } from "@/lib/hooks/use-badge-holder-counts";
 
 // Badge static info — holders are resolved from on-chain data
 interface BadgeInfo {
@@ -259,7 +259,7 @@ function BadgesContent() {
     mode: "grant" | "revoke";
   } | null>(null);
 
-  // Live on-chain holder counts — one balanceOfBatch call per badge type
+  // Live on-chain holder counts among the known wallets; null = could not be read
   const { counts: holderCounts, isLoading: countsLoading } = useBadgeHolderCounts();
 
   const filteredBadges = badgeInfoList.filter((badge) => {
@@ -284,9 +284,8 @@ function BadgesContent() {
     },
   ];
 
-  const totalHolders = badgeInfoList.reduce(
-    (sum, b) => sum + (holderCounts[b.id as keyof typeof holderCounts] ?? 0),
-    0,
+  const totalHolders = sumHolderCounts(
+    badgeInfoList.map((b) => holderCounts[b.id as keyof typeof holderCounts]),
   );
 
   return (
@@ -328,7 +327,7 @@ function BadgesContent() {
                   {countsLoading ? (
                     <span className="animate-pulse text-muted-foreground">—</span>
                   ) : (
-                    totalHolders
+                    (totalHolders ?? "Unknown")
                   )}
                 </p>
               </div>
@@ -410,7 +409,7 @@ function BadgesContent() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {filteredBadges.map((badge) => {
           const CategoryIcon = getCategoryIcon(badge.category);
-          const holders = holderCounts[badge.id as keyof typeof holderCounts] ?? 0;
+          const holders = holderCounts[badge.id as keyof typeof holderCounts] ?? "Unknown";
           return (
             <Card key={badge.id} className="relative overflow-hidden">
               <div
