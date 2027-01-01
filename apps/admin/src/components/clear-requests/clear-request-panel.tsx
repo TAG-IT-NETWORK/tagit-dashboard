@@ -31,13 +31,20 @@ import { useClearRequests, when } from "./clear-request-list";
  * to who holds it now: there is no field for an owner here, on purpose. When
  * the report said stolen, or nothing says why, Approve stays off until staff
  * tick that they asked their own customer; the server holds to the same.
+ *
+ * A report can be cleared some other way (the Assets page, another approver)
+ * while the request is still open. It is then over: no buttons. The server
+ * refuses an answer too, and ends the request by itself.
  */
 export function ClearRequestPanel({
   tokenId,
+  reported,
   approvals,
   onChanged,
 }: {
   tokenId: string;
+  /** The registry says the item is reported now. When not, there is nothing to answer. */
+  reported: boolean;
   /** Approvals already on record for this item. */
   approvals: number;
   onChanged: () => void;
@@ -66,7 +73,8 @@ export function ClearRequestPanel({
   }
   const latest = requests?.[0];
   if (latest === undefined) return null;
-  const open = latest.status === "open";
+  const unanswered = latest.status === "open";
+  const open = unanswered && reported;
   const warning = warningFor(latest);
   const asked = askedFor === latest.id;
   const declining = decline?.id === latest.id;
@@ -121,7 +129,7 @@ export function ClearRequestPanel({
         ) : null}
       </CardHeader>
       <CardContent className="space-y-4">
-        <Facts request={latest} />
+        <Facts request={latest} over={unanswered && !reported} />
 
         {open && warning !== null ? (
           <div
@@ -221,7 +229,11 @@ const STATUS: Record<ClearRequest["status"], string> = {
   closed: "Closed: it no longer applied",
 };
 
-function Facts({ request }: { request: ClearRequest }) {
+/** Open on record, about a report that is over. The server ends it within a quarter of an hour. */
+const OVER =
+  "Nothing to answer: the item is no longer reported. This request closes by itself within about 15 minutes.";
+
+function Facts({ request, over }: { request: ClearRequest; over: boolean }) {
   const rows: Array<[string, React.ReactNode]> = [
     ["Owner says", reasonLabel(request.reason)],
     ["Owner tapped the tag", when(request.tappedAt)],
@@ -238,7 +250,7 @@ function Facts({ request }: { request: ClearRequest }) {
         ) : null}
       </span>,
     ],
-    ["Status", STATUS[request.status]],
+    ["Status", over ? OVER : STATUS[request.status]],
   ];
   if (request.decision) {
     rows.push(["Answered by", `${request.decision.actor}, ${when(request.decision.at)}`]);

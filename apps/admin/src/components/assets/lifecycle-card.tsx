@@ -25,9 +25,10 @@ import {
   Label,
 } from "@tagit/ui";
 import { VoidRemintWizard } from "@/components/binding/void-remint-wizard";
+import { ClearRequestNotice } from "@/components/clear-requests/clear-request-notice";
 import { validatePriceInput } from "@/lib/binding/activate";
 import { basescanTxUrl } from "@/lib/catalog/batch-logic";
-import type { CatalogRole } from "@/lib/catalog/template-logic";
+import { canPublishCatalog, type CatalogRole } from "@/lib/catalog/template-logic";
 import {
   FORWARD_STATES,
   ST,
@@ -408,6 +409,11 @@ export function LifecycleCard({
           <p className="text-xs text-warning">
             Relayer status unavailable: {statusError}. Buttons use the on-chain state only.
           </p>
+        )}
+
+        {/* The owner asked to clear the report. Admins only, like the request itself and Resolve. */}
+        {state === ST.FLAGGED && canPublishCatalog(role) && (
+          <ClearRequestNotice tokenId={tokenId} asOf={status} />
         )}
 
         {/* Resolve round */}

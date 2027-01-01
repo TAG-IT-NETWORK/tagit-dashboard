@@ -23,8 +23,11 @@ import { upstreamErrorMessage } from "@/lib/upstream-error";
 
 export const when = (iso: string): string => new Date(iso).toLocaleString();
 
-/** Owners' requests, open ones only or all of one item's. `reload` reads them again. */
-export function useClearRequests(tokenId?: string) {
+/**
+ * Owners' requests, open ones only or all of one item's. `reload` reads them
+ * again, and so does a new `asOf`: pass what the screen was last read as.
+ */
+export function useClearRequests(tokenId?: string, asOf?: unknown) {
   const [requests, setRequests] = useState<ClearRequest[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reload = useCallback(async () => {
@@ -45,7 +48,7 @@ export function useClearRequests(tokenId?: string) {
   }, [tokenId]);
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, asOf]);
   return { requests, error, reload };
 }
 

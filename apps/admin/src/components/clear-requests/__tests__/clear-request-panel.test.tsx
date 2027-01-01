@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClearRequestList } from "../clear-request-list";
+import { ClearRequestNotice } from "../clear-request-notice";
 import { ClearRequestPanel } from "../clear-request-panel";
 
 const row = (over: Record<string, unknown> = {}) => ({
@@ -53,10 +54,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const show = async (approvals = 0) => {
+const panel = (approvals: number, reported: boolean) => (
+  <ClearRequestPanel tokenId="47" reported={reported} approvals={approvals} onChanged={onChanged} />
+);
+const show = async (approvals = 0, reported = true) => {
+  let view!: ReturnType<typeof render>;
   await act(async () => {
-    render(<ClearRequestPanel tokenId="47" approvals={approvals} onChanged={onChanged} />);
+    view = render(panel(approvals, reported));
   });
+  return view;
 };
 const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
 const click = async (name: RegExp) => act(async () => void fireEvent.click(button(name)));
@@ -187,6 +193,94 @@ describe("the panel on an item's Resolve page", () => {
     expect(page()).toMatch(/Still missing/);
     expect(screen.queryAllByRole("button")).toEqual([]);
     expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+});
+
+describe("the report was cleared some other way while the request is still open", () => {
+  it("nothing can be answered, and it says why", async () => {
+    rows = [row(STOLEN)];
+    await show(0, false);
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(page()).toMatch(/The owner's last request/);
+    expect(page()).toMatch(/no longer reported.*closes by itself/);
+    expect(page()).not.toMatch(/Waiting for your answer|asks to clear|If you approve/);
+  });
+
+  it("a decline that is being written goes away too", async () => {
+    const view = await show();
+    await click(/^decline$/i);
+    fireEvent.change(screen.getByLabelText(/only staff see this/i), { target: { value: "No" } });
+    await act(async () => view.rerender(panel(0, false)));
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(screen.queryByLabelText(/only staff see this/i)).toBeNull();
+    expect(posts).toEqual([]);
+  });
+
+  it("an answer that is on record still shows as it is", async () => {
+    rows = [
+      row({
+        status: "cleared",
+        decision: { reason: null, actor: "ana@example.com", at: "2026-12-29T13:00:00.000Z" },
+      }),
+    ];
+    await show(0, false);
+    expect(page()).toMatch(/StatusCleared/);
+    expect(page()).not.toMatch(/closes by itself/);
+  });
+
+  it("the server's no to a late decline is shown, and the page looks again", async () => {
+    write = { status: 409, body: { message: "This item is no longer reported" } };
+    await show();
+    await click(/^decline$/i);
+    fireEvent.change(screen.getByLabelText(/only staff see this/i), { target: { value: "No" } });
+    await click(/decline the request/i);
+    expect(screen.getByRole("status").textContent).toMatch(/no longer reported/);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the notice on the Assets page", () => {
+  const notice = async () =>
+    act(async () => void render(<ClearRequestNotice tokenId="47" asOf={1} />));
+
+  it("says what the owner says and leads to the request; it answers nothing by itself", async () => {
+    await notice();
+    expect(page()).toMatch(/The owner asks to clear this report/);
+    expect(page()).toMatch(/Owner says: Got it back/);
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/resolve/47");
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(posts).toEqual([]);
+  });
+
+  it("a theft: the same warning as on the Resolve page", async () => {
+    rows = [row(STOLEN)];
+    await notice();
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /reported stolen.*may not be the rightful owner/,
+    );
+  });
+
+  it.each(["cleared", "declined", "closed"])(
+    "a request that is %s is not shown",
+    async (status) => {
+      // Newest first: an older one that is open would be a mistake to show.
+      rows = [row({ id: "4", status }), row()];
+      await notice();
+      expect(page()).toBe("");
+    },
+  );
+
+  it("nobody asked: nothing; could not be read: said", async () => {
+    rows = [];
+    await notice();
+    expect(page()).toBe("");
+    cleanup();
+    reads = { status: 503, body: { error: "down" } };
+    await notice();
+    expect(screen.getByRole("alert").textContent).toMatch(/could not be checked/);
   });
 });
 
