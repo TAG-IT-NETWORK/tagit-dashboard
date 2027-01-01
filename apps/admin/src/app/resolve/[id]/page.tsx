@@ -442,6 +442,7 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
           {/* The owner's request to clear the report, and the brand's answer */}
           <ClearRequestPanel
             tokenId={tokenId}
+            reported={isFlagged}
             approvals={approvals}
             onChanged={() => {
               refetchAsset();

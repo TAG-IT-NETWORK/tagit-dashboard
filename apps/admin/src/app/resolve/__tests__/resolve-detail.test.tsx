@@ -187,3 +187,39 @@ describe("Resolve detail page: approve and execute", () => {
     expect(screen.queryByRole("button", { name: /start resolution|approve|execute/i })).toBeNull();
   });
 });
+
+describe("Resolve detail page: an owner's open request", () => {
+  const open = {
+    id: "3",
+    tokenId: "47",
+    itemName: null,
+    reason: "found-it",
+    tappedAt: "2026-12-29T12:00:00.000Z",
+    createdAt: "2026-12-29T12:01:00.000Z",
+    report: { kind: "lost", at: null },
+    needsCustomerCheck: false,
+    status: "open",
+    decision: null,
+  };
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("/clear-requests")
+          ? Response.json({ ok: true, requests: [open] })
+          : new Response("{}", { status: 401 }),
+      ),
+    );
+  });
+
+  it.each([
+    ["FLAGGED", AssetState.FLAGGED, 2],
+    ["CLAIMED", AssetState.CLAIMED, 0],
+    ["RECYCLED", AssetState.RECYCLED, 0],
+  ] as const)("%s: answered only while the chain says it is flagged", async (_name, state, n) => {
+    onChain(state);
+    const text = await pageText();
+    expect(text).toMatch(/Owner saysFound it/);
+    expect(screen.queryAllByRole("button", { name: /^approve \(|^decline$/i })).toHaveLength(n);
+  });
+});
