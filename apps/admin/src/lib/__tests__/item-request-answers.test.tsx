@@ -351,6 +351,13 @@ async function open({ page, state, approvals, owner, prepare, button }: Case) {
   await waitFor(() => expect(button()).toBeEnabled());
 }
 
+/** What the alerts on the page say. The Lifecycle page also keeps a history, which is no alert. */
+const alerts = () =>
+  screen
+    .queryAllByRole("alert")
+    .map((alert) => alert.textContent)
+    .join(" ");
+
 describe.each(cases)("$screenName", (c) => {
   const { button, done, signs } = c;
   const request = { to: TAGITCore, ...c.request };
@@ -382,6 +389,7 @@ describe.each(cases)("$screenName", (c) => {
     await open(c);
     fireEvent.click(button());
     await says(message);
+    expect(alerts()).toMatch(message);
     expect(text()).not.toMatch(done);
     expect(button()).toBeEnabled();
 
@@ -389,7 +397,7 @@ describe.each(cases)("$screenName", (c) => {
     chain.verdict = "confirm";
     fireEvent.click(button());
     await says(done);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(alerts()).not.toMatch(message);
     expect(chain.requests).toEqual([request, request]);
   });
 
@@ -417,7 +425,7 @@ describe.each(cases)("$screenName", (c) => {
     chain.signing = "sign";
     fireEvent.click(button());
     await says(done);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(alerts()).not.toMatch(CANCELLED);
     expect(chain.requests).toEqual([request]);
     expect(chain.signatures).toBe(2);
   });
