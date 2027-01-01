@@ -654,13 +654,29 @@ describe("the agent tools give the same answer", () => {
     item(1);
     chain.getTagByToken.mockResolvedValue(NO_TAG);
 
-    const text = summarise("verify_asset", await callTool("verify_asset", { token_id: "18" }));
+    const result = await callTool("verify_asset", { token_id: "18" });
+    const text = summarise("verify_asset", result);
 
-    expect(text).toContain("record_status=unknown");
-    expect(text).toContain("physical_verification=unknown");
-    expect(text).toContain("chip_bound=false");
-    expect(text).toContain("authentic=false");
+    // The data the sentence is made from: what this test pinned as
+    // field=value pairs in the sentence itself, before it was plain words.
+    expect(result.structured).toMatchObject({
+      record_status: "unknown",
+      physical_verification: "unknown",
+      chip_bound: false,
+      authentic: false,
+    });
+
+    // Both halves, in words a person would use (2027-01: a model repeats this
+    // line to a person, and the field=value row it used to be read as jargon).
+    // The record half: not released yet, which is record_status "unknown".
+    expect(text).toContain("the record from the registry shows it is registered, not released");
+    // chip_bound false, and the tap half with its source: with no tag bound
+    // the tap log is not asked, which is physical_verification "unknown".
+    expect(text).toContain("No tag is bound to it, so TAG IT's own tap log has nothing for it.");
     expect(text).toContain("not proof of physical presence");
+    // `authentic` stays in the data and is not printed here: beside a product
+    // name the word reads as a claim about the product.
+    expect(text).not.toMatch(/authentic/i);
   });
 
   it("check_flagged still returns authentic beside the flag, under the new rule", async () => {

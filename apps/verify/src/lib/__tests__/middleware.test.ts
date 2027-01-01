@@ -305,3 +305,65 @@ describe("the routes the middleware already covered are unchanged", () => {
     expect(res.headers.get("set-cookie")).toBeNull();
   });
 });
+
+/**
+ * /mcp has two budgets (see ../rate-limit). This file's is the outer one:
+ * every request, whatever its method and whatever it carries, because the
+ * middleware runs before the body is read. The budget for tool calls is counted by the route
+ * (src/app/__tests__/mcp-route.test.ts).
+ */
+describe("/mcp: the budget for every request", () => {
+  it.each(["/mcp", "/mcp/"])("%s is counted in its own bucket, 300 a minute", async (path) => {
+    const res = await middleware(
+      request(path, { method: "POST", headers: { "x-forwarded-for": "203.0.113.7" } }),
+    );
+
+    expect(limiter.hit).toHaveBeenCalledExactlyOnceWith("rl:mcp:203.0.113.7", 300, 60);
+    expect(res.headers.get("x-ratelimit-limit")).toBe("300");
+  });
+
+  // Not only POST: a preflight or a stray GET is counted too, as it always was.
+  it.each(["OPTIONS", "GET", "DELETE"])("a %s is counted as well", async (method) => {
+    await middleware(request("/mcp", { method, headers: { "x-forwarded-for": "203.0.113.7" } }));
+
+    expect(limiter.hit).toHaveBeenCalledExactlyOnceWith("rl:mcp:203.0.113.7", 300, 60);
+  });
+
+  it("over it, a browser-hosted client may still read the answer", async () => {
+    limiter.hit.mockResolvedValue({ allowed: false, remaining: 0, resetSeconds: 30 });
+
+    const res = await middleware(request("/mcp", { method: "POST" }));
+
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
+  it("a page read keeps its own bucket and its own 60", async () => {
+    const res = await middleware(
+      request("/api/asset/58", { headers: { "x-forwarded-for": "203.0.113.7" } }),
+    );
+
+    expect(limiter.hit).toHaveBeenCalledExactlyOnceWith("rl:asset:203.0.113.7", 60, 60);
+    expect(res.headers.get("x-ratelimit-limit")).toBe("60");
+  });
+
+  it("over it, the answer is a JSON-RPC error an MCP client can read", async () => {
+    limiter.hit.mockResolvedValue({ allowed: false, remaining: 0, resetSeconds: 30 });
+
+    const res = await middleware(request("/mcp", { method: "POST" }));
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get("content-type")).toBe("application/json");
+    expect(res.headers.get("retry-after")).toBe("30");
+    expect(res.headers.get("cache-control")).toMatch(/no-store/);
+    expect(await res.json()).toEqual({
+      jsonrpc: "2.0",
+      id: null,
+      error: {
+        code: -32000,
+        message:
+          "Too many requests: this public MCP endpoint allows 300 requests per 60s per IP. " +
+          "Retry in 30s.",
+      },
+    });
+  });
+});

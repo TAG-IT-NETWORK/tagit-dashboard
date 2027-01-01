@@ -65,30 +65,55 @@ export const READ_RATE_LIMIT = 60;
 export const READ_RATE_WINDOW_SECONDS = 60;
 
 /**
- * Requests per IP per window on /mcp. Deliberately a THIRD of the read budget.
+ * /mcp has TWO budgets per IP per window, because its requests cost two very
+ * different amounts.
  *
- * WHY IT IS TIGHTER RATHER THAN THE SAME. The two paths cost different amounts
- * and have different protection:
+ * WHAT A REQUEST COSTS. /mcp is a POST. Shared caches do not store POST
+ * responses, and cannot be made to, so every request reaches the origin. But
+ * only one kind of request reads anything:
  *
- *   • /api/asset/<id> is a GET behind a 60s shared cache. A burst on one token
- *     collapses to a single origin read per TTL, so the limiter is trimming
- *     something the cache has already largely absorbed.
- *   • /mcp is a POST. Shared caches do not store POST responses, and cannot be
- *     made to — so EVERY request reaches the origin and every one performs at
- *     least the two chain reads a verdict needs. `get_lifecycle_history` can
- *     additionally spend up to MAX_LOG_REQUESTS eth_getLogs calls on a cold
- *     scan (see @/lib/lifecycle). One MCP call is therefore worth between two
- *     and several dozen uncached RPC reads, against a spend-capped key.
+ *   • `tools/call` for an item that can be looked up performs the three
+ *     chain reads a record needs (the block, the item, its tag).
+ *     `verify_asset` also asks the API server for the product text and the
+ *     last tap. `get_lifecycle_history` can additionally spend up to
+ *     MAX_LOG_REQUESTS eth_getLogs calls on a cold scan (see @/lib/lifecycle).
+ *     None of it is cached at the edge. (A call that is refused for its
+ *     arguments, or names no tool, reads nothing and is counted all the same.)
+ *   • Everything else a client sends (`initialize`, the notification after
+ *     it, `tools/list`, `ping`, a probe for a newer protocol version) is
+ *     answered from constants. It costs a function call and no read.
  *
- * Giving the uncacheable, higher-amplification path the SAME budget as the
- * cached one would mean the tighter control sits on the cheaper surface. 20/min
- * is still far more than any real agent workload — an agent verifying a purchase
- * makes one or two calls — and well under what an enumeration sweep needs.
+ * WHY ONE BUDGET OF 20 WAS WRONG. Both kinds used to draw on a single budget
+ * of 20. A hosted assistant opens every conversation with three or four of the
+ * free messages before its first tool call, and it calls from its vendor's
+ * servers: many people behind a few addresses. The free messages were spending
+ * the budget that exists to protect the reads, so a person checking a handful
+ * of items could be refused while costing almost nothing.
  *
- * The honesty note above applies here unchanged: this is per-instance,
- * defence-in-depth, and the only hard ceiling is the provider-side spend cap.
+ * THE TWO BUDGETS.
+ *   • MCP_RATE_LIMIT: every request to /mcp, of any method, counted in the
+ *     middleware before the route runs. It bounds a flood of any kind,
+ *     including bodies that never parse. It is five times the tool budget
+ *     because one tool call in a fresh conversation arrives with about four
+ *     requests around it (a probe for a newer protocol version, the
+ *     handshake, its notification, the tool list): at less than that, this
+ *     budget and not the tool budget would be the one callers hit.
+ *   • MCP_TOOL_RATE_LIMIT: `tools/call` only, counted in the route once the
+ *     message is known. This is the budget that stands in front of the reads.
+ *
+ * WHAT THE NUMBER 60 COSTS. It is three times the 20 tool calls the single
+ * budget allowed, so one address can now cause three times the uncached reads
+ * it could: roughly 180 to 660 chain requests a minute per instance, against
+ * 60 to 220 before, and three times the requests `verify_asset` makes to the
+ * API server. It equals the page-read budget, but the two are not the
+ * same thing: a page read is behind a 60s shared cache and a tool call never
+ * is. The raise is made knowingly, for callers that share an address, and it
+ * rests on the same ground the old number did: this limiter is per-instance
+ * defence in depth, and the only hard ceiling is the provider-side spend cap
+ * on the RPC key. If that cap is not in place, no number here is safe.
  */
-export const MCP_RATE_LIMIT = 20;
+export const MCP_RATE_LIMIT = 300;
+export const MCP_TOOL_RATE_LIMIT = 60;
 
 /** Bound the Map so a spray of unique IPs cannot grow it without limit. Beyond
  *  this we fail open rather than evict blindly — see `hit()`. */
@@ -220,7 +245,7 @@ export function createRateLimitStore(): RateLimitStore {
  */
 export function clientKey(
   headers: Headers,
-  scope: "asset" | "mcp" | "buy" | "checkout" | "order" | "after-sale" = "asset",
+  scope: "asset" | "mcp" | "mcp-tool" | "buy" | "checkout" | "order" | "after-sale" = "asset",
 ): string {
   const forwarded = headers.get("x-forwarded-for");
   const ip = forwarded?.split(",")[0]?.trim() || headers.get("x-real-ip")?.trim() || "unknown";

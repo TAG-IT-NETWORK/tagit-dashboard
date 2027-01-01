@@ -80,12 +80,13 @@ interface Wire {
 /**
  * A FRESH client identity per request.
  *
- * /mcp is limited to MCP_RATE_LIMIT (20) calls per IP per minute, and this suite
- * makes far more than that. Without rotation the limiter throttles the tests
- * themselves — which it did on the first run, turning a dozen unrelated
- * assertions into confusing failures partway down the file. Rotating here keeps
- * the limiter's real behaviour under test in exactly one place
- * (testRateLimit), where it is asserted deliberately with a FIXED identity.
+ * /mcp is limited per IP per minute (300 requests of any kind, 60 of them tool
+ * calls: see src/lib/rate-limit.ts), and this suite makes far more than that.
+ * Without rotation the limiter throttles the tests themselves — which it did on
+ * the first run, turning a dozen unrelated assertions into confusing failures
+ * partway down the file. Rotating here keeps the limiter's real behaviour under
+ * test in exactly one place (testRateLimit), where it is asserted deliberately
+ * with a FIXED identity.
  *
  * 198.18.0.0/15 is the RFC 2544 benchmarking range: reserved, never routed, and
  * unambiguous in a log as "a test made this up".
@@ -459,6 +460,24 @@ async function testVerdictParity(port: number): Promise<void> {
     "the summary restates the physical-presence limit",
   );
   ok(/[Uu]naudited/.test(content[0].text), "the summary restates the audit status");
+  ok(
+    /says nothing about the product itself/.test(content[0].text),
+    "the summary says a check of the record says nothing about the product itself",
+  );
+  ok(
+    /from the registry/.test(content[0].text) && /TAG IT's own tap log/.test(content[0].text),
+    "the summary names both halves and where each comes from",
+    content[0].text,
+  );
+  ok(
+    !/authentic/i.test(content[0].text) && !/0x[0-9a-fA-F]{6,}/.test(content[0].text),
+    "the summary is plain words: no `authentic`, no address",
+    content[0].text,
+  );
+  ok(
+    !/\bexpires\b/.test(content[0].text),
+    "the summary says when to ask again, not that anything expires",
+  );
 }
 
 async function testProvenanceFields(port: number): Promise<void> {
@@ -632,15 +651,38 @@ async function testLifecycleDegradesHonestly(port: number): Promise<void> {
   section("get_lifecycle_history — degrades HONESTLY on a range-capped provider");
 
   const s = structured(await call(port, "get_lifecycle_history", { token_id: TOKEN_CLAIMED }));
-  eq(s.available, false, "a 2000-block-capped provider cannot serve the scan");
+  eq(s.available, false, "a range-capped provider cannot serve the scan");
   eq(s.events, null, "events is NULL, never [] — 'could not look' is not 'there is nothing'");
-  eq(s.unavailable.code, "PROVIDER_RANGE_LIMIT", "the reason is typed");
-  eq(s.unavailable.provider_max_block_range, 2000, "the provider's own advertised cap is reported");
+  // Two typed reasons are honest here, and which one depends on the node's own
+  // error text on the day. PROVIDER_RANGE_LIMIT when it states a cap this host
+  // can read ("max block range 2000" in 2026-07); CHAIN_UNAVAILABLE when it
+  // refuses without one this host can read ("limited to a 200 range" in
+  // 2027-01). Either way the answer is "could not look", with the reason typed.
   ok(
-    s.unavailable.requests_required > 2000,
-    "the number of requests the scan would need is reported",
-    s.unavailable.requests_required,
+    s.unavailable.code === "PROVIDER_RANGE_LIMIT" || s.unavailable.code === "CHAIN_UNAVAILABLE",
+    "the reason is typed",
+    s.unavailable.code,
   );
+  if (s.unavailable.code === "PROVIDER_RANGE_LIMIT") {
+    ok(
+      Number.isInteger(s.unavailable.provider_max_block_range) &&
+        s.unavailable.provider_max_block_range > 0,
+      "the provider's own advertised cap is reported",
+      s.unavailable.provider_max_block_range,
+    );
+    ok(
+      s.unavailable.requests_required > s.unavailable.request_budget,
+      "the number of requests the scan would need is reported, and is over the budget",
+      s.unavailable.requests_required,
+    );
+  } else {
+    eq(
+      s.unavailable.provider_max_block_range,
+      null,
+      "no cap is invented when the node states none",
+    );
+    eq(s.unavailable.requests_required, null, "and no request count is invented");
+  }
   eq(s.unavailable.request_budget, 8, "the budget is reported");
   ok(
     /NOT a statement that the token has no history/i.test(s.unavailable.message),
@@ -761,8 +803,29 @@ async function testNoLeakage(port: number, degradedPort: number): Promise<void> 
 }
 
 // ── cost containment ────────────────────────────────────────────────────────
+/** POST one message from a fixed client; the response and its body. */
+async function postAs(
+  port: number,
+  ip: string,
+  body: unknown,
+): Promise<{ res: Response; json: any }> {
+  const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": ip },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json: any = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    /* 202 has no body */
+  }
+  return { res, json };
+}
+
 async function testRateLimit(port: number): Promise<void> {
-  section("cost containment — the middleware matcher actually covers /mcp");
+  section("cost containment — every request: the middleware matcher actually covers /mcp");
 
   // A dedicated client identity, so this flood cannot affect anything else.
   const ip = "198.51.100.42";
@@ -770,35 +833,24 @@ async function testRateLimit(port: number): Promise<void> {
   let allowed = 0;
   let limitHeader: string | null = null;
 
-  for (let i = 0; i < 26; i++) {
-    const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-for": ip },
-      body: JSON.stringify({ jsonrpc: "2.0", id: i, method: "ping" }),
-    });
+  for (let i = 0; i < 306; i++) {
+    const { res, json } = await postAs(port, ip, { jsonrpc: "2.0", id: i, method: "ping" });
     limitHeader ??= res.headers.get("x-ratelimit-limit");
     if (res.status === 429) {
       limited++;
       if (limited === 1) {
-        const body = await res.json();
-        eq(body?.error?.code, -32000, "a 429 on /mcp is a JSON-RPC error object, not prose");
+        eq(json?.error?.code, -32000, "a 429 on /mcp is a JSON-RPC error object, not prose");
         ok(res.headers.get("retry-after") !== null, "the 429 carries retry-after");
         ok(/no-store/.test(res.headers.get("cache-control") ?? ""), "the 429 is not cacheable");
-      } else {
-        await res.text();
       }
     } else {
       allowed++;
-      await res.text();
     }
   }
 
   ok(limited > 0, "/mcp IS rate limited — the middleware matcher covers it", { allowed, limited });
-  eq(
-    limitHeader,
-    "20",
-    "/mcp advertises its own tighter budget (MCP_RATE_LIMIT), not the 60 used for reads",
-  );
+  eq(allowed, 300, "300 requests of any kind are let through, then no more");
+  eq(limitHeader, "300", "/mcp advertises its own budget for every request (MCP_RATE_LIMIT)");
 
   // And the asset path must still work: separate counter bucket.
   const asset = await fetch(`http://127.0.0.1:${port}/api/asset/${TOKEN_CLAIMED}`, {
@@ -809,6 +861,71 @@ async function testRateLimit(port: number): Promise<void> {
     200,
     "flooding /mcp does NOT lock the same IP out of /api/asset (separate buckets)",
   );
+
+  section("cost containment — tool calls have their own, smaller budget");
+
+  // Another dedicated identity. The calls name an id that is not a number, so
+  // each one is refused by the tool before it reads anything: the budget is
+  // spent and the chain is not.
+  const caller = "198.51.100.43";
+  const toolCall = (id: number) => ({
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "check_flagged", arguments: { token_id: "not-a-number" } },
+  });
+
+  // The opening of a conversation, three times over: none of it may be counted.
+  for (let i = 0; i < 3; i++) {
+    await postAs(port, caller, {
+      jsonrpc: "2.0",
+      id: i,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-11-25",
+        capabilities: {},
+        clientInfo: { name: "t", version: "0" },
+      },
+    });
+    await postAs(port, caller, { jsonrpc: "2.0", method: "notifications/initialized" });
+    await postAs(port, caller, { jsonrpc: "2.0", id: i, method: "tools/list" });
+  }
+
+  let toolAllowed = 0;
+  let toolLimited = 0;
+  let toolLimitHeader: string | null = null;
+  for (let i = 0; i < 64; i++) {
+    const { res, json } = await postAs(port, caller, toolCall(1000 + i));
+    toolLimitHeader ??= res.headers.get("x-tool-ratelimit-limit");
+    if (res.status === 429) {
+      toolLimited++;
+      if (toolLimited === 1) {
+        eq(json?.error?.code, -32000, "a refused tool call is a JSON-RPC error object");
+        eq(json?.id, 1000 + i, "and it carries the id of the call that was refused");
+        ok(
+          /tool calls/.test(json?.error?.message ?? ""),
+          "and it says it is the tool budget",
+          json,
+        );
+        ok(res.headers.get("retry-after") !== null, "the 429 carries retry-after");
+        ok(/no-store/.test(res.headers.get("cache-control") ?? ""), "the 429 is not cacheable");
+      }
+    } else {
+      toolAllowed++;
+    }
+  }
+  eq(
+    toolAllowed,
+    60,
+    "60 tool calls are let through, the handshake before them counting for nothing",
+  );
+  eq(toolLimited, 4, "and the ones after that are refused");
+  eq(toolLimitHeader, "60", "a tool call advertises the tool budget (MCP_TOOL_RATE_LIMIT)");
+
+  const list = await postAs(port, caller, { jsonrpc: "2.0", id: 1, method: "tools/list" });
+  eq(list.res.status, 200, "a caller out of tool calls can still list the tools");
+  const ping = await postAs(port, caller, { jsonrpc: "2.0", id: 2, method: "ping" });
+  eq(ping.res.status, 200, "and still ping");
 }
 
 // ── discovery ───────────────────────────────────────────────────────────────

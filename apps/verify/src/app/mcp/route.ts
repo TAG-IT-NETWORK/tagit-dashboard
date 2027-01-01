@@ -23,15 +23,25 @@
  * @/lib/mcp/protocol for why the transport is hand-rolled rather than SDK-based.
  *
  * COST. This is a POST, so the 60s edge cache that protects /api/asset does not
- * apply and cannot be made to: shared caches do not cache POST. That leaves the
- * per-IP limiter in src/middleware.ts as the only request-side control on this
- * path, which is why the middleware matcher was extended to cover /mcp with its
- * own tighter budget (see MCP_RATE_LIMIT in @/lib/rate-limit) rather than
- * letting an uncapped RPC amplifier sit next to a carefully capped read path.
+ * apply and cannot be made to: shared caches do not cache POST. That leaves
+ * per-IP limiting as the only request-side control on this path, in two
+ * places (see @/lib/rate-limit for why there are two budgets):
+ *   • src/middleware.ts counts every request to /mcp (MCP_RATE_LIMIT), before
+ *     this file runs.
+ *   • This file counts tool calls (MCP_TOOL_RATE_LIMIT), the only messages
+ *     that read the chain, once it has parsed the message and before it
+ *     dispatches it.
  * The honest ceiling remains the spend-capped RPC key, exactly as documented in
  * @/lib/contract.server.
  */
 import { neverCacheControl } from "@/lib/cache";
+import {
+  MCP_TOOL_RATE_LIMIT,
+  READ_RATE_WINDOW_SECONDS,
+  clientKey,
+  createRateLimitStore,
+  type RateLimitDecision,
+} from "@/lib/rate-limit";
 import {
   DEFAULT_NEGOTIATED_PROTOCOL_VERSION,
   INVALID_REQUEST_CODE,
@@ -59,7 +69,12 @@ const CORS_HEADERS = {
   "access-control-max-age": "86400",
 } as const;
 
-function jsonResponse(body: unknown, status: number, protocolVersion: string): Response {
+function jsonResponse(
+  body: unknown,
+  status: number,
+  protocolVersion: string,
+  extraHeaders: Record<string, string> = {},
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -67,8 +82,51 @@ function jsonResponse(body: unknown, status: number, protocolVersion: string): R
       "cache-control": neverCacheControl(),
       "mcp-protocol-version": protocolVersion,
       ...CORS_HEADERS,
+      ...extraHeaders,
     },
   });
+}
+
+/**
+ * The one kind of message that reads anything. Decided on `method` alone: a
+ * tool call that will be refused a moment later (unknown tool, bad arguments)
+ * is counted too, so guessing names is not free.
+ */
+function isToolCall(message: unknown): message is Record<string, unknown> {
+  return (
+    typeof message === "object" &&
+    message !== null &&
+    (message as { method?: unknown }).method === "tools/call"
+  );
+}
+
+/**
+ * The tool budget's own headers. Not the `x-ratelimit-*` names: the middleware
+ * already writes those for its budget (every POST) onto this same response.
+ */
+function toolBudgetHeaders(decision: RateLimitDecision): Record<string, string> {
+  return {
+    "x-tool-ratelimit-limit": String(MCP_TOOL_RATE_LIMIT),
+    "x-tool-ratelimit-remaining": String(decision.remaining),
+    "x-tool-ratelimit-reset": String(decision.resetSeconds),
+  };
+}
+
+/**
+ * Count one tool call against the caller's budget. Null when the limiter
+ * itself failed: a broken limiter must never take the read path down, because
+ * it is not the primary cost control (see @/lib/rate-limit).
+ */
+async function countToolCall(headers: Headers): Promise<RateLimitDecision | null> {
+  try {
+    return await createRateLimitStore().hit(
+      clientKey(headers, "mcp-tool"),
+      MCP_TOOL_RATE_LIMIT,
+      READ_RATE_WINDOW_SECONDS,
+    );
+  } catch {
+    return null;
+  }
 }
 
 /** Refuse a body large enough to be an attack rather than a tool call. A
@@ -86,7 +144,10 @@ export async function POST(request: Request): Promise<Response> {
    */
   const requested = request.headers.get("mcp-protocol-version");
   const negotiated = requested ?? DEFAULT_NEGOTIATED_PROTOCOL_VERSION;
-  if (requested !== null && !(SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)) {
+  if (
+    requested !== null &&
+    !(SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
+  ) {
     return jsonResponse(
       protocolError(
         INVALID_REQUEST_CODE,
@@ -97,8 +158,22 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
+  // Refuse an oversized body by its declared length, before reading it. The
+  // check after the read stays: a body sent without a length still has to be
+  // read to be measured.
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return jsonResponse(
+      protocolError(INVALID_REQUEST_CODE, `request body exceeds ${MAX_BODY_BYTES} bytes`),
+      413,
+      negotiated,
+    );
+  }
+
   const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) {
+  // Bytes, as the limit and the declared length are: `raw.length` counts
+  // UTF-16 units, and would let through three times the limit in CJK text.
+  if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
     return jsonResponse(
       protocolError(INVALID_REQUEST_CODE, `request body exceeds ${MAX_BODY_BYTES} bytes`),
       413,
@@ -126,6 +201,39 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
+  // The tool budget. Counted here and not in the middleware because only here
+  // is the message known: the handshake, the tool list and a ping read nothing
+  // and must not spend the budget that stands in front of the chain reads.
+  let toolBudget: RateLimitDecision | null = null;
+  if (isToolCall(message)) {
+    toolBudget = await countToolCall(request.headers);
+    if (toolBudget !== null && !toolBudget.allowed) {
+      // 429 with `retry-after`, never cacheable: the same shape the middleware
+      // gives for its budget, and the shape a refused call had before there
+      // were two budgets. The body is a JSON-RPC error with the caller's own
+      // id and the wait in words. The official client library does not parse
+      // it: it raises the 429 as a transport error whose message carries this
+      // body as text, so the status and the wait still reach the host.
+      const id = message.id;
+      return jsonResponse(
+        {
+          jsonrpc: "2.0",
+          id: typeof id === "string" || typeof id === "number" ? id : null,
+          error: {
+            code: -32000,
+            message:
+              `Too many tool calls: this public MCP endpoint allows ${MCP_TOOL_RATE_LIMIT} ` +
+              `tool calls per ${READ_RATE_WINDOW_SECONDS}s per IP. Retry in ` +
+              `${toolBudget.resetSeconds}s.`,
+          },
+        },
+        429,
+        negotiated,
+        { "retry-after": String(toolBudget.resetSeconds), ...toolBudgetHeaders(toolBudget) },
+      );
+    }
+  }
+
   const outcome = await handleMessage(message);
   if (outcome.kind === "accepted") {
     // A notification or a response: acknowledged, no body. The official SDK
@@ -144,7 +252,12 @@ export async function POST(request: Request): Promise<Response> {
   // succeeded, and the error belongs to the JSON-RPC layer. Mapping JSON-RPC
   // errors onto HTTP status codes is a classic way to make clients retry a
   // permanent failure.
-  return jsonResponse(outcome.body, 200, negotiated);
+  return jsonResponse(
+    outcome.body,
+    200,
+    negotiated,
+    toolBudget === null ? {} : toolBudgetHeaders(toolBudget),
+  );
 }
 
 /**

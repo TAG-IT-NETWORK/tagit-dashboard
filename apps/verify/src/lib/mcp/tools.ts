@@ -43,8 +43,6 @@ import {
   type VerdictErrorCode,
 } from "@/lib/verdict";
 import { getLifecycleHistory } from "@/lib/lifecycle";
-import { CONTRACT_ADDRESS } from "@/lib/contract";
-import { CHAIN_ID } from "@/lib/dpp";
 import { STATES } from "@/lib/states";
 
 /**
@@ -339,36 +337,228 @@ export async function callTool(name: string, args: Record<string, unknown>): Pro
   }
 }
 
-/** Human-readable one-liner for the `content` block. See the note in protocol.ts
- *  on why both a text and a structured form are returned. */
+/**
+ * What each state means, in the words a person would use. The code and the
+ * label stay in the data; these are for the sentence a model reads first and
+ * is most likely to repeat.
+ */
+const PLAIN_STATE: Record<number, string> = {
+  0: "not registered",
+  1: "registered, not released for sale yet",
+  2: "registered, not released for sale yet",
+  3: "released for sale",
+  4: "owned by a customer",
+  5: "flagged: reported lost or stolen, or under a recall check",
+  6: "retired, at the end of its life",
+};
+
+/** The same, shortened to a step on a path: "registered → tag bound → …". */
+const PLAIN_STEP: Record<number, string> = {
+  0: "not registered",
+  1: "registered",
+  2: "tag bound",
+  3: "released for sale",
+  4: "owned by a customer",
+  5: "flagged",
+  6: "retired",
+};
+
+/** The most decision-relevant fact about the data, in a person's words. */
+const UNAUDITED_TEST_DATA = "This is unaudited test data, not a production record.";
+
+/**
+ * Closes the verify_asset and check_flagged summaries. The first sentence says what
+ * these tools do and do not do: they read what is on record. No tool here
+ * checks a tag (that takes a tap) and none says anything about a product,
+ * which is the company's own rule for what may be claimed. The second is the
+ * most decision-relevant fact about the data.
+ */
+const LIMITS =
+  "This only reads what is on record for the item: it does not check the tag in anyone's " +
+  "hand, and it says nothing about the product itself. " +
+  UNAUDITED_TEST_DATA;
+
+function plainState(code: unknown, label: unknown): string {
+  const words = typeof code === "number" ? PLAIN_STATE[code] : undefined;
+  return words === undefined ? String(label) : `${words} (${String(label)})`;
+}
+
+/** "about 35 minutes", "about 5 hours", "about 23 days". */
+function plainAge(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 90) return `about ${minutes} minute${minutes === 1 ? "" : "s"}`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `about ${hours} hours`;
+  return `about ${Math.round(hours / 24)} days`;
+}
+
+/**
+ * The second half of a verdict, in words, with its source named. The time is
+ * from TAG IT's own tap log, not from the registry, and nobody else can
+ * re-derive it: the sentence has to say whose record it is.
+ *
+ * Never more than the field means. The log holds when a tap LINK of the tag
+ * was first opened, not when the tag was read (a tag has no clock, and may
+ * have been read earlier), so the sentence says "tap link … opened" and not
+ * "the tag was tapped". With no tag bound the tap log is not asked at all.
+ */
+function plainTap(chipBound: unknown, status: unknown, ageSeconds: unknown): string {
+  if (!chipBound) return "No tag is bound to it, so TAG IT's own tap log has nothing for it.";
+  const age =
+    typeof ageSeconds === "number" && Number.isFinite(ageSeconds)
+      ? ` (${plainAge(ageSeconds)} ago)`
+      : "";
+  const tag = "A tag is bound to it. TAG IT's own tap log ";
+  if (status === "verified") {
+    return `${tag}shows a tap link of that tag was first opened in the last 24 hours${age}.`;
+  }
+  if (status === "stale") {
+    return `${tag}shows the newest tap link of that tag was first opened more than 24 hours ago${age}.`;
+  }
+  return `${tag}has no tap link of that tag on record, or could not be read.`;
+}
+
+interface SummaryEvent {
+  type?: unknown;
+  transaction_hash?: unknown;
+  from_state_code?: unknown;
+  from_state?: unknown;
+  to_state_code?: unknown;
+  to_state?: unknown;
+}
+
+/**
+ * One step of the path. A state this file has no words for is named by its
+ * own label, and failing that said to be unknown: leaving it out would join
+ * the steps on either side into one that never happened.
+ */
+function plainStep(code: unknown, label: unknown): string {
+  const words = typeof code === "number" ? PLAIN_STEP[code] : undefined;
+  if (words !== undefined) return words;
+  return typeof label === "string" && label !== "" ? label : "an unknown state";
+}
+
+/** "registered → tag bound → released for sale", from the state changes. */
+function plainPath(events: readonly SummaryEvent[]): string | null {
+  const steps: string[] = [];
+  for (const event of events) {
+    if (event.type !== "StateChanged") continue;
+    // The path opens with the state the first change left, unless that is
+    // "not registered" (0), which every item's path would otherwise start with.
+    if (steps.length === 0 && event.from_state_code !== 0) {
+      steps.push(plainStep(event.from_state_code, event.from_state));
+    }
+    steps.push(plainStep(event.to_state_code, event.to_state));
+  }
+  return steps.length === 0 ? null : steps.join(" → ");
+}
+
+/** How many resales there are, counted by transaction. */
+function resales(events: readonly SummaryEvent[]): number {
+  const transactions = new Set<string>();
+  for (const event of events) {
+    if (event.type !== "AssetResold") continue;
+    if (typeof event.transaction_hash === "string") transactions.add(event.transaction_hash);
+  }
+  return transactions.size;
+}
+
+function summariseHistory(s: Record<string, unknown>): string {
+  const item = `Item ${s.token_id}`;
+  if (!s.available) {
+    return (
+      // Not "just now": with a node that caps how far back it will look, the
+      // same call fails the same way every time, and a model told to try
+      // again would spend calls and reads for nothing.
+      `${item}: its history could not be read by this server. That is not the same as ` +
+      `having no history: do not report it as an empty timeline. The data below says why.`
+    );
+  }
+
+  const events = (Array.isArray(s.events) ? s.events : []) as SummaryEvent[];
+  const count = events.length;
+  if (count === 0) {
+    // An item on record was registered, so its history has at least that one
+    // event. A scan that comes back empty did not see the history.
+    return (
+      `${item}: the history scan returned no events. An item on record always has at least ` +
+      `one, so treat its history as not read: do not report it as an empty timeline.`
+    );
+  }
+  const parts = [`${item}: ${count} recorded event${count === 1 ? "" : "s"}, oldest first.`];
+
+  const path = plainPath(events);
+  if (path) parts.push(`Path: ${path}.`);
+  const resold = resales(events);
+  if (resold > 0) parts.push(`Resold ${resold} time${resold === 1 ? "" : "s"}.`);
+  parts.push(UNAUDITED_TEST_DATA);
+  return parts.join(" ");
+}
+
+/**
+ * A failed call, in a person's words, with the tool and the code after it for
+ * a model that wants to branch on them. "No record" is said as what it is:
+ * nothing on record under that number, which is not a finding about a product.
+ */
+const PLAIN_ERROR: Record<string, string> = {
+  INVALID_TOKEN_ID:
+    "That is not an item number. It must be a whole number, such as 66 (send a very long " +
+    "one as text).",
+  ASSET_NOT_FOUND:
+    "There is no record under this item number. That is not a finding about any product: " +
+    "there is simply nothing on record.",
+  CHAIN_UNAVAILABLE: "The registry could not be read just now. Try again shortly.",
+  INTERNAL_ERROR: "The check failed to answer. Try again shortly.",
+};
+
+/**
+ * The sentence a model reads first, in plain words. See the note in
+ * protocol.ts on why both a text and a structured form are returned.
+ *
+ * Plain on purpose. An assistant repeats this line to a person more or less as
+ * it stands, so it says what was found the way a person would, and it leaves
+ * the field names, the contract address and the block number to the data that
+ * follows it. It names both halves of a verdict and where each comes from (the
+ * registry, TAG IT's own tap log). It never prints `authentic`: beside a
+ * product name that word reads as a claim about the product, which is the one
+ * thing nothing here can support. It says what the record shows and what that
+ * is not about.
+ */
 export function summarise(name: string, result: ToolResult): string {
   const s = result.structured;
   if (result.isError) {
-    const error = s.error as { code?: string; message?: string } | undefined;
-    return `${name} failed: ${error?.code ?? "ERROR"} — ${error?.message ?? "unknown"}`;
+    const code = (s.error as { code?: unknown } | undefined)?.code;
+    // Object.hasOwn: a plain lookup would find "constructor" on the prototype.
+    const known =
+      typeof code === "string" && Object.hasOwn(PLAIN_ERROR, code) ? PLAIN_ERROR[code] : undefined;
+    return `${known ?? "The check failed."} (${name}: ${typeof code === "string" ? code : "ERROR"})`;
   }
   switch (name) {
     case "verify_asset":
-      return (
-        `Token ${s.token_id} on ${CHAIN_ID === 84532 ? "Base Sepolia" : `chain ${CHAIN_ID}`} ` +
-        `(${CONTRACT_ADDRESS}) is ${s.state} (${s.state_code}); record_status=${s.record_status}, ` +
-        `physical_verification=${s.physical_verification}, chip_bound=${s.chip_bound}, ` +
-        `last_verified_age_seconds=${s.last_verified_age_seconds}, authentic=${s.authentic}, ` +
-        `flagged=${s.flagged}. Read at block ${(s.chainRef as { block_number: number }).block_number}; ` +
-        `expires ${s.expires_at}. The record is from the registry; the tap time is from TAG IT's ` +
-        `tap log. A past tap of the tag is not proof of physical presence now and says nothing ` +
-        `about the product itself. Unaudited testnet data.`
-      );
+      return [
+        `Item ${s.token_id}: the record from the registry shows it is ${plainState(s.state_code, s.state)}.`,
+        plainTap(s.chip_bound, s.physical_verification, s.last_verified_age_seconds),
+        // A flagged item has already been called flagged by its state.
+        s.flagged ? null : "It is not flagged.",
+        "A past tap is not proof of physical presence now.",
+        LIMITS,
+        `This answer was made at ${s.issued_at}; ask again after ${s.expires_at} for a ` +
+          `fresh one.`,
+      ]
+        .filter((sentence) => sentence !== null)
+        .join(" ");
     case "get_lifecycle_history":
-      return s.available
-        ? `Token ${s.token_id}: ${s.event_count} lifecycle event(s), oldest first.`
-        : `Token ${s.token_id}: history could NOT be read (${(s.unavailable as { code: string }).code}). ` +
-            `This is not an empty history.`;
+      return summariseHistory(s);
     case "check_flagged":
-      return (
-        `Token ${s.token_id}: flagged=${s.flagged}, state=${s.state}, authentic=${s.authentic}.` +
-        (s.flagged ? "" : " A false here is not a clean bill of health — check state.")
-      );
+      return [
+        s.flagged
+          ? `Item ${s.token_id} is flagged: it is reported lost or stolen, or under a ` +
+            `recall check. The specific reason cannot be read here.`
+          : `Item ${s.token_id} is not flagged. The record from the registry shows it is ` +
+            `${plainState(s.state_code, s.state)}. Not flagged is not the same as in good ` +
+            `standing: read the state.`,
+        LIMITS,
+      ].join(" ");
     default:
       return `${name} completed.`;
   }
