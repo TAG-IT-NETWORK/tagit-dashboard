@@ -16,6 +16,7 @@ import { WagmiGuard } from "@/components/wagmi-guard";
 import { useMetadataHash } from "@/lib/hooks/use-metadata-hash";
 import { LifecycleCard } from "@/components/assets/lifecycle-card";
 import { RatingsCard } from "@/components/assets/ratings-card";
+import { SwapProductCard } from "@/components/assets/swap-product-card";
 import type { CatalogRole } from "@/lib/catalog/template-logic";
 import {
   Card,
@@ -76,7 +77,7 @@ function AssetDetailContent({ id, role }: { id: string; role: CatalogRole | null
   const { asset, isLoading: assetLoading, error: assetError, refetch } = useAsset(tokenId);
   // Anchored canonical-doc hash straight from TAGITCore — replaces the old
   // "Requires indexer" placeholder (META-T36).
-  const { metadataHash } = useMetadataHash(tokenId);
+  const { metadataHash, refetch: refetchHash } = useMetadataHash(tokenId);
   const { state, stateName, isLoading: stateLoading } = useAssetState(tokenId);
   const { data: tagHash } = useTagByToken(tokenId);
   const {
@@ -104,6 +105,7 @@ function AssetDetailContent({ id, role }: { id: string; role: CatalogRole | null
   const handleTxSuccess = () => {
     refetch();
     refetchHistory();
+    void refetchHash();
   };
 
   // Determine which action buttons to show, with handlers
@@ -206,6 +208,13 @@ function AssetDetailContent({ id, role }: { id: string; role: CatalogRole | null
             stateCode={state ?? null}
             role={role}
             onBind={() => router.push(`/station?token=${encodeURIComponent(id)}`)}
+            onChanged={handleTxSuccess}
+          />
+
+          <SwapProductCard
+            tokenId={id}
+            stateCode={state ?? null}
+            role={role}
             onChanged={handleTxSuccess}
           />
 

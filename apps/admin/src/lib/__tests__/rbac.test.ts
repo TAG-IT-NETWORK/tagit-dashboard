@@ -89,6 +89,7 @@ describe("requiredRoleFor — the per-path role map", () => {
     ["/api/catalog-proxy/binding/exceptions", "viewer"],
     ["/api/catalog-proxy/batches/bat_1/unstick", "admin"],
     ["/api/catalog-proxy/binding/void-remint", "admin"],
+    ["/api/catalog-proxy/swap-product", "admin"],
     // WB-06: template lifecycle verbs are admin (any method — POST-only routes)
     ["/api/catalog-proxy/templates/tpl_42/publish", "admin"],
     ["/api/catalog-proxy/templates/tpl_42/archive", "admin"],
