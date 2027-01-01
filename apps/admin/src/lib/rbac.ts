@@ -137,6 +137,8 @@ export const PATH_ROLES: ReadonlyArray<
   ["/api/catalog-proxy/batches/*/unstick", "admin"],
   ["/api/catalog-proxy/binding/void-remint", "admin"],
   ["/api/catalog-proxy/lifecycle/recycle", "admin"],
+  // admin — give a linked item another product (test network; relayer-backed)
+  ["/api/catalog-proxy/swap-product", "admin"],
   ["/api/catalog-proxy/lifecycle/resolve", "admin"],
   // admin: owners' requests to clear a report, read and answered on /resolve
   ["/api/catalog-proxy/clear-requests", "admin"],
