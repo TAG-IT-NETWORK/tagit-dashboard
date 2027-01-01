@@ -27,6 +27,15 @@ import {
   useBatchBind,
   useBatchActivate,
   useBatchFlag,
+  useMint,
+  useBindTag,
+  useActivate,
+  useClaim,
+  useFlag,
+  useApproveResolve,
+  useResolve,
+  useRecycle,
+  useTransferAsset,
   useGrantBadge,
   useRevokeBadge,
   useGrantCapability,
@@ -53,11 +62,13 @@ beforeEach(() => {
     data: undefined,
     isPending: false,
     error: null,
+    reset: vi.fn(),
   });
   useWaitForTransactionReceipt.mockReturnValue({
     isLoading: false,
     isSuccess: false,
     data: undefined,
+    error: null,
   });
   useWalletClient.mockReturnValue({ data: { signMessage: mockSignMessage } });
 });
@@ -275,9 +286,37 @@ describe("useBatchFlag", () => {
   });
 });
 
-const { IdentityBadge, CapabilityBadge } = getContractsForChain(84532);
+const { IdentityBadge, CapabilityBadge, TAGITCore } = getContractsForChain(84532);
 
-describe.each([
+const TAG = keccak256(toBytes("tag"));
+const CHALLENGE = toHex(toBytes("challenge7"));
+const SIGNATURE = "0xdeadbeef";
+/** What every hook that sends a request tells about it. */
+interface Sent {
+  isPending: boolean;
+  isConfirming: boolean;
+  isSuccess: boolean;
+  error: Error | null;
+}
+/** One request to the item contract: how to send it, and what must reach the wallet. */
+function item<T extends Sent>(
+  name: string,
+  useIt: () => T,
+  send: (hook: T) => unknown,
+  functionName: string,
+  args: unknown[],
+) {
+  return {
+    name,
+    use: (): Sent & { send: () => unknown } => {
+      const hook = useIt();
+      return { ...hook, send: () => send(hook) };
+    },
+    call: { address: TAGITCore, functionName, args },
+  };
+}
+
+describe.each<{ name: string; use: () => Sent & { send: () => unknown }; call: object }>([
   {
     name: "useGrantBadge",
     use: () => {
@@ -326,13 +365,55 @@ describe.each([
       args: [RECIPIENT, CapabilityIds.FLAGGER],
     },
   },
+  item("useMint", useMint, (h) => h.mint(RECIPIENT, "ipfs://x"), "mint", [
+    RECIPIENT,
+    keccak256(toBytes("ipfs://x")),
+  ]),
+  item("useBindTag", useBindTag, (h) => h.bindTag(7n, TAG), "bindTag", [
+    7n,
+    TAG,
+    CHALLENGE,
+    SIGNATURE,
+  ]),
+  item("useActivate", useActivate, (h) => h.activate(7n), "activate", [7n]),
+  item("useClaim", useClaim, (h) => h.claim(7n, RECIPIENT), "claim", [7n, RECIPIENT]),
+  item("useFlag", useFlag, (h) => h.flag(7n), "flag", [7n]),
+  item(
+    "useApproveResolve",
+    useApproveResolve,
+    (h) => h.approveResolve(7n, RECIPIENT),
+    "approveResolve",
+    [7n, RECIPIENT],
+  ),
+  item("useResolve", useResolve, (h) => h.resolve(7n, RECIPIENT), "resolve", [7n, RECIPIENT]),
+  item("useRecycle", useRecycle, (h) => h.recycle(7n), "recycle", [7n]),
+  item(
+    "useTransferAsset",
+    useTransferAsset,
+    (h) => h.transferAsset(7n, RECIPIENT),
+    "transferAsset",
+    [7n, RECIPIENT],
+  ),
+  item("useBatchMint", useBatchMint, (h) => h.batchMint([RECIPIENT], [TAG]), "batchMint", [
+    [RECIPIENT],
+    [TAG],
+  ]),
+  item("useBatchBind", useBatchBind, (h) => h.batchBind([7n], [TAG]), "batchBind", [
+    [7n],
+    [TAG],
+    [CHALLENGE],
+    SIGNATURE,
+  ]),
+  item("useBatchActivate", useBatchActivate, (h) => h.batchActivate([7n]), "batchActivate", [[7n]]),
+  item("useBatchFlag", useBatchFlag, (h) => h.batchFlag([7n]), "batchFlag", [[7n]]),
 ])("$name", ({ use, call }) => {
   const wallet = { writeContract: mockWriteContractFn, data: undefined, isPending: false };
   const sent = { ...wallet, data: "0xabc", error: null };
 
-  it("sends exactly this request, once", () => {
+  it("sends exactly this request, once", async () => {
+    mockSignMessage.mockResolvedValue(SIGNATURE);
     const { result } = renderHook(use);
-    result.current.send();
+    await act(async () => void (await result.current.send()));
     expect(mockWriteContractFn).toHaveBeenCalledOnce();
     expect(mockWriteContractFn.mock.calls[0][0]).toEqual({
       ...call,
@@ -373,5 +454,66 @@ describe.each([
       error: null,
     });
     expect(renderHook(use).result.current.isConfirming).toBe(true);
+  });
+});
+
+describe.each([
+  item("useBindTag", useBindTag, (h) => h.bindTag(7n, TAG), "bindTag", []),
+  item("useBatchBind", useBatchBind, (h) => h.batchBind([7n], [TAG]), "batchBind", []),
+])("$name, the signature before it", ({ use }) => {
+  it("counts as waiting for the wallet, and a cancelled one is reported", async () => {
+    let cancel = (_: Error) => {};
+    mockSignMessage.mockReturnValueOnce(new Promise((_, reject) => (cancel = reject)));
+    const { result } = renderHook(use);
+    let sending: unknown;
+    act(() => void (sending = result.current.send()));
+    expect(result.current).toMatchObject({ isPending: true, error: null });
+
+    const error = new Error("cancelled");
+    await act(async () => {
+      cancel(error);
+      await sending;
+    });
+    expect(result.current).toMatchObject({ isPending: false, isSuccess: false, error });
+    expect(mockWriteContractFn).not.toHaveBeenCalled();
+
+    mockSignMessage.mockResolvedValue(SIGNATURE);
+    await act(async () => void (await result.current.send()));
+    expect(result.current).toMatchObject({ isPending: false, error: null });
+    expect(mockWriteContractFn).toHaveBeenCalledOnce();
+  });
+
+  it("forgets how the last try ended before it asks for a new signature", async () => {
+    const reset = vi.fn();
+    useWriteContract.mockReturnValue({
+      writeContract: mockWriteContractFn,
+      data: "0xabc",
+      isPending: false,
+      error: null,
+      reset,
+    });
+    mockSignMessage.mockImplementation(async () => {
+      expect(reset).toHaveBeenCalledOnce();
+      return SIGNATURE;
+    });
+    const { result } = renderHook(use);
+    await act(async () => void (await result.current.send()));
+    expect(mockSignMessage).toHaveBeenCalledOnce();
+  });
+});
+
+describe.each([
+  ["useBatchMint", useBatchMint],
+  ["useBatchBind", useBatchBind],
+  ["useBatchActivate", useBatchActivate],
+])("%s", (_name, use) => {
+  it("can look for the result again without sending anything", () => {
+    const refetch = vi.fn();
+    useWaitForTransactionReceipt.mockReturnValue({ isPending: false, isSuccess: false, refetch });
+    const { result } = renderHook(use as () => { checkAgain: () => void });
+    result.current.checkAgain();
+    expect(refetch).toHaveBeenCalledOnce();
+    expect(mockWriteContractFn).not.toHaveBeenCalled();
+    expect(mockSignMessage).not.toHaveBeenCalled();
   });
 });

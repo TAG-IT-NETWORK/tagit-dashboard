@@ -174,6 +174,7 @@ export {
   TRANSACTION_ERRORS,
   parseContractError,
   formatTransactionError,
+  errorNames,
   getActionDescription,
 } from "./errors";
 

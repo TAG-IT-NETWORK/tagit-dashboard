@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, Plus } from "lucide-react";
-import { useAccount } from "wagmi";
+import { useAccount, useChainId } from "wagmi";
 import { Button, Card, CardContent, Input } from "@tagit/ui";
 import { useMint } from "@tagit/contracts";
+import { RequestStatus } from "@/components/change-status";
 import { WagmiGuard } from "@/components/wagmi-guard";
 import { LifecycleConsole } from "@/components/lifecycle-console";
+import { ITEM_REQUESTS } from "@/lib/item-requests";
 
 function LoadingState() {
   return (
@@ -21,6 +23,7 @@ function ConsoleInner() {
   const [input, setInput] = useState("27");
   const [tokenId, setTokenId] = useState<bigint | null>(27n);
   const { address } = useAccount();
+  const chainId = useChainId();
   const mint = useMint();
 
   function load() {
@@ -79,6 +82,8 @@ function ConsoleInner() {
           </Button>
         </CardContent>
       </Card>
+
+      <RequestStatus request={mint} chainId={chainId} {...ITEM_REQUESTS.mint} />
 
       {tokenId !== null && <LifecycleConsole key={tokenId.toString()} tokenId={tokenId} />}
     </div>

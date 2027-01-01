@@ -371,17 +371,8 @@ export function useMint() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const {
-    isLoading: isConfirming,
-    isSuccess,
-    data: receipt,
-  } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError, receipt } = useChainAnswer(hash);
 
   // Extract tokenId from Transfer event in receipt
   const tokenId = useMemo(() => {
@@ -407,6 +398,7 @@ export function useMint() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { mint, hash, isPending, isConfirming, isSuccess, error, tokenId };
 }
 
@@ -414,14 +406,16 @@ export function useBindTag() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const {
+    writeContract,
+    data: hash,
+    isPending: isSending,
+    error: walletError,
+    reset,
+  } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
   const { data: walletClient } = useWalletClient();
+  const { isSigning, signatureError, askToSign } = useSignature();
 
   const bindTag = async (tokenId: bigint, tagHash: `0x${string}`) => {
     if (!walletClient) return;
@@ -430,9 +424,14 @@ export function useBindTag() {
     const messageHash = keccak256(
       encodePacked(["uint256", "bytes32", "bytes"], [tokenId, tagHash, challengeResponse]),
     );
-    const oracleSignature = await walletClient.signMessage({
-      message: { raw: toBytes(messageHash) },
-    });
+    // Forgets how the last try ended: the signature starts a new one.
+    reset();
+    const oracleSignature = await askToSign(() =>
+      walletClient.signMessage({
+        message: { raw: toBytes(messageHash) },
+      }),
+    );
+    if (!oracleSignature) return;
 
     writeContract({
       address: contracts.TAGITCore,
@@ -444,6 +443,8 @@ export function useBindTag() {
     });
   };
 
+  const isPending = isSigning || isSending;
+  const error = signatureError ?? walletError ?? chainError;
   return { bindTag, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -451,13 +452,8 @@ export function useActivate() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const activate = (tokenId: bigint) => {
     writeContract({
@@ -470,6 +466,7 @@ export function useActivate() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { activate, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -489,17 +486,8 @@ export function useBatchMint() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const {
-    isLoading: isConfirming,
-    isSuccess,
-    data: receipt,
-  } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError, receipt, checkAgain } = useChainAnswer(hash);
 
   const tokenIds = useMemo(() => parseAssetMintedTokenIds(receipt?.logs), [receipt]);
 
@@ -514,7 +502,18 @@ export function useBatchMint() {
     });
   };
 
-  return { batchMint, hash, isPending, isConfirming, isSuccess, error, tokenIds, receipt };
+  const error = walletError ?? chainError;
+  return {
+    batchMint,
+    hash,
+    isPending,
+    isConfirming,
+    isSuccess,
+    error,
+    tokenIds,
+    receipt,
+    checkAgain,
+  };
 }
 
 /**
@@ -531,14 +530,16 @@ export function useBatchBind() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const {
+    writeContract,
+    data: hash,
+    isPending: isSending,
+    error: walletError,
+    reset,
+  } = useWriteContract();
+  const { isConfirming, isSuccess, chainError, checkAgain } = useChainAnswer(hash);
   const { data: walletClient } = useWalletClient();
+  const { isSigning, signatureError, askToSign } = useSignature();
 
   const batchBind = async (tokenIds: bigint[], tagHashes: `0x${string}`[]) => {
     if (!walletClient) return;
@@ -551,9 +552,14 @@ export function useBatchBind() {
       tagHashes,
       challengeResponses,
     });
-    const oracleSignature = await walletClient.signMessage({
-      message: { raw: toBytes(digest) },
-    });
+    // Forgets how the last try ended: the signature starts a new one.
+    reset();
+    const oracleSignature = await askToSign(() =>
+      walletClient.signMessage({
+        message: { raw: toBytes(digest) },
+      }),
+    );
+    if (!oracleSignature) return;
 
     writeContract({
       address: contracts.TAGITCore,
@@ -565,7 +571,9 @@ export function useBatchBind() {
     });
   };
 
-  return { batchBind, hash, isPending, isConfirming, isSuccess, error };
+  const isPending = isSigning || isSending;
+  const error = signatureError ?? walletError ?? chainError;
+  return { batchBind, hash, isPending, isConfirming, isSuccess, error, checkAgain };
 }
 
 /**
@@ -576,13 +584,8 @@ export function useBatchActivate() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError, checkAgain } = useChainAnswer(hash);
 
   const batchActivate = (tokenIds: bigint[]) => {
     writeContract({
@@ -595,7 +598,8 @@ export function useBatchActivate() {
     });
   };
 
-  return { batchActivate, hash, isPending, isConfirming, isSuccess, error };
+  const error = walletError ?? chainError;
+  return { batchActivate, hash, isPending, isConfirming, isSuccess, error, checkAgain };
 }
 
 /**
@@ -606,13 +610,8 @@ export function useBatchFlag() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const batchFlag = (tokenIds: bigint[]) => {
     writeContract({
@@ -625,6 +624,7 @@ export function useBatchFlag() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { batchFlag, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -637,13 +637,8 @@ export function useClaim() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const claim = (tokenId: bigint, newOwner: `0x${string}`) => {
     writeContract({
@@ -656,6 +651,7 @@ export function useClaim() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { claim, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -667,13 +663,8 @@ export function useFlag() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const flag = (tokenId: bigint) => {
     writeContract({
@@ -686,6 +677,7 @@ export function useFlag() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { flag, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -699,13 +691,8 @@ export function useApproveResolve() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const approveResolve = (tokenId: bigint, newOwner: `0x${string}`) => {
     writeContract({
@@ -718,6 +705,7 @@ export function useApproveResolve() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { approveResolve, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -731,13 +719,8 @@ export function useResolve() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const resolve = (tokenId: bigint, newOwner: `0x${string}`) => {
     writeContract({
@@ -750,6 +733,7 @@ export function useResolve() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { resolve, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -846,13 +830,8 @@ export function useRecycle() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const recycle = (tokenId: bigint) => {
     writeContract({
@@ -865,6 +844,7 @@ export function useRecycle() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { recycle, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -877,13 +857,8 @@ export function useTransferAsset() {
   const chainId = useChainId();
   const contracts = getContractsForChain(chainId);
 
-  const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
-    hash,
-    chainId,
-    confirmations: 1,
-    pollingInterval: 4_000,
-  });
+  const { writeContract, data: hash, isPending, error: walletError } = useWriteContract();
+  const { isConfirming, isSuccess, chainError } = useChainAnswer(hash);
 
   const transferAsset = (tokenId: bigint, to: `0x${string}`) => {
     writeContract({
@@ -896,6 +871,7 @@ export function useTransferAsset() {
     });
   };
 
+  const error = walletError ?? chainError;
   return { transferAsset, hash, isPending, isConfirming, isSuccess, error };
 }
 
@@ -1006,15 +982,24 @@ export function useCapabilities(address: `0x${string}` | undefined) {
 }
 
 /**
- * What the chain made of a grant or revoke after the wallet sent it. The error
- * from `useWriteContract` covers only the sending: a request that the contract
- * then refuses comes back here, and the caller has to be told.
+ * What the chain made of a request after the wallet sent it. The error from
+ * `useWriteContract` covers only the sending: a request that the contract then
+ * refuses comes back here, and the caller has to be told.
+ *
+ * `checkAgain` is for an answer that could not be read. It only reads: nothing is
+ * sent a second time.
  */
 function useChainAnswer(hash: `0x${string}` | undefined) {
   // Read here, not passed in as a number: an app may allow only the networks
   // it registers, and the demo app does.
   const chainId = useChainId();
-  const { isPending, isSuccess, error } = useWaitForTransactionReceipt({
+  const {
+    isPending,
+    isSuccess,
+    error,
+    data: receipt,
+    refetch,
+  } = useWaitForTransactionReceipt({
     hash,
     chainId,
     confirmations: 1,
@@ -1024,7 +1009,33 @@ function useChainAnswer(hash: `0x${string}` | undefined) {
     query: { refetchOnWindowFocus: false },
   });
   // isPending, unlike isLoading, stays true while the browser is offline.
-  return { isConfirming: !!hash && isPending, isSuccess, chainError: error };
+  const isConfirming = !!hash && isPending;
+  return { isConfirming, isSuccess, chainError: error, receipt, checkAgain: () => void refetch() };
+}
+
+/**
+ * The signature that binding needs before it can send anything. Staff can cancel
+ * that window too, so it counts as waiting for the wallet, and a signature that
+ * was not given is reported like any other error.
+ */
+function useSignature() {
+  const [isSigning, setIsSigning] = useState(false);
+  const [signatureError, setSignatureError] = useState<Error | null>(null);
+
+  const askToSign = async (sign: () => Promise<`0x${string}`>) => {
+    setIsSigning(true);
+    setSignatureError(null);
+    try {
+      return await sign();
+    } catch (error) {
+      setSignatureError(error as Error);
+      return null;
+    } finally {
+      setIsSigning(false);
+    }
+  };
+
+  return { isSigning, signatureError, askToSign };
 }
 
 export function useGrantCapability() {
