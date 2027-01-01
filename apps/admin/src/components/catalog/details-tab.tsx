@@ -184,7 +184,8 @@ export function DetailsTab({ template, disabled, onSave }: DetailsTabProps) {
       sku: nullable(draft.sku),
       category: nullable(draft.category),
       origin: nullable(draft.origin),
-      description: nullable(draft.description),
+      // Match the brand form's one-paragraph format, including pasted text.
+      description: nullable(draft.description.replace(/[ \t\r\n]+/g, " ")),
       attributes: attributes.length > 0 ? attributes : null,
       ...(showFacts ? { facts: factsRead.facts } : {}),
     });
@@ -295,7 +296,11 @@ export function DetailsTab({ template, disabled, onSave }: DetailsTabProps) {
             disabled={disabled}
             className={TEXTAREA_CLASS}
             placeholder="Product description (≤ 5000 chars)"
+            aria-describedby="detail-description-help"
           />
+          <p className="text-xs text-muted-foreground" id="detail-description-help">
+            Line breaks and tabs become spaces when you save.
+          </p>
         </div>
 
         {/* Product facts (TAP-T09) — cosmetics only */}

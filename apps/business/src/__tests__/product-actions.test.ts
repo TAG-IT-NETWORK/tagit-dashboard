@@ -82,8 +82,8 @@ const noWrites = () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  services.createBrandProduct.mockResolvedValue("tpl_new");
-  services.updateBrandProduct.mockResolvedValue(true);
+  services.createBrandProduct.mockResolvedValue({ ok: true, id: "tpl_new" });
+  services.updateBrandProduct.mockResolvedValue({ ok: true });
   services.publishBrandProduct.mockResolvedValue(true);
   services.uploadBrandPhoto.mockResolvedValue(PHOTO);
   services.getBrandProduct.mockResolvedValue(stored());
@@ -190,7 +190,7 @@ describe("saveProduct", () => {
     vi.clearAllMocks();
     services.getBrandProduct.mockResolvedValue(stored());
     services.uploadBrandPhoto.mockResolvedValue(PHOTO);
-    services.updateBrandProduct.mockResolvedValue(true);
+    services.updateBrandProduct.mockResolvedValue({ ok: true });
     await outcome(saveProduct(EMPTY, fields({ productId: "tpl_1", photo: png() })));
     expect(services.updateBrandProduct.mock.calls[0]![2].attributes).toEqual([
       { trait_type: "media:hero", value: PHOTO },
@@ -219,12 +219,54 @@ describe("saveProduct", () => {
     noWrites();
   });
 
-  it("says nothing was changed when tagit-services refuses the save", async () => {
+  it("keeps the submitted values and marks the fields that need editing", async () => {
     signedIn("operator");
-    services.updateBrandProduct.mockResolvedValue(false);
+    services.createBrandProduct.mockResolvedValue({
+      ok: false,
+      reason: "validation",
+      fields: ["sku", "price"],
+    });
+    const result = await saveProduct(EMPTY, fields({ sku: "XK1" }));
+    expect(result.problem).toContain("marked fields");
+    expect(result.values.sku).toBe("XK1");
+    expect(result.errors).toEqual({ sku: "Check the SKU.", price: "Check the price." });
+    expect(services.createBrandProduct).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles an edit refused without any known field names", async () => {
+    signedIn("operator");
+    services.updateBrandProduct.mockResolvedValue({ ok: false, reason: "validation", fields: [] });
+    const result = await saveProduct(EMPTY, fields({ productId: "tpl_1" }));
+    expect(result.problem).toContain("Check the product details");
+    expect(result.errors).toEqual({});
+  });
+
+  it("handles a product archived after the editable draft was fetched", async () => {
+    signedIn("operator");
+    services.updateBrandProduct.mockResolvedValue({ ok: false, reason: "archived" });
+    const edit = await saveProduct(EMPTY, fields({ productId: "tpl_1", name: "Edited draft" }));
+    expect(edit.problem).toContain("archived");
+    expect(edit.errors).toEqual({});
+    expect(edit.values.name).toBe("Edited draft");
+    expect(services.updateBrandProduct).toHaveBeenCalledTimes(1);
+    expect(services.createBrandProduct).not.toHaveBeenCalled();
+  });
+
+  it("keeps the product link when attaching the photo fails after creation", async () => {
+    signedIn("operator");
+    services.updateBrandProduct.mockResolvedValue({ ok: false, reason: "conflict" });
+    expect(await outcome(saveProduct(EMPTY, fields({ photo: png() })))).toBe(
+      "REDIRECT /products/tpl_new?saved=no-photo",
+    );
+    expect(services.createBrandProduct).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a retry when tagit-services is unavailable", async () => {
+    signedIn("operator");
+    services.updateBrandProduct.mockResolvedValue({ ok: false, reason: "unavailable" });
     const edit = (await saveProduct(EMPTY, fields({ productId: "tpl_1" }))) as { problem: string };
     expect(edit.problem).toContain("could not be saved");
-    services.createBrandProduct.mockResolvedValue(null);
+    services.createBrandProduct.mockResolvedValue({ ok: false, reason: "unavailable" });
     const create = (await saveProduct(EMPTY, fields())) as { problem: string };
     expect(create.problem).toContain("could not be saved");
   });
@@ -287,7 +329,7 @@ describe("saveProduct: when the brand's record could not be read", () => {
     expect("brand" in services.updateBrandProduct.mock.calls[0]![2]).toBe(false);
     // Even a product with no brand name is not given the stand-in.
     vi.clearAllMocks();
-    services.updateBrandProduct.mockResolvedValue(true);
+    services.updateBrandProduct.mockResolvedValue({ ok: true });
     services.getBrandProduct.mockResolvedValue(stored({ hasBrandName: false }));
     await outcome(saveProduct(EMPTY, fields({ productId: "tpl_1" })));
     expect("brand" in services.updateBrandProduct.mock.calls[0]![2]).toBe(false);

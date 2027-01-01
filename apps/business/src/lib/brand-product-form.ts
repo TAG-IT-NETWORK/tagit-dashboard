@@ -402,6 +402,36 @@ export function parseProductDetail(
   };
 }
 
+export type SaveFailure =
+  | { ok: false; reason: "validation"; fields: ProductField[] }
+  | { ok: false; reason: "archived" | "conflict" | "unavailable" };
+
+/** Keep service details on the server. Only return known fields and failure categories. */
+export function parseSaveFailure(status: number, body: unknown): SaveFailure {
+  const response = body as { error?: unknown; message?: unknown } | null;
+  if (status === 409) {
+    return {
+      ok: false,
+      reason: response?.error === "TEMPLATE_ARCHIVED" ? "archived" : "conflict",
+    };
+  }
+  if (status !== 400 && status !== 422) return { ok: false, reason: "unavailable" };
+
+  // Services joins validation issues with semicolons. Only the leading field
+  // name can be mapped to a form input, and only a short prefix is inspected.
+  const fields = new Set<ProductField>();
+  if (typeof response?.message === "string") {
+    for (const issue of response.message.slice(0, 2000).split(";")) {
+      const colon = issue.indexOf(":");
+      if (colon < 1) continue;
+      const key = issue.slice(0, colon).trim();
+      const field = PRODUCT_FIELDS.find((f) => (f === "price" ? "priceUsdc6" : f) === key);
+      if (field) fields.add(field);
+    }
+  }
+  return { ok: false, reason: "validation", fields: [...fields] };
+}
+
 /** The id of a product tagit-services just created for this brand, or null. */
 export function parseCreatedProduct(status: number, body: unknown, brandId: string): string | null {
   if (status !== 201 || typeof body !== "object" || body === null) return null;

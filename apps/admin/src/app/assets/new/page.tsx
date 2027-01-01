@@ -419,7 +419,7 @@ export default function NewAssetPage() {
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., PDRN Capsule Cream 100"
+                placeholder="e.g., Day Cream 50 ml"
               />
             </div>
             <div className="space-y-2">
@@ -437,7 +437,7 @@ export default function NewAssetPage() {
               <Input
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
-                placeholder="e.g., PDRN-100"
+                placeholder="e.g., DC-50"
               />
             </div>
             <div className="space-y-2">
@@ -445,7 +445,7 @@ export default function NewAssetPage() {
               <Input
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
-                placeholder="e.g., CW2288-111"
+                placeholder="e.g., SKU-00123"
               />
             </div>
           </div>
