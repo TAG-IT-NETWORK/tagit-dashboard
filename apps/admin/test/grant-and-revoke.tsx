@@ -1,5 +1,5 @@
 /**
- * What the grant and revoke tests share: the words the console may use for each
+ * What the tests of the console's requests share: the words it may use for each
  * ending, and a console with a member of staff connected to the fake chain.
  */
 import { Suspense, type ReactNode } from "react";
@@ -8,7 +8,7 @@ import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect } from "vitest";
 import { chain, onFakeChain } from "./fake-badge-chain";
 
-const STAFF = "0x3333333333333333333333333333333333333333";
+export const STAFF = "0x3333333333333333333333333333333333333333";
 /** One of the wallets the holder counts and the users list look at. */
 export const LISTED = "0x92C438dd4E806439e422f82d20047c1D168a1154";
 

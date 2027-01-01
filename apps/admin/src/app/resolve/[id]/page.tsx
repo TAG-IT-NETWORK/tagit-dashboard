@@ -19,6 +19,8 @@ import { useChainId, useAccount } from "wagmi";
 import { ClearRequestPanel } from "@/components/clear-requests/clear-request-panel";
 import { WagmiGuard } from "@/components/wagmi-guard";
 import { RequireCapability, Capabilities } from "@/components/require-capability";
+import { RequestStatus } from "@/components/change-status";
+import { ITEM_REQUESTS } from "@/lib/item-requests";
 import {
   Card,
   CardContent,
@@ -192,24 +194,20 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
   } = useAsset(BigInt(tokenId));
 
   // Approval step (quorum) — must reach RESOLVE_QUORUM before resolve() can execute
+  const approval = useApproveResolve();
   const {
     approveResolve,
     hash: approveHash,
     isPending: approvePending,
     isConfirming: approveConfirming,
     isSuccess: approveSuccess,
-    error: approveError,
-  } = useApproveResolve();
+  } = approval;
 
   // Execution step
-  const {
-    resolve,
-    hash: txHash,
-    isPending,
-    isConfirming,
-    isSuccess,
-    error: resolveError,
-  } = useResolve();
+  const execution = useResolve();
+  const { resolve, hash: txHash, isPending, isConfirming, isSuccess } = execution;
+  // Which of the two was pressed last: only that one's ending is shown.
+  const [latest, setLatest] = useState<"approve" | "resolve" | null>(null);
 
   // Live quorum status (how many approvals collected, locked-in recipient)
   const {
@@ -292,12 +290,14 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
   // Step 1/2: current connected wallet approves the resolution.
   const handleApprove = () => {
     if (!effectiveOwner) return;
+    setLatest("approve");
     approveResolve(BigInt(tokenId), effectiveOwner as `0x${string}`);
   };
 
   // Step 3: execute once quorum is reached.
   const handleExecuteResolve = () => {
     if (!effectiveOwner || !quorumReached) return;
+    setLatest("resolve");
     resolve(BigInt(tokenId), effectiveOwner as `0x${string}`);
   };
 
@@ -515,45 +515,12 @@ function ResolveDetailContent({ tokenId }: { tokenId: string }) {
 
         {/* Sidebar - Resolution Actions */}
         <div className="space-y-6">
-          {/* Transaction Status */}
-          {(anyTxBusy || approveError || resolveError) && (
-            <Card className={approveError || resolveError ? "border-destructive" : "border-info"}>
-              <CardContent className="pt-6">
-                {(approvePending || isPending) && (
-                  <div className="flex items-center gap-2 text-info">
-                    <Clock className="h-4 w-4 animate-pulse" />
-                    <span className="text-sm">
-                      {approvePending
-                        ? "Confirm approval in wallet..."
-                        : "Confirm resolve in wallet..."}
-                    </span>
-                  </div>
-                )}
-                {(approveConfirming || isConfirming) && (
-                  <div className="flex items-center gap-2 text-info">
-                    <Clock className="h-4 w-4 animate-spin" />
-                    <span className="text-sm">
-                      {approveConfirming ? "Approval confirming..." : "Resolve confirming..."}
-                    </span>
-                  </div>
-                )}
-                {(approveError || resolveError) && (
-                  <div className="text-sm text-destructive">
-                    Error: {(approveError ?? resolveError)?.message?.slice(0, 140)}
-                  </div>
-                )}
-                {(approveHash || txHash) && !isSuccess && (
-                  <a
-                    href={getExplorerTxUrl(chainId, (txHash ?? approveHash) as `0x${string}`)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-primary hover:underline mt-2 inline-flex items-center gap-1"
-                  >
-                    View on Basescan <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-              </CardContent>
-            </Card>
+          {latest && (
+            <RequestStatus
+              request={latest === "approve" ? approval : execution}
+              chainId={chainId}
+              {...ITEM_REQUESTS[latest]}
+            />
           )}
 
           <Card className="border-2 border-dashed">

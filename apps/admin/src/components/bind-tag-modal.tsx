@@ -13,7 +13,7 @@ import {
   Label,
   Badge,
 } from "@tagit/ui";
-import { useBindTag, getExplorerTxUrl } from "@tagit/contracts";
+import { useBindTag } from "@tagit/contracts";
 import { useChainId } from "wagmi";
 import {
   Loader2,
@@ -21,12 +21,13 @@ import {
   Keyboard,
   Check,
   AlertCircle,
-  ExternalLink,
   Smartphone,
   Usb,
   Wifi,
   WifiOff,
 } from "lucide-react";
+import { RequestStatus } from "@/components/change-status";
+import { ITEM_REQUESTS } from "@/lib/item-requests";
 import { getNFCSupportStatus, readNFCTag, type NFCTagInfo } from "@/lib/nfc";
 import { uidToTagId, isValidUID, formatUID, generateTestUID } from "@/lib/tag-utils";
 import { useNfcBridge } from "@/lib/nfc-bridge";
@@ -70,7 +71,8 @@ export function BindTagModal({ open, onOpenChange, tokenId, onSuccess }: BindTag
   const [tokenDraft, setTokenDraft] = useState("");
   const userPickedMode = useRef(false);
 
-  const { bindTag, hash, isPending, isConfirming, isSuccess, error } = useBindTag();
+  const request = useBindTag();
+  const { bindTag, isPending, isConfirming, isSuccess } = request;
   const nfcStatus = getNFCSupportStatus();
 
   // Compute tagId when UID changes
@@ -352,66 +354,7 @@ export function BindTagModal({ open, onOpenChange, tokenId, onSuccess }: BindTag
             </div>
           )}
 
-          {/* Transaction Status */}
-          {(isPending || isConfirming) && (
-            <div className="rounded-lg border border-primary/50 bg-primary/10 p-4">
-              <div className="flex items-center gap-3">
-                <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                <div>
-                  <p className="font-medium">
-                    {isPending ? "Confirm in wallet..." : "Waiting for confirmation..."}
-                  </p>
-                  {hash && (
-                    <a
-                      href={getExplorerTxUrl(chainId, hash)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-primary hover:underline flex items-center gap-1 mt-1"
-                    >
-                      View on Basescan
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {isSuccess && (
-            <div className="rounded-lg border border-success/50 bg-success/10 p-4">
-              <div className="flex items-center gap-3">
-                <Check className="h-5 w-5 text-success" />
-                <div>
-                  <p className="font-medium text-success">Tag Bound Successfully!</p>
-                  {hash && (
-                    <a
-                      href={getExplorerTxUrl(chainId, hash)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-success hover:underline flex items-center gap-1 mt-1"
-                    >
-                      View transaction
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="h-5 w-5 text-destructive mt-0.5" />
-                <div>
-                  <p className="font-medium text-destructive">Transaction Failed</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {error.message || "Unknown error occurred"}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
+          <RequestStatus request={request} chainId={chainId} {...ITEM_REQUESTS.bind} />
         </div>
 
         <DialogFooter>
