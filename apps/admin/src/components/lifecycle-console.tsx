@@ -7,7 +7,7 @@
  * driven by the asset's real state (so Flag works on a Bound asset, Resell on a
  * Claimed one), and Program SDM is reachable any time via the Bind modal.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useChainId } from "wagmi";
 import {
   AddressBadge,
@@ -36,6 +36,8 @@ import { LifecycleActionPanel } from "./lifecycle-action-panel";
 import { LifecycleFsmGraph } from "./lifecycle-fsm-graph";
 import { LifecycleAuditTrail } from "./lifecycle-audit-trail";
 import { BindTagModal } from "./bind-tag-modal";
+import { RequestStatus, type RequestState } from "./change-status";
+import { ITEM_REQUESTS } from "@/lib/item-requests";
 import type { LifecycleActionKey } from "@/lib/lifecycle-fsm";
 
 const EXPLORER: Record<number, string> = {
@@ -65,6 +67,13 @@ function short(a?: string) {
   return a ? `${a.slice(0, 10)}…${a.slice(-6)}` : "—";
 }
 
+/** Runs once for every request that the chain confirms, however many there are. */
+function useWhenConfirmed({ hash, isSuccess }: RequestState, run: () => void) {
+  useEffect(() => {
+    if (hash && isSuccess) run();
+  }, [hash, isSuccess, run]);
+}
+
 export function LifecycleConsole({ tokenId }: { tokenId: bigint }) {
   const chainId = useChainId();
   const explorerBase = EXPLORER[chainId];
@@ -79,25 +88,29 @@ export function LifecycleConsole({ tokenId }: { tokenId: bigint }) {
   const transfer = useTransferAsset();
   const approveResolve = useApproveResolve();
   const resolve = useResolve();
+  const requests = { activate, claim, flag, recycle, transfer, resolve, approve: approveResolve };
+  // Which action was pressed last: only that one's ending is shown.
+  const [latest, setLatest] = useState<keyof typeof requests | null>(null);
 
   // Inline form state for actions that need an address input.
-  const [form, setForm] = useState<{ action: LifecycleActionKey; value: string } | null>(null);
+  const [form, setForm] = useState<{
+    action: "claim" | "transfer" | "resolve";
+    value: string;
+  } | null>(null);
   const [bindOpen, setBindOpen] = useState(false);
 
-  // Refetch the asset whenever any action confirms.
-  const anySuccess =
-    activate.isSuccess ||
-    claim.isSuccess ||
-    flag.isSuccess ||
-    recycle.isSuccess ||
-    transfer.isSuccess ||
-    resolve.isSuccess;
-  useEffect(() => {
-    if (anySuccess) {
-      refetch();
-      setForm(null);
-    }
-  }, [anySuccess, refetch]);
+  // Read the item again whenever an action confirms. An approval changes nothing
+  // on the item, and its form is still needed for the next one.
+  const refresh = useCallback(() => {
+    refetch();
+    setForm(null);
+  }, [refetch]);
+  useWhenConfirmed(activate, refresh);
+  useWhenConfirmed(claim, refresh);
+  useWhenConfirmed(flag, refresh);
+  useWhenConfirmed(recycle, refresh);
+  useWhenConfirmed(transfer, refresh);
+  useWhenConfirmed(resolve, refresh);
 
   const pendingAction: LifecycleActionKey | null = useMemo(() => {
     if (activate.isPending || activate.isConfirming) return "activate";
@@ -125,15 +138,20 @@ export function LifecycleConsole({ tokenId }: { tokenId: bigint }) {
   function handleAction(key: LifecycleActionKey) {
     switch (key) {
       case "bind":
+        // The bind window tells its own ending.
+        setLatest(null);
         setBindOpen(true);
         return;
       case "activate":
+        setLatest(key);
         activate.activate(tokenId);
         return;
       case "flag":
+        setLatest(key);
         flag.flag(tokenId);
         return;
       case "recycle":
+        setLatest(key);
         recycle.recycle(tokenId);
         return;
       // address-input actions reveal an inline form
@@ -149,6 +167,7 @@ export function LifecycleConsole({ tokenId }: { tokenId: bigint }) {
     if (!form) return;
     const to = form.value.trim();
     if (!isAddress(to)) return;
+    setLatest(form.action);
     if (form.action === "claim") claim.claim(tokenId, to);
     else if (form.action === "transfer") transfer.transferAsset(tokenId, to);
     else if (form.action === "resolve") resolve.resolve(tokenId, to);
@@ -215,8 +234,8 @@ export function LifecycleConsole({ tokenId }: { tokenId: bigint }) {
                   {form.action === "claim"
                     ? "Claim — assign consumer owner"
                     : form.action === "transfer"
-                    ? "Resell — new owner address"
-                    : "Resolve — rightful owner (needs 2-of-3 quorum)"}
+                      ? "Resell — new owner address"
+                      : "Resolve — rightful owner (needs 2-of-3 quorum)"}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -238,9 +257,10 @@ export function LifecycleConsole({ tokenId }: { tokenId: bigint }) {
                     <Button
                       variant="outline"
                       disabled={!isAddress(form.value.trim()) || approveResolve.isPending}
-                      onClick={() =>
-                        approveResolve.approveResolve(tokenId, form.value.trim() as `0x${string}`)
-                      }
+                      onClick={() => {
+                        setLatest("approve");
+                        approveResolve.approveResolve(tokenId, form.value.trim() as `0x${string}`);
+                      }}
                     >
                       Approve (1 of 2)
                     </Button>
@@ -252,8 +272,8 @@ export function LifecycleConsole({ tokenId }: { tokenId: bigint }) {
                     {form.action === "transfer"
                       ? "Resell"
                       : form.action === "claim"
-                      ? "Claim"
-                      : "Resolve"}
+                        ? "Claim"
+                        : "Resolve"}
                   </Button>
                   <Button variant="ghost" onClick={() => setForm(null)}>
                     Cancel
@@ -261,6 +281,14 @@ export function LifecycleConsole({ tokenId }: { tokenId: bigint }) {
                 </div>
               </CardContent>
             </Card>
+          )}
+
+          {latest && (
+            <RequestStatus
+              request={requests[latest]}
+              chainId={chainId}
+              {...ITEM_REQUESTS[latest]}
+            />
           )}
         </div>
 

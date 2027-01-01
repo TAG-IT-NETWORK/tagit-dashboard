@@ -48,13 +48,14 @@ import {
   Search,
 } from "lucide-react";
 import { BindTagModal } from "@/components/bind-tag-modal";
+import { RequestStatus } from "@/components/change-status";
+import { ITEM_REQUESTS } from "@/lib/item-requests";
 import { LIFECYCLE_STEPS } from "@/lib/test-utils";
 import { generateTestUID, uidToTagId, formatUID, truncateTagId } from "@/lib/tag-utils";
 
 interface StepState {
   completed: boolean;
   txHash?: string;
-  error?: string;
   data?: Record<string, unknown>;
 }
 
@@ -91,62 +92,76 @@ export function LifecycleContent() {
   // EXISTING token's lifecycle from BIND onward.
 
   // Contract hooks
+  const bindRequest = useBindTag();
   const {
     bindTag,
     hash: bindHash,
     isPending: bindPending,
     isConfirming: bindConfirming,
     isSuccess: bindSuccess,
-    error: bindError,
-  } = useBindTag();
+  } = bindRequest;
+  const activateRequest = useActivate();
   const {
     activate,
     hash: activateHash,
     isPending: activatePending,
     isConfirming: activateConfirming,
     isSuccess: activateSuccess,
-    error: activateError,
-  } = useActivate();
+  } = activateRequest;
+  const claimRequest = useClaim();
   const {
     claim,
     hash: claimHash,
     isPending: claimPending,
     isConfirming: claimConfirming,
     isSuccess: claimSuccess,
-    error: claimError,
-  } = useClaim();
+  } = claimRequest;
+  const flagRequest = useFlag();
   const {
     flag,
     hash: flagHash,
     isPending: flagPending,
     isConfirming: flagConfirming,
     isSuccess: flagSuccess,
-    error: flagError,
-  } = useFlag();
+  } = flagRequest;
+  const approveRequest = useApproveResolve();
   const {
     approveResolve,
     hash: approveResolveHash,
     isPending: approveResolvePending,
     isConfirming: approveResolveConfirming,
     isSuccess: approveResolveSuccess,
-    error: approveResolveError,
-  } = useApproveResolve();
+  } = approveRequest;
+  const resolveRequest = useResolve();
   const {
     resolve,
     hash: resolveHash,
     isPending: resolvePending,
     isConfirming: resolveConfirming,
     isSuccess: resolveSuccess,
-    error: resolveError,
-  } = useResolve();
+  } = resolveRequest;
+  const recycleRequest = useRecycle();
   const {
     recycle,
     hash: recycleHash,
     isPending: recyclePending,
     isConfirming: recycleConfirming,
     isSuccess: recycleSuccess,
-    error: recycleError,
-  } = useRecycle();
+  } = recycleRequest;
+
+  const requests = {
+    bind: bindRequest,
+    activate: activateRequest,
+    claim: claimRequest,
+    flag: flagRequest,
+    approve: approveRequest,
+    resolve: resolveRequest,
+    recycle: recycleRequest,
+  };
+  // Which action was pressed last: only that one's ending is shown.
+  const [latest, setLatest] = useState<keyof typeof requests | null>(null);
+  const failedStep =
+    latest && requests[latest].error ? (latest === "approve" ? "resolve" : latest) : null;
 
   // Fetch asset data
   const { asset, refetch: refetchAsset } = useAsset(tokenId ?? 0n);
@@ -268,50 +283,35 @@ export function LifecycleContent() {
     }
   }, [recycleSuccess, recycleHash, refetchAsset]);
 
-  // Handle errors
-  useEffect(() => {
-    const errors = [
-      { step: "bind", error: bindError },
-      { step: "activate", error: activateError },
-      { step: "claim", error: claimError },
-      { step: "flag", error: flagError },
-      { step: "resolve", error: approveResolveError || resolveError },
-      { step: "recycle", error: recycleError },
-    ];
-
-    errors.forEach(({ step, error }) => {
-      if (error) {
-        setStepStates((prev) => ({
-          ...prev,
-          [step]: { ...prev[step], completed: false, error: error.message },
-        }));
-      }
-    });
-  }, [bindError, activateError, claimError, flagError, resolveError, recycleError]);
-
   const handleBindWithModal = () => {
+    // The bind window tells its own ending.
+    setLatest(null);
     setBindModalOpen(true);
   };
 
   const handleBindDirect = async () => {
     if (!tokenId || !tagUID) return;
     const tagId = uidToTagId(formatUID(tagUID));
+    setLatest("bind");
     await bindTag(tokenId, tagId);
   };
 
   const handleActivate = () => {
     if (!tokenId) return;
+    setLatest("activate");
     activate(tokenId);
   };
 
   const handleClaim = () => {
     if (!tokenId || !claimAddress) return;
     const checksumAddr = getAddress(claimAddress) as `0x${string}`;
+    setLatest("claim");
     claim(tokenId, checksumAddr);
   };
 
   const handleFlag = () => {
     if (!tokenId) return;
+    setLatest("flag");
     flag(tokenId);
   };
 
@@ -330,6 +330,7 @@ export function LifecycleContent() {
   const handleResolve = () => {
     if (!tokenId || !resolveEffectiveOwner) return;
     const checksumAddr = getAddress(resolveEffectiveOwner) as `0x${string}`;
+    setLatest("approve");
     approveResolve(tokenId, checksumAddr);
   };
 
@@ -337,11 +338,13 @@ export function LifecycleContent() {
   const handleExecuteResolve = () => {
     if (!tokenId || !resolveEffectiveOwner || !resolveQuorumReached) return;
     const checksumAddr = getAddress(resolveEffectiveOwner) as `0x${string}`;
+    setLatest("resolve");
     resolve(tokenId, checksumAddr);
   };
 
   const handleRecycle = () => {
     if (!tokenId) return;
+    setLatest("recycle");
     recycle(tokenId);
   };
 
@@ -349,6 +352,7 @@ export function LifecycleContent() {
     setTokenId(null);
     setCurrentStep(0);
     setStepStates({});
+    setLatest(null);
     setTagUID("");
     setClaimAddress("");
     setResolveAddress("");
@@ -404,7 +408,7 @@ export function LifecycleContent() {
               const state = stepStates[step.id];
               const isActive = currentStep === index;
               const isCompleted = state?.completed;
-              const hasError = state?.error;
+              const hasError = failedStep === step.id;
 
               return (
                 <div key={step.id} className="flex items-center">
@@ -842,6 +846,14 @@ export function LifecycleContent() {
               </>
             )}
 
+            {latest && (
+              <RequestStatus
+                request={requests[latest]}
+                chainId={chainId}
+                {...ITEM_REQUESTS[latest]}
+              />
+            )}
+
             {/* Transaction Links */}
             {Object.entries(stepStates).some(([_, state]) => state.txHash) && (
               <div className="pt-4 border-t space-y-2">
@@ -861,25 +873,6 @@ export function LifecycleContent() {
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   ))}
-              </div>
-            )}
-
-            {/* Errors */}
-            {Object.entries(stepStates).some(([_, state]) => state.error) && (
-              <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4">
-                <div className="flex items-start gap-2">
-                  <AlertCircle className="h-5 w-5 text-destructive mt-0.5" />
-                  <div>
-                    <p className="font-medium text-destructive">Error</p>
-                    {Object.entries(stepStates)
-                      .filter(([_, state]) => state.error)
-                      .map(([stepId, state]) => (
-                        <p key={stepId} className="text-sm text-muted-foreground">
-                          {LIFECYCLE_STEPS.find((s) => s.id === stepId)?.name}: {state.error}
-                        </p>
-                      ))}
-                  </div>
-                </div>
               </div>
             )}
           </CardContent>

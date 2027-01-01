@@ -9,7 +9,6 @@ import {
   useBatchBind,
   useBatchActivate,
   getExplorerTxUrl,
-  parseContractError,
 } from "@tagit/contracts";
 import {
   Card,
@@ -40,7 +39,9 @@ import {
 } from "lucide-react";
 import { useNfcBridge } from "@/lib/nfc-bridge";
 import { CHIP_SPECS, type ChipType } from "@/lib/nfc-bridge-protocol";
+import { explainFailure, failureOf, type RequestState } from "@/components/change-status";
 import { WagmiGuard } from "@/components/wagmi-guard";
+import { ITEM_REQUESTS } from "@/lib/item-requests";
 import {
   queueReducer,
   initialQueueState,
@@ -656,12 +657,9 @@ function QueueCard({
 
 // ── Submit stepper ───────────────────────────────────────────────────────
 
-interface StepHookState {
-  hash?: `0x${string}`;
-  isPending: boolean;
-  isConfirming: boolean;
-  isSuccess: boolean;
-  error: Error | null;
+interface StepHookState extends RequestState {
+  /** Looks for the result once more. It only reads: nothing is sent. */
+  checkAgain: () => void;
 }
 
 function StepRow({
@@ -669,6 +667,7 @@ function StepRow({
   n,
   active,
   hook,
+  why,
   chainId,
   onRetry,
 }: {
@@ -676,10 +675,13 @@ function StepRow({
   n: number;
   active: boolean;
   hook: StepHookState;
+  /** Why the contract may refuse this step. */
+  why: string;
   chainId: number;
   onRetry: () => void;
 }) {
-  const parsed = hook.error ? parseContractError(hook.error) : null;
+  // It may have gone through. Sending it again could then make every item twice.
+  const mayHaveHappened = failureOf(hook) === "unreadable";
   return (
     <div className={`flex items-start gap-3 py-3 ${active ? "" : "opacity-60"}`}>
       <div className="mt-0.5">
@@ -710,9 +712,16 @@ function StepRow({
         )}
         {hook.error && (
           <div className="mt-1 flex items-center gap-2">
-            <p className="text-xs text-destructive">{parsed?.message ?? hook.error.message}</p>
-            <Button variant="outline" size="sm" className="h-6 text-xs" onClick={onRetry}>
-              <RotateCw className="h-3 w-3 mr-1" /> Retry
+            <p role="alert" className="text-xs text-destructive">
+              {explainFailure(hook, why)}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-6 shrink-0 text-xs"
+              onClick={mayHaveHappened ? hook.checkAgain : onRetry}
+            >
+              <RotateCw className="h-3 w-3 mr-1" /> {mayHaveHappened ? "Check again" : "Retry"}
             </Button>
           </div>
         )}
@@ -759,6 +768,7 @@ function SubmitStepper({
           n={n}
           active={step === "mint"}
           hook={mintHook}
+          why={ITEM_REQUESTS.batchMint.why}
           chainId={chainId}
           onRetry={onRetryMint}
         />
@@ -767,6 +777,7 @@ function SubmitStepper({
           n={n}
           active={step === "bind"}
           hook={bindHook}
+          why={ITEM_REQUESTS.batchBind.why}
           chainId={chainId}
           onRetry={onRetryBind}
         />
@@ -776,6 +787,7 @@ function SubmitStepper({
             n={n}
             active={step === "activate"}
             hook={activateHook}
+            why={ITEM_REQUESTS.batchActivate.why}
             chainId={chainId}
             onRetry={onRetryActivate}
           />

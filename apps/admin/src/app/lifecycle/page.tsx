@@ -21,6 +21,8 @@ import {
   getContractsForChain,
   shortenAddress,
 } from "@tagit/contracts";
+import { RequestStatus, explainFailure } from "@/components/change-status";
+import { ITEM_REQUESTS } from "@/lib/item-requests";
 
 // META-T18: the hardcoded demo-token metadata map (ASSET_METADATA) is GONE.
 // Product identity lives in the tagit-services catalog; this console shows
@@ -101,6 +103,7 @@ export default function LifecyclePage() {
   });
 
   // Write hooks
+  const mintRequest = useMint();
   const {
     mint,
     hash: mintHash,
@@ -109,7 +112,8 @@ export default function LifecyclePage() {
     isSuccess: mintSuccess,
     error: mintError,
     tokenId: mintedTokenId,
-  } = useMint();
+  } = mintRequest;
+  const bindRequest = useBindTag();
   const {
     bindTag,
     hash: bindHash,
@@ -117,7 +121,8 @@ export default function LifecyclePage() {
     isConfirming: bindConfirming,
     isSuccess: bindSuccess,
     error: bindError,
-  } = useBindTag();
+  } = bindRequest;
+  const activateRequest = useActivate();
   const {
     activate,
     hash: activateHash,
@@ -125,7 +130,8 @@ export default function LifecyclePage() {
     isConfirming: activateConfirming,
     isSuccess: activateSuccess,
     error: activateError,
-  } = useActivate();
+  } = activateRequest;
+  const claimRequest = useClaim();
   const {
     claim,
     hash: claimHash,
@@ -133,7 +139,8 @@ export default function LifecyclePage() {
     isConfirming: claimConfirming,
     isSuccess: claimSuccess,
     error: claimError,
-  } = useClaim();
+  } = claimRequest;
+  const flagRequest = useFlag();
   const {
     flag,
     hash: flagHash,
@@ -141,7 +148,8 @@ export default function LifecyclePage() {
     isConfirming: flagConfirming,
     isSuccess: flagSuccess,
     error: flagError,
-  } = useFlag();
+  } = flagRequest;
+  const recycleRequest = useRecycle();
   const {
     recycle,
     hash: recycleHash,
@@ -149,7 +157,18 @@ export default function LifecyclePage() {
     isConfirming: recycleConfirming,
     isSuccess: recycleSuccess,
     error: recycleError,
-  } = useRecycle();
+  } = recycleRequest;
+
+  const cardRequests = {
+    activate: activateRequest,
+    flag: flagRequest,
+    recycle: recycleRequest,
+  };
+  // Which item card was used last, and for what: its ending is shown on that card.
+  const [latest, setLatest] = useState<{
+    tokenId: bigint;
+    action: keyof typeof cardRequests;
+  } | null>(null);
 
   // Pending state for any write
   const anyPending =
@@ -246,27 +265,29 @@ export default function LifecyclePage() {
 
   // Log errors
   useEffect(() => {
-    if (mintError) addEvent(`Mint error: ${mintError.message.slice(0, 80)}`);
+    if (mintError) addEvent(`Mint: ${explainFailure(mintRequest, ITEM_REQUESTS.mint.why)}`);
   }, [mintError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (bindError) addEvent(`Bind error: ${bindError.message.slice(0, 80)}`);
+    if (bindError) addEvent(`Bind: ${explainFailure(bindRequest, ITEM_REQUESTS.bind.why)}`);
   }, [bindError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (activateError) addEvent(`Activate error: ${activateError.message.slice(0, 80)}`);
+    if (activateError)
+      addEvent(`Activate: ${explainFailure(activateRequest, ITEM_REQUESTS.activate.why)}`);
   }, [activateError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (claimError) addEvent(`Claim error: ${claimError.message.slice(0, 80)}`);
+    if (claimError) addEvent(`Claim: ${explainFailure(claimRequest, ITEM_REQUESTS.claim.why)}`);
   }, [claimError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (flagError) addEvent(`Flag error: ${flagError.message.slice(0, 80)}`);
+    if (flagError) addEvent(`Flag: ${explainFailure(flagRequest, ITEM_REQUESTS.flag.why)}`);
   }, [flagError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (recycleError) addEvent(`Recycle error: ${recycleError.message.slice(0, 80)}`);
+    if (recycleError)
+      addEvent(`Recycle: ${explainFailure(recycleRequest, ITEM_REQUESTS.recycle.why)}`);
   }, [recycleError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleMint() {
@@ -281,12 +302,15 @@ export default function LifecyclePage() {
   function handleAction(tokenId: bigint, action: string) {
     switch (action) {
       case "activate":
+        setLatest({ tokenId, action });
         activate(tokenId);
         break;
       case "flag":
+        setLatest({ tokenId, action });
         flag(tokenId);
         break;
       case "recycle":
+        setLatest({ tokenId, action });
         recycle(tokenId);
         break;
       case "bind":
@@ -380,6 +404,7 @@ export default function LifecyclePage() {
               >
                 {mintPending ? "Confirm in wallet..." : mintConfirming ? "Minting..." : "Mint"}
               </button>
+              <RequestStatus request={mintRequest} chainId={chainId} {...ITEM_REQUESTS.mint} />
             </div>
           </div>
 
@@ -414,6 +439,7 @@ export default function LifecyclePage() {
               >
                 {bindPending ? "Confirm in wallet..." : bindConfirming ? "Binding..." : "Bind Tag"}
               </button>
+              <RequestStatus request={bindRequest} chainId={chainId} {...ITEM_REQUESTS.bind} />
             </div>
           </div>
 
@@ -456,6 +482,7 @@ export default function LifecyclePage() {
               >
                 {claimPending ? "Confirm in wallet..." : claimConfirming ? "Claiming..." : "Claim"}
               </button>
+              <RequestStatus request={claimRequest} chainId={chainId} {...ITEM_REQUESTS.claim} />
             </div>
           </div>
         </div>
@@ -507,6 +534,14 @@ export default function LifecyclePage() {
                   >
                     {anyPending ? "Pending..." : `${next.label} \u2192`}
                   </button>
+                )}
+
+                {latest?.tokenId === asset.tokenId && (
+                  <RequestStatus
+                    request={cardRequests[latest.action]}
+                    chainId={chainId}
+                    {...ITEM_REQUESTS[latest.action]}
+                  />
                 )}
               </div>
             );
