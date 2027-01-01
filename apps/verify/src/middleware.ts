@@ -9,10 +9,16 @@
  * host where the limiter is the ONLY request-side control rather than
  * defence-in-depth. /mcp is POST JSON-RPC, shared caches do not store POST
  * responses, so the 60s edge cache that absorbs bursts on /api/asset does not
- * and cannot apply — every single request reaches the origin and spends at
- * least the two chain reads a verdict costs. It therefore gets its own tighter
- * budget (MCP_RATE_LIMIT) in its own counter bucket, so agent traffic and
- * browser traffic cannot 429 each other. See @/lib/rate-limit.
+ * and cannot apply: every single request reaches the origin. It therefore
+ * gets its own budget (MCP_RATE_LIMIT) in its own counter bucket, so agent
+ * traffic and browser traffic cannot 429 each other.
+ *
+ * This file counts EVERY request to /mcp, whatever its method and whatever it
+ * carries (a POST, but also a preflight or a stray GET), because it runs
+ * before the body is read. Only a tool call reads the chain, and those have a
+ * second, smaller budget that the route itself counts once it knows the
+ * message (MCP_TOOL_RATE_LIMIT, see src/app/mcp/route.ts). See
+ * @/lib/rate-limit for why there are two.
  *
  * The SUN tap routes (/sun, /01/…, /api/verify, /api/dpp/…) are matched for ONE
  * thing only: the device id that lets a phone reopen its own check for a few
@@ -161,16 +167,18 @@ export async function middleware(request: NextRequest) {
     // every other client out of this token for the whole TTL, turning a
     // best-effort limiter into a self-inflicted outage.
     //
-    // /mcp gets a JSON-RPC error object rather than the plain-text body: its
-    // callers are MCP clients that parse every response as JSON, and handing
-    // them prose turns a retryable 429 into an unexplained transport crash.
+    // /mcp gets a JSON-RPC error object rather than the plain-text body, so
+    // that every answer on this path has one shape. A client that parses the
+    // body finds an error it understands; the official client library raises
+    // any 429 as a transport error and puts the body in its message as text,
+    // so the wait in words still reaches the host either way.
     const body = isMcp
       ? JSON.stringify({
           jsonrpc: "2.0",
           id: null,
           error: {
             code: -32000,
-            message: `Too many requests: this public MCP endpoint allows ${limit} calls per ${READ_RATE_WINDOW_SECONDS}s per IP. Retry in ${decision.resetSeconds}s.`,
+            message: `Too many requests: this public MCP endpoint allows ${limit} requests per ${READ_RATE_WINDOW_SECONDS}s per IP. Retry in ${decision.resetSeconds}s.`,
           },
         })
       : "Too many requests. This is a public read endpoint; please slow down.";
