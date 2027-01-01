@@ -86,7 +86,10 @@ export async function POST(request: Request): Promise<Response> {
    */
   const requested = request.headers.get("mcp-protocol-version");
   const negotiated = requested ?? DEFAULT_NEGOTIATED_PROTOCOL_VERSION;
-  if (requested !== null && !(SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)) {
+  if (
+    requested !== null &&
+    !(SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
+  ) {
     return jsonResponse(
       protocolError(
         INVALID_REQUEST_CODE,
